@@ -1,4 +1,4 @@
 # Site Breno Freitas
 
-Site responsivo (HTML) + Cloudflare Pages Functions para agendamento via Google Agenda.
-Cloudflare Pages: sem comando de build, diretório de saída `/`.
+Site estático em `public/` + Worker (`src/worker.js`) que serve `/api/horarios` e `/api/agendar` (Google Agenda).
+Deploy: `npx wrangler deploy`.

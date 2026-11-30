@@ -1,0 +1,15 @@
+import * as horarios from "../functions/api/horarios.js";
+import * as agendar from "../functions/api/agendar.js";
+
+const routes = { "/api/horarios": horarios, "/api/agendar": agendar };
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const mod = routes[url.pathname.replace(/\/$/, "")];
+    if (!mod) return env.ASSETS.fetch(request);
+    const fn = { GET: mod.onRequestGet, POST: mod.onRequestPost }[request.method];
+    if (!fn) return new Response("Método não permitido", { status: 405 });
+    return fn({ request, env, waitUntil: ctx.waitUntil.bind(ctx) });
+  },
+};
