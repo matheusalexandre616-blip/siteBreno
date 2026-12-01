@@ -18,6 +18,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,500;0,600;0,700;0,800;1,500;1,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/site.css">
 <link rel="stylesheet" href="css/v3.css">
+<link rel="stylesheet" href="css/v5.css">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"MedicalClinic","name":"Clínica Corpus · Nutrição Avançada",
 "address":{"@type":"PostalAddress","streetAddress":"Rua Doutor Chassim, 395","addressLocality":"Sete Lagoas","addressRegion":"MG","addressCountry":"BR"},
@@ -79,12 +80,12 @@
 </section>
 
 <!-- faixa animada -->
-<div class="faixa" aria-hidden="true">
+<nav class="faixa" aria-label="Atalhos para agendar por área e conhecer os exames">
   <div class="faixa-trilho">
-    <span>Nutrição clínica</span><span>Emagrecimento</span><span>Nutrição esportiva</span><span>Materno-infantil</span><span>Cirurgia bariátrica</span><span>Oncológica e renal</span><span>Geriátrica</span><span>Psicanálise</span><span>Bioimpedância</span><span>Calorimetria</span><span>Rastreio metabólico</span>
-    <span>Nutrição clínica</span><span>Emagrecimento</span><span>Nutrição esportiva</span><span>Materno-infantil</span><span>Cirurgia bariátrica</span><span>Oncológica e renal</span><span>Geriátrica</span><span>Psicanálise</span><span>Bioimpedância</span><span>Calorimetria</span><span>Rastreio metabólico</span>
+    <button class="fx" data-area="Nutrição clínica" data-ids="breno,roberta">Nutrição clínica</button><button class="fx" data-area="Emagrecimento" data-ids="breno,roberta">Emagrecimento</button><button class="fx" data-area="Nutrição esportiva" data-ids="breno">Nutrição esportiva</button><button class="fx" data-area="Materno-infantil" data-ids="valeria">Materno-infantil</button><button class="fx" data-area="Cirurgia bariátrica" data-ids="breno">Cirurgia bariátrica</button><button class="fx" data-area="Oncológica e renal" data-ids="roberta">Oncológica e renal</button><button class="fx" data-area="Geriátrica" data-ids="roberta">Geriátrica</button><button class="fx" data-area="Psicanálise" data-ids="viviane">Psicanálise</button><button class="fx fx-ex" data-exame-tab="tab-bio">Bioimpedância</button><button class="fx fx-ex" data-exame-tab="tab-cal">Calorimetria</button><button class="fx fx-ex" data-exame-tab="tab-ras">Rastreio metabólico</button>
+    <button class="fx" data-area="Nutrição clínica" data-ids="breno,roberta" tabindex="-1" aria-hidden="true">Nutrição clínica</button><button class="fx" data-area="Emagrecimento" data-ids="breno,roberta" tabindex="-1" aria-hidden="true">Emagrecimento</button><button class="fx" data-area="Nutrição esportiva" data-ids="breno" tabindex="-1" aria-hidden="true">Nutrição esportiva</button><button class="fx" data-area="Materno-infantil" data-ids="valeria" tabindex="-1" aria-hidden="true">Materno-infantil</button><button class="fx" data-area="Cirurgia bariátrica" data-ids="breno" tabindex="-1" aria-hidden="true">Cirurgia bariátrica</button><button class="fx" data-area="Oncológica e renal" data-ids="roberta" tabindex="-1" aria-hidden="true">Oncológica e renal</button><button class="fx" data-area="Geriátrica" data-ids="roberta" tabindex="-1" aria-hidden="true">Geriátrica</button><button class="fx" data-area="Psicanálise" data-ids="viviane" tabindex="-1" aria-hidden="true">Psicanálise</button><button class="fx fx-ex" data-exame-tab="tab-bio" tabindex="-1" aria-hidden="true">Bioimpedância</button><button class="fx fx-ex" data-exame-tab="tab-cal" tabindex="-1" aria-hidden="true">Calorimetria</button><button class="fx fx-ex" data-exame-tab="tab-ras" tabindex="-1" aria-hidden="true">Rastreio metabólico</button>
   </div>
-</div>
+</nav>
 
 <!-- ================= GUIA ================= -->
 <section class="guia" id="guia">
@@ -167,6 +168,7 @@
         <button class="esp-bt" data-area="Psicanálise clínica" data-ids="viviane">Agendar nesta área <span aria-hidden="true">→</span></button>
       </article>
     </div>
+    <div class="car-nav" data-alvo="espGrid"><button class="car-bt car-ant" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><div class="pontos" id="espPontos"></div><button class="car-bt car-prox" aria-label="Próximo"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button></div>
   </div>
 </section>
 
@@ -367,6 +369,7 @@
     <div class="pf-tx">
       <p class="pf-tit">Nutricionista</p>
       <h3>Breno Freitas</h3>
+      <a class="pf-ig" href="https://www.instagram.com/brenofreitasnutri" target="_blank" rel="noopener" aria-label="Instagram de Breno Freitas: @brenofreitasnutri"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-ig"></use></svg>@brenofreitasnutri</a>
       <p class="pf-disp" data-disp="breno"><i></i><span>Agenda online aberta</span></p>
       <p class="pf-cham">Composição corporal, desempenho e emagrecimento com estratégia.</p>
       <p class="pf-sobre">Atende adultos que querem emagrecer com saúde, ganhar massa muscular ou melhorar o desempenho no esporte, e acompanha pacientes antes e depois da cirurgia bariátrica. O plano parte da avaliação da composição corporal e do gasto energético, para que cada ajuste tenha um motivo e uma medida.</p>
@@ -383,6 +386,7 @@
     <div class="pf-tx">
       <p class="pf-tit">Nutricionista</p>
       <h3>Valéria Dornelas</h3>
+      <a class="pf-ig" href="https://www.instagram.com/valeria.nutricionista" target="_blank" rel="noopener" aria-label="Instagram de Valéria Dornelas: @valeria.nutricionista"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-ig"></use></svg>@valeria.nutricionista</a>
       <p class="pf-disp" data-disp="valeria"><i></i><span>Agenda online aberta</span></p>
       <p class="pf-cham">Nutrição da tentante, da gestante, da mãe e da criança.</p>
       <p class="pf-sobre">Cuida da alimentação em uma das fases mais importantes da vida: do planejamento da gravidez à gestação, ao pós-parto e à amamentação, e depois da introdução alimentar do bebê até a infância. Orienta a família inteira, com um plano possível para a rotina da casa.</p>
@@ -399,6 +403,7 @@
     <div class="pf-tx">
       <p class="pf-tit">Nutricionista</p>
       <h3>Roberta Fagundes</h3>
+      <a class="pf-ig" href="https://www.instagram.com/portaldaonco.humanizada" target="_blank" rel="noopener" aria-label="Instagram de Roberta Fagundes: @portaldaonco.humanizada"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-ig"></use></svg>@portaldaonco.humanizada</a>
       <p class="pf-disp" data-disp="roberta"><i></i><span>Agenda online aberta</span></p>
       <p class="pf-cham">Cuidado nutricional em tratamentos de saúde e no envelhecimento.</p>
       <p class="pf-sobre">Acompanha pacientes em tratamento de câncer e com doença renal, quando a alimentação precisa ser ajustada com precisão ao tratamento e aos exames. Atende também idosos, com foco em força, músculo e autonomia, e adultos que buscam emagrecer com segurança.</p>
@@ -415,6 +420,7 @@
     <div class="pf-tx">
       <p class="pf-tit">Psicanalista clínica</p>
       <h3>Viviane Freitas</h3>
+      <a class="pf-ig" href="https://www.instagram.com/vivi_freitas_psicanalista" target="_blank" rel="noopener" aria-label="Instagram de Viviane Freitas: @vivi_freitas_psicanalista"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-ig"></use></svg>@vivi_freitas_psicanalista</a>
       <p class="pf-disp" data-disp="viviane"><i></i><span>Agenda online aberta</span></p>
       <p class="pf-cham">Escuta para o que a balança não mede.</p>
       <p class="pf-sobre">Oferece escuta psicanalítica para quem sente que a dificuldade não está só no prato: ansiedade, compulsão, culpa ao comer, imagem corporal e autoestima. Trabalha junto com a equipe de nutrição quando o paciente deseja, para que corpo e mente sejam cuidados no mesmo lugar.</p>
@@ -426,7 +432,7 @@
       </div>
     </div>
   </article><!--/pre--></div>
-    <div class="pontos" id="eqPontos" aria-hidden="true"><!--pre--><i></i><i></i><i></i><i></i><!--/pre--></div>
+    <div class="car-nav" data-alvo="equipeGrid"><button class="car-bt car-ant" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><div class="pontos" id="eqPontos"><!--pre--><button aria-label="Ir para o item 1"></button><button aria-label="Ir para o item 2"></button><button aria-label="Ir para o item 3"></button><button aria-label="Ir para o item 4"></button><!--/pre--></div><button class="car-bt car-prox" aria-label="Próximo"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button></div>
   </div>
 </section>
 
@@ -577,7 +583,7 @@
       <a href="#" class="marca marca-cl"><svg class="marca-ic" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo-c"/></svg><span class="marca-tx"><small>Clínica</small><b>Corpus</b><i>Nutrição Avançada</i></span></a>
       <p>Rua Doutor Chassim, 395 · Centro · Sete Lagoas/MG<br>WhatsApp (31) 97169-4311</p>
     </div>
-    <div class="rod-eq" id="rodEquipe"><!--pre--><div><b>Breno Freitas</b><span>Nutricionista · CRN-9 27422</span></div><div><b>Valéria Dornelas</b><span>Nutricionista</span></div><div><b>Roberta Fagundes</b><span>Nutricionista</span></div><div><b>Viviane Freitas</b><span>Psicanalista clínica</span></div><!--/pre--></div>
+    <div class="rod-eq" id="rodEquipe"><!--pre--><div><b>Breno Freitas</b><span>Nutricionista · CRN-9 27422</span><a class="rod-ig" href="https://www.instagram.com/brenofreitasnutri" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-ig"></use></svg>@brenofreitasnutri</a></div><div><b>Valéria Dornelas</b><span>Nutricionista</span><a class="rod-ig" href="https://www.instagram.com/valeria.nutricionista" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-ig"></use></svg>@valeria.nutricionista</a></div><div><b>Roberta Fagundes</b><span>Nutricionista</span><a class="rod-ig" href="https://www.instagram.com/portaldaonco.humanizada" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-ig"></use></svg>@portaldaonco.humanizada</a></div><div><b>Viviane Freitas</b><span>Psicanalista clínica</span><a class="rod-ig" href="https://www.instagram.com/vivi_freitas_psicanalista" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-ig"></use></svg>@vivi_freitas_psicanalista</a></div><!--/pre--></div>
   </div>
   <div class="wrap rod-leg">
     <p>As informações deste site têm caráter informativo e não substituem a consulta individual. Resultados variam de pessoa para pessoa.</p>
@@ -601,6 +607,7 @@
     <linearGradient id="gAzul" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5DB2FF"/><stop offset=".5" stop-color="#2463EB"/><stop offset="1" stop-color="#1B2C8F"/></linearGradient>
     <linearGradient id="gCinza" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E7EBF2"/><stop offset=".55" stop-color="#9AA3B2"/><stop offset="1" stop-color="#5D6676"/></linearGradient>
     <symbol id="ic-zap" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3Zm0 23.7c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.7 10.7 0 1 1 16 26.7Zm5.9-8c-.3-.2-1.9-1-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8 0 1.6 1.2 3.2 1.4 3.4.2.2 2.3 3.6 5.7 5 2.1.9 3 1 4 .8.7-.1 1.9-.8 2.2-1.5.3-.8.3-1.4.2-1.5-.1-.2-.3-.2-.6-.4Z"/></symbol>
+    <symbol id="ic-ig" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor"/></symbol>
     <symbol id="logo-c" viewBox="0 0 64 64">
       <path fill="url(#gAzul)" d="M52.6 14.2A28 28 0 1 0 54 49.5l-6.3-4.9A20 20 0 1 1 46.4 19.3Z"/>
       <path fill="url(#gCinza)" d="M45.3 23.5A15.5 15.5 0 1 0 46 41.4l-5.6-3.7a8.8 8.8 0 1 1-.6-10.4Z"/>
