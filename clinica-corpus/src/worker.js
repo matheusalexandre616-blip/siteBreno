@@ -10,8 +10,8 @@
 //
 // Sem as variáveis do Google o site funciona em MODO DEMONSTRAÇÃO (nada é gravado).
 
-import { CLINICA, SERVICOS, PROFISSIONAIS, REGRAS_AGENDA } from "../public/js/clinica.js";
-import { mesDisponivel, candidatos, semConflito, instante, diasDoMes } from "../public/js/slots.js";
+import { CLINICA, SERVICOS, PROFISSIONAIS, REGRAS_AGENDA } from "../../public/clinica/js/clinica.js";
+import { mesDisponivel, candidatos, semConflito, instante, diasDoMes } from "../../public/clinica/js/slots.js";
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
@@ -147,7 +147,8 @@ async function postAgendar(request, env, ctx) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const rota = url.pathname.replace(/\/$/, "");
+    // aceita tanto /api/... (Worker próprio) quanto /clinica/api/... (dentro do Worker do Breno)
+    const rota = url.pathname.replace(/\/$/, "").replace(/^\/clinica(?=\/api\/)/, "");
     if (rota === "/api/mes" && request.method === "GET") return getMes(url, env);
     if (rota === "/api/agendar" && request.method === "POST") return postAgendar(request, env, ctx);
     if (rota.startsWith("/api/")) return json({ erro: "nao_encontrado" }, 404);

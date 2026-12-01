@@ -134,7 +134,7 @@ $("#calProx").addEventListener("click", () => { st.mes = somaMes(st.mes, 1); car
 async function buscarMes() {
   const q = new URLSearchParams({ profissional: st.prof.id, servico: st.serv, mes: st.mes });
   try {
-    const r = await fetch("/api/mes?" + q, { headers: { accept: "application/json" } });
+    const r = await fetch("api/mes?" + q, { headers: { accept: "application/json" } });
     const ct = r.headers.get("content-type") || "";
     if (!ct.includes("json")) throw new Error("sem_api");
     const d = await r.json();
@@ -224,7 +224,7 @@ $("#agdForm").addEventListener("submit", async e => {
   erro.textContent = ""; bt.disabled = true; bt.textContent = "Reservando…";
   let ok = false, demo = st.demo;
   try {
-    const r = await fetch("/api/agendar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(dados) });
+    const r = await fetch("api/agendar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(dados) });
     if (!(r.headers.get("content-type") || "").includes("json")) throw new Error("sem_api");
     const d = await r.json();
     if (d.erro) { erro.textContent = ERROS[d.erro] || "Não foi possível agendar. Tente novamente."; if (d.erro === "horario_indisponivel") setTimeout(() => { etapa(3); carregarMes(); }, 1800); }
