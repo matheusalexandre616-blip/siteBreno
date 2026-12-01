@@ -57,8 +57,6 @@
 .sc-com{margin-top:auto;font-size:12.5px;color:#B9C6E2}
 .sc-seta{position:absolute;right:16px;top:16px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:rgba(125,186,255,.14);color:var(--b300);font-weight:700;transition:background .25s,color .25s}
 .sc-area:hover .sc-seta{background:var(--b300);color:var(--n900)}
-.sc-ex{background:linear-gradient(160deg,var(--b600),var(--b700))}
-.sc-ex .sc-com{color:#DCE8FF}
 
 /* ---------- quadradinhos alinhados ---------- */
 .esp .esp-com{margin-top:auto;min-height:50px}
