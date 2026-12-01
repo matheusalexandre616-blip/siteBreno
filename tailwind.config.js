@@ -3,7 +3,7 @@
 module.exports = {
   content: ["./public/**/*.html"],
   theme: { extend: {
-    colors: { paper: "#F8F7F4", sand: "#EFECE6", forest: "#16302B", terra: "#C86D51", terrad: "#B35C41", ink: "#1C2523", muted: "#52605D" },
-    fontFamily: { serif: ["Fraunces", "Lora", "Georgia", "serif"], sans: ['"Plus Jakarta Sans"', "system-ui", "sans-serif"] }
+    colors: { paper: "#F3F4F2", sand: "#E6E9E7", forest: "#13261F", terra: "#2E6B57", terrad: "#B35C41", ink: "#111816", muted: "#4A5753", accentl: "#8FBFA8", cta: "#C86D51" },
+    fontFamily: { serif: ["Archivo", "system-ui", "sans-serif"], sans: ["Inter", "system-ui", "sans-serif"] }
   } }
 };
