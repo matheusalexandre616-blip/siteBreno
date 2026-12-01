@@ -61,7 +61,7 @@
       <p class="hero-sub">Nutrição clínica, esportiva e psicanálise integradas em Sete Lagoas. Exames de bioimpedância e calorimetria na própria clínica para um plano feito sob medida.</p>
       <div class="hero-bts">
         <a href="#agendar" class="btn btn-pri btn-lg btn-brilho">Agendar minha consulta <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-        <a class="btn btn-zap btn-lg js-zap" data-msg="Olá! Vim pelo site da Clínica Corpus e gostaria de agendar um atendimento."><svg class="bt-zap" viewBox="0 0 32 32" aria-hidden="true"><use href="#ic-zap"/></svg> Falar no WhatsApp</a>
+        <a class="btn btn-zap btn-lg js-zap" href="https://wa.me/5531971694311" data-msg="Olá! Vim pelo site da Clínica Corpus e gostaria de agendar um atendimento."><svg class="bt-zap" viewBox="0 0 32 32" aria-hidden="true"><use href="#ic-zap"/></svg> Falar no WhatsApp</a>
       </div>
       <p class="hero-guia">Não sabe com quem marcar? <a href="#guia">Descubra em 10 segundos →</a></p>
       <ul class="hero-fatos">
@@ -73,10 +73,10 @@
     <div class="palco" aria-label="Equipe da Clínica Corpus">
       <div class="palco-luz" aria-hidden="true"></div>
       <div class="palco-anel" aria-hidden="true"></div>
-      <div class="palco-gente" id="palco"></div>
+      <div class="palco-gente" id="palco"><!--pre--><figure class="pessoa pessoa-1"><picture><source srcset="img/breno-rec.webp" type="image/webp"><img src="img/breno-rec.png" alt="Breno Freitas, Nutricionista" fetchpriority="high" decoding="async"></picture></figure><figure class="pessoa pessoa-2"><picture><source srcset="img/valeria-rec.webp" type="image/webp"><img src="img/valeria-rec.png" alt="Valéria Dornelas, Nutricionista" fetchpriority="high" decoding="async"></picture></figure><figure class="pessoa pessoa-3"><picture><source srcset="img/roberta-rec.webp" type="image/webp"><img src="img/roberta-rec.png" alt="Roberta Fagundes, Nutricionista" fetchpriority="high" decoding="async"></picture></figure><figure class="pessoa pessoa-4"><picture><source srcset="img/viviane-rec.webp" type="image/webp"><img src="img/viviane-rec.png" alt="Viviane Freitas, Psicanalista clínica" fetchpriority="high" decoding="async"></picture></figure><!--/pre--></div>
       <a href="#exames" class="flut flut-1"><i><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"/></svg></i><span><b>Bioimpedância</b>na própria clínica</span></a>
       <a href="#agendar" class="flut flut-2"><i><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></i><span><b>Agenda online</b>horários reais</span></a>
-      <a class="flut flut-3 js-zap" data-msg="Olá! Vim pelo site da Clínica Corpus."><i class="flut-zap"><svg class="bt-zap" viewBox="0 0 32 32" aria-hidden="true"><use href="#ic-zap"/></svg></i><span><b>Confirmação</b>pelo WhatsApp</span></a>
+      <a class="flut flut-3 js-zap" href="https://wa.me/5531971694311" data-msg="Olá! Vim pelo site da Clínica Corpus."><i class="flut-zap"><svg class="bt-zap" viewBox="0 0 32 32" aria-hidden="true"><use href="#ic-zap"/></svg></i><span><b>Confirmação</b>pelo WhatsApp</span></a>
     </div>
   </div>
 </section>
@@ -98,7 +98,7 @@
         <h2>Qual é o seu objetivo agora?</h2>
         <p>Toque na opção que mais se parece com você. Indicamos o profissional certo e já levamos você para a agenda dele.</p>
       </div>
-      <div class="guia-ops" id="guiaOps" role="list"></div>
+      <div class="guia-ops" id="guiaOps" role="list"><!--pre--><button class="guia-op" role="listitem" aria-pressed="false" data-i="0">Emagrecer com saúde</button><button class="guia-op" role="listitem" aria-pressed="false" data-i="1">Ganhar massa ou render no esporte</button><button class="guia-op" role="listitem" aria-pressed="false" data-i="2">Gestação, amamentação ou meu filho</button><button class="guia-op" role="listitem" aria-pressed="false" data-i="3">Vou fazer ou já fiz bariátrica</button><button class="guia-op" role="listitem" aria-pressed="false" data-i="4">Tratamento de câncer ou doença renal</button><button class="guia-op" role="listitem" aria-pressed="false" data-i="5">Cuidar de alguém com 60+</button><button class="guia-op" role="listitem" aria-pressed="false" data-i="6">Diabetes, colesterol ou pressão alta</button><button class="guia-op" role="listitem" aria-pressed="false" data-i="7">Ansiedade, compulsão ou culpa ao comer</button><!--/pre--></div>
       <div class="guia-res" id="guiaRes" aria-live="polite"></div>
     </div>
   </div>
@@ -118,48 +118,56 @@
         <h3>Nutrição clínica</h3>
         <p>Alimentação como parte do tratamento de diabetes, colesterol alto, pressão alta, gordura no fígado, intestino e outras condições. O plano conversa com seus exames e com a orientação do seu médico.</p>
         <p class="esp-com">Com Breno Freitas e Roberta Fagundes</p>
+        <button class="esp-bt" data-area="Nutrição clínica" data-ids="breno,roberta">Agendar nesta área <span aria-hidden="true">→</span></button>
       </article>
       <article class="esp">
         <span class="esp-ic"><svg viewBox="0 0 24 24"><path d="M4 20 20 4"/><circle cx="7" cy="7" r="3"/><circle cx="17" cy="17" r="3"/></svg></span>
         <h3>Obesidade e emagrecimento</h3>
         <p>Perda de gordura com preservação de massa muscular, sem dietas da moda. A cada retorno, a bioimpedância mostra o que mudou por dentro, não só o número da balança.</p>
         <p class="esp-com">Com Breno Freitas e Roberta Fagundes</p>
+        <button class="esp-bt" data-area="Obesidade e emagrecimento" data-ids="breno,roberta">Agendar nesta área <span aria-hidden="true">→</span></button>
       </article>
       <article class="esp">
         <span class="esp-ic"><svg viewBox="0 0 24 24"><path d="M6.5 6.5h11M6.5 17.5h11M4 9v6M20 9v6M2 10.5v3M22 10.5v3M6.5 6.5v11M17.5 6.5v11"/></svg></span>
         <h3>Nutrição esportiva</h3>
         <p>Para quem treina por saúde ou compete. Estratégia para ganho de massa, definição, energia no treino e recuperação, ajustada à sua modalidade e à sua rotina.</p>
         <p class="esp-com">Com Breno Freitas</p>
+        <button class="esp-bt" data-area="Nutrição esportiva" data-ids="breno">Agendar nesta área <span aria-hidden="true">→</span></button>
       </article>
       <article class="esp">
         <span class="esp-ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="2.5"/><path d="M9 9.5c-3 0-4 2.5-4 5.5h3l.5 5h3l.5-5h1"/><circle cx="16.5" cy="12.5" r="2"/><path d="M14 21v-3.5c0-1.6 1.1-2.5 2.5-2.5s2.5.9 2.5 2.5V21"/></svg></span>
         <h3>Materno e infantil</h3>
         <p>Da tentante à gestante, do pós-parto à amamentação, da introdução alimentar à infância. Nutrição que acompanha a família em cada etapa.</p>
         <p class="esp-com">Com Valéria Dornelas</p>
+        <button class="esp-bt" data-area="Materno e infantil" data-ids="valeria">Agendar nesta área <span aria-hidden="true">→</span></button>
       </article>
       <article class="esp">
         <span class="esp-ic"><svg viewBox="0 0 24 24"><path d="M12 3v4M8 5l1.5 3.5M16 5l-1.5 3.5"/><path d="M7 10h10l-1 5a4 4 0 0 1-8 0Z"/><path d="M10 19.5h4"/></svg></span>
         <h3>Cirurgia bariátrica</h3>
         <p>Preparo antes da cirurgia e acompanhamento depois, em todas as fases da dieta: líquida, pastosa e sólida. Prevenção de deficiências e cuidado para o peso não voltar.</p>
         <p class="esp-com">Com Breno Freitas</p>
+        <button class="esp-bt" data-area="Cirurgia bariátrica" data-ids="breno">Agendar nesta área <span aria-hidden="true">→</span></button>
       </article>
       <article class="esp">
         <span class="esp-ic"><svg viewBox="0 0 24 24"><path d="M12 21c-4 0-7-3-7-7 0-4.5 7-11 7-11s7 6.5 7 11c0 4-3 7-7 7Z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg></span>
         <h3>Oncológica e renal</h3>
         <p>Nutrição durante o tratamento do câncer e na doença renal crônica. Controle de sintomas, de nutrientes como potássio, fósforo e sódio, e preservação do estado nutricional.</p>
         <p class="esp-com">Com Roberta Fagundes</p>
+        <button class="esp-bt" data-area="Oncológica e renal" data-ids="roberta">Agendar nesta área <span aria-hidden="true">→</span></button>
       </article>
       <article class="esp">
         <span class="esp-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><path d="M12 8v6l-3 7M12 14l3 7M8 11h8"/><path d="M18 13v8"/></svg></span>
         <h3>Nutrição geriátrica</h3>
         <p>Envelhecer com força e autonomia. Prevenção da perda de massa muscular e da desnutrição, ajuste para mastigação, apetite e uso de medicamentos.</p>
         <p class="esp-com">Com Roberta Fagundes</p>
+        <button class="esp-bt" data-area="Nutrição geriátrica" data-ids="roberta">Agendar nesta área <span aria-hidden="true">→</span></button>
       </article>
       <article class="esp esp-dest">
         <span class="esp-ic"><svg viewBox="0 0 24 24"><path d="M9.5 3.5A6.5 6.5 0 0 0 4 10c0 2 .8 3.2 1.5 4.5.4.8.5 1.5.5 2.5v2h7v-2h2a2 2 0 0 0 2-2v-2l2-.5-1.5-3A6.5 6.5 0 0 0 9.5 3.5Z"/><path d="M9 9.5a2 2 0 1 1 3 1.7V12"/></svg></span>
         <h3>Psicanálise clínica</h3>
         <p>Muitas vezes a dificuldade não está no prato. Escuta para ansiedade, compulsão, culpa ao comer, imagem corporal e autoestima, integrada ao trabalho da nutrição.</p>
         <p class="esp-com">Com Viviane Freitas</p>
+        <button class="esp-bt" data-area="Psicanálise clínica" data-ids="viviane">Agendar nesta área <span aria-hidden="true">→</span></button>
       </article>
     </div>
   </div>
@@ -200,7 +208,8 @@
         <p class="ex-pra"><b>Para quem:</b> emagrecimento, ganho de massa, atletas, bariátrica, idosos e acompanhamento de qualquer plano alimentar.</p>
       </div>
       <aside class="prep">
-        <h4>Como se preparar</h4>
+        <details class="prep-acc">
+        <summary><h4>Como se preparar</h4><span class="prep-sum">Ver orientações</span></summary>
         <ol>
           <li>Jejum de 4 horas de alimentos (água liberada até 1 hora antes)</li>
           <li>Não fazer atividade física intensa nas 12 horas anteriores</li>
@@ -211,6 +220,7 @@
           <li>Retirar brincos, anéis, relógio e outros objetos de metal</li>
         </ol>
         <p class="prep-av">Não é indicado para quem usa marca-passo ou outro implante eletrônico, nem para gestantes. Se for o seu caso, avise ao agendar.</p>
+        </details>
         <button class="btn btn-sm btn-zap-out js-prep" data-exame="bioimpedância">Enviar preparo para o meu WhatsApp</button>
       </aside>
     </article>
@@ -232,7 +242,8 @@
         <p class="ex-pra"><b>Para quem:</b> quem "come pouco e não emagrece", platô no emagrecimento, atletas, pós-bariátrica, idosos e pacientes em tratamento.</p>
       </div>
       <aside class="prep">
-        <h4>Como se preparar</h4>
+        <details class="prep-acc">
+        <summary><h4>Como se preparar</h4><span class="prep-sum">Ver orientações</span></summary>
         <ol>
           <li>Jejum de 4 a 8 horas, conforme orientação ao agendar</li>
           <li>Sem atividade física intensa nas 24 horas anteriores</li>
@@ -242,6 +253,7 @@
           <li>Ir com roupa confortável e evitar subir escadas com pressa</li>
         </ol>
         <p class="prep-av">Informe ao agendar se você usa medicamentos para tireoide, estimulantes ou oxigênio.</p>
+        </details>
         <button class="btn btn-sm btn-zap-out js-prep" data-exame="calorimetria indireta">Enviar preparo para o meu WhatsApp</button>
       </aside>
     </article>
@@ -265,7 +277,8 @@
         <p class="ex-pra"><b>Para quem:</b> quem tem histórico familiar de diabetes ou doenças do coração, cansaço sem explicação, dificuldade de emagrecer ou quer prevenção.</p>
       </div>
       <aside class="prep">
-        <h4>O que levar</h4>
+        <details class="prep-acc">
+        <summary><h4>O que levar</h4><span class="prep-sum">Ver orientações</span></summary>
         <ol>
           <li>Exames de sangue recentes (até 6 meses), se tiver</li>
           <li>Lista dos medicamentos e suplementos em uso</li>
@@ -273,6 +286,7 @@
           <li>Roupa leve, que permita medir cintura e quadril</li>
         </ol>
         <p class="prep-av">Se não tiver exames recentes, tudo bem: o profissional indica quais pedir ao seu médico.</p>
+        </details>
         <button class="btn btn-sm btn-zap-out js-prep" data-exame="rastreio metabólico">Enviar orientações para o meu WhatsApp</button>
       </aside>
     </article>
@@ -304,11 +318,11 @@
         <output id="calcAtivTx">Leve (1 a 3 treinos por semana)</output>
       </label>
       <div class="calc-res">
-        <div><span>Em repouso</span><b id="calcTmb">0</b><i>kcal/dia</i></div>
-        <div class="calc-res-dest"><span>No seu dia a dia</span><b id="calcGet">0</b><i>kcal/dia</i></div>
+        <div><span>Em repouso</span><b id="calcTmb">1.464</b><i>kcal/dia</i></div>
+        <div class="calc-res-dest"><span>No seu dia a dia</span><b id="calcGet">2.013</b><i>kcal/dia</i></div>
       </div>
       <p class="calc-nota">Estimativa pela equação de Mifflin-St Jeor. Não substitui avaliação individual.</p>
-      <button type="button" class="btn btn-pri btn-lg btn-brilho calc-cta" data-agendar-serv="calorimetria">Medir o meu gasto real <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <button type="button" class="btn btn-pri btn-lg btn-brilho calc-cta" id="calcCta">Medir o meu gasto real <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
     </form>
   </div>
 </section>
@@ -330,6 +344,19 @@
   </div>
 </section>
 
+<!-- ================= PROVA SOCIAL ================= -->
+<section class="prova" aria-label="Por que a Clínica Corpus">
+  <div class="wrap">
+    <ul class="prova-lista" id="provaLista">
+      <li><i><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9.5" r="2.4"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M14.5 14.6c.7-.4 1.6-.6 2.5-.6 2.2 0 3.7 1.5 4 4"/></svg></i><div><b>4 especialistas</b><span>nutrição e psicanálise integradas</span></div></li>
+      <li><i><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"/></svg></i><div><b>3 exames na clínica</b><span>bioimpedância, calorimetria e rastreio</span></div></li>
+      <li><i><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10.5h18M7 15h4"/></svg></i><div><b>Parceria Emprecard</b><span>condições para beneficiários</span></div></li>
+      <li><i class="prova-zap"><svg class="bt-zap" viewBox="0 0 32 32"><use href="#ic-zap"/></svg></i><div><b>Confirmação no WhatsApp</b><span>direto com o profissional</span></div></li>
+    </ul>
+    <div class="prova-dep" id="provaDep" hidden></div>
+  </div>
+</section>
+
 <!-- ================= EQUIPE ================= -->
 <section class="sec sec-cin" id="equipe">
   <div class="wrap">
@@ -338,8 +365,71 @@
       <h2>Quem cuida de você</h2>
       <p>Profissionais com focos complementares, que conversam entre si sobre o seu caso quando você precisa de mais de um olhar.</p>
     </header>
-    <div class="eq-grid" id="equipeGrid"></div>
-    <div class="pontos" id="eqPontos" aria-hidden="true"></div>
+    <div class="eq-grid" id="equipeGrid"><!--pre--><article class="pf" id="pf-breno">
+    <div class="pf-foto"><span class="pf-glow" aria-hidden="true"></span><picture><source srcset="img/breno-rec.webp" type="image/webp"><img src="img/breno-rec.png" alt="Breno Freitas, Nutricionista" loading="lazy" decoding="async"></picture><span class="pf-reg">CRN-9 27422</span><span class="pf-area">Nutrição clínica</span></div>
+    <div class="pf-tx">
+      <p class="pf-tit">Nutricionista</p>
+      <h3>Breno Freitas</h3>
+      <p class="pf-disp" data-disp="breno"><i></i><span>Agenda online aberta</span></p>
+      <p class="pf-cham">Composição corporal, desempenho e emagrecimento com estratégia.</p>
+      <p class="pf-sobre">Atende adultos que querem emagrecer com saúde, ganhar massa muscular ou melhorar o desempenho no esporte, e acompanha pacientes antes e depois da cirurgia bariátrica. O plano parte da avaliação da composição corporal e do gasto energético, para que cada ajuste tenha um motivo e uma medida.</p>
+      <div class="pf-tags"><span>Nutrição clínica</span><span>Nutrição esportiva</span><span>Cirurgia bariátrica</span><span>Emagrecimento</span></div>
+      <details><summary>Na prática, Breno atende</summary><ul><li>Planejamento alimentar para emagrecimento e para ganho de massa muscular</li><li>Nutrição para treino, competição e recuperação</li><li>Preparo e acompanhamento nutricional da cirurgia bariátrica</li><li>Controle de diabetes, colesterol, pressão alta e gordura no fígado</li></ul></details>
+      <div class="pf-bts">
+        <button class="btn btn-pri btn-brilho" data-agendar="breno" aria-label="Agendar horário com Breno Freitas">Agendar horário <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+        <a class="btn btn-zap-out" target="_blank" rel="noopener" aria-label="Dúvida no WhatsApp sobre atendimento com Breno Freitas" href="https://wa.me/5531971694311?text=Ol%C3%A1!%20Vim%20pelo%20site%20da%20Cl%C3%ADnica%20Corpus%20e%20tenho%20uma%20d%C3%BAvida%20sobre%20o%20atendimento%20de%20nutri%C3%A7%C3%A3o%20com%20Breno%20Freitas%20(nutri%C3%A7%C3%A3o%20cl%C3%ADnica%2C%20nutri%C3%A7%C3%A3o%20esportiva)."><svg class="bt-zap" viewBox="0 0 32 32" aria-hidden="true"><use href="#ic-zap"></use></svg> Dúvida no WhatsApp</a>
+      </div>
+    </div>
+  </article>
+  <article class="pf" id="pf-valeria">
+    <div class="pf-foto"><span class="pf-glow" aria-hidden="true"></span><picture><source srcset="img/valeria-rec.webp" type="image/webp"><img src="img/valeria-rec.png" alt="Valéria Dornelas, Nutricionista" loading="lazy" decoding="async"></picture><span class="pf-area">Materno-infantil</span></div>
+    <div class="pf-tx">
+      <p class="pf-tit">Nutricionista</p>
+      <h3>Valéria Dornelas</h3>
+      <p class="pf-disp" data-disp="valeria"><i></i><span>Agenda online aberta</span></p>
+      <p class="pf-cham">Nutrição da tentante, da gestante, da mãe e da criança.</p>
+      <p class="pf-sobre">Cuida da alimentação em uma das fases mais importantes da vida: do planejamento da gravidez à gestação, ao pós-parto e à amamentação, e depois da introdução alimentar do bebê até a infância. Orienta a família inteira, com um plano possível para a rotina da casa.</p>
+      <div class="pf-tags"><span>Materno-infantil</span><span>Gestação</span><span>Amamentação</span><span>Infância</span></div>
+      <details><summary>Na prática, Valéria atende</summary><ul><li>Nutrição pré-concepção (tentantes) e na gestação</li><li>Ganho de peso adequado, enjoos, diabetes e pressão na gravidez</li><li>Pós-parto e amamentação</li><li>Introdução alimentar, seletividade e alimentação infantil</li></ul></details>
+      <div class="pf-bts">
+        <button class="btn btn-pri btn-brilho" data-agendar="valeria" aria-label="Agendar horário com Valéria Dornelas">Agendar horário <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+        <a class="btn btn-zap-out" target="_blank" rel="noopener" aria-label="Dúvida no WhatsApp sobre atendimento com Valéria Dornelas" href="https://wa.me/5531971694311?text=Ol%C3%A1!%20Vim%20pelo%20site%20da%20Cl%C3%ADnica%20Corpus%20e%20tenho%20uma%20d%C3%BAvida%20sobre%20o%20atendimento%20de%20nutri%C3%A7%C3%A3o%20com%20Val%C3%A9ria%20Dornelas%20(materno-infantil%2C%20gesta%C3%A7%C3%A3o)."><svg class="bt-zap" viewBox="0 0 32 32" aria-hidden="true"><use href="#ic-zap"></use></svg> Dúvida no WhatsApp</a>
+      </div>
+    </div>
+  </article>
+  <article class="pf" id="pf-roberta">
+    <div class="pf-foto"><span class="pf-glow" aria-hidden="true"></span><picture><source srcset="img/roberta-rec.webp" type="image/webp"><img src="img/roberta-rec.png" alt="Roberta Fagundes, Nutricionista" loading="lazy" decoding="async"></picture><span class="pf-area">Nutrição clínica</span></div>
+    <div class="pf-tx">
+      <p class="pf-tit">Nutricionista</p>
+      <h3>Roberta Fagundes</h3>
+      <p class="pf-disp" data-disp="roberta"><i></i><span>Agenda online aberta</span></p>
+      <p class="pf-cham">Cuidado nutricional em tratamentos de saúde e no envelhecimento.</p>
+      <p class="pf-sobre">Acompanha pacientes em tratamento de câncer e com doença renal, quando a alimentação precisa ser ajustada com precisão ao tratamento e aos exames. Atende também idosos, com foco em força, músculo e autonomia, e adultos que buscam emagrecer com segurança.</p>
+      <div class="pf-tags"><span>Nutrição clínica</span><span>Oncológica</span><span>Renal</span><span>Geriátrica</span><span>Emagrecimento</span></div>
+      <details><summary>Na prática, Roberta atende</summary><ul><li>Nutrição durante quimioterapia, radioterapia e recuperação</li><li>Dieta para doença renal crônica, com e sem diálise</li><li>Envelhecimento ativo: prevenção da perda muscular e da desnutrição</li><li>Emagrecimento e controle de doenças crônicas</li></ul></details>
+      <div class="pf-bts">
+        <button class="btn btn-pri btn-brilho" data-agendar="roberta" aria-label="Agendar horário com Roberta Fagundes">Agendar horário <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+        <a class="btn btn-zap-out" target="_blank" rel="noopener" aria-label="Dúvida no WhatsApp sobre atendimento com Roberta Fagundes" href="https://wa.me/5531971694311?text=Ol%C3%A1!%20Vim%20pelo%20site%20da%20Cl%C3%ADnica%20Corpus%20e%20tenho%20uma%20d%C3%BAvida%20sobre%20o%20atendimento%20de%20nutri%C3%A7%C3%A3o%20com%20Roberta%20Fagundes%20(nutri%C3%A7%C3%A3o%20cl%C3%ADnica%2C%20oncol%C3%B3gica)."><svg class="bt-zap" viewBox="0 0 32 32" aria-hidden="true"><use href="#ic-zap"></use></svg> Dúvida no WhatsApp</a>
+      </div>
+    </div>
+  </article>
+  <article class="pf" id="pf-viviane">
+    <div class="pf-foto"><span class="pf-glow" aria-hidden="true"></span><picture><source srcset="img/viviane-rec.webp" type="image/webp"><img src="img/viviane-rec.png" alt="Viviane Freitas, Psicanalista clínica" loading="lazy" decoding="async"></picture><span class="pf-area">Psicanálise clínica</span></div>
+    <div class="pf-tx">
+      <p class="pf-tit">Psicanalista clínica</p>
+      <h3>Viviane Freitas</h3>
+      <p class="pf-disp" data-disp="viviane"><i></i><span>Agenda online aberta</span></p>
+      <p class="pf-cham">Escuta para o que a balança não mede.</p>
+      <p class="pf-sobre">Oferece escuta psicanalítica para quem sente que a dificuldade não está só no prato: ansiedade, compulsão, culpa ao comer, imagem corporal e autoestima. Trabalha junto com a equipe de nutrição quando o paciente deseja, para que corpo e mente sejam cuidados no mesmo lugar.</p>
+      <div class="pf-tags"><span>Psicanálise clínica</span><span>Relação com a comida</span><span>Ansiedade</span><span>Autoestima</span></div>
+      <details><summary>Na prática, Viviane atende</summary><ul><li>Sessões individuais de psicanálise</li><li>Relação com a comida, compulsão e comer emocional</li><li>Ansiedade, angústia e momentos de mudança</li><li>Imagem corporal e autoestima, inclusive no processo bariátrico</li></ul></details>
+      <div class="pf-bts">
+        <button class="btn btn-pri btn-brilho" data-agendar="viviane" aria-label="Agendar horário com Viviane Freitas">Agendar horário <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+        <a class="btn btn-zap-out" target="_blank" rel="noopener" aria-label="Dúvida no WhatsApp sobre atendimento com Viviane Freitas" href="https://wa.me/5531971694311?text=Ol%C3%A1!%20Vim%20pelo%20site%20da%20Cl%C3%ADnica%20Corpus%20e%20tenho%20uma%20d%C3%BAvida%20sobre%20o%20atendimento%20de%20psican%C3%A1lise%20com%20Viviane%20Freitas%20(psican%C3%A1lise%20cl%C3%ADnica%2C%20rela%C3%A7%C3%A3o%20com%20a%20comida)."><svg class="bt-zap" viewBox="0 0 32 32" aria-hidden="true"><use href="#ic-zap"></use></svg> Dúvida no WhatsApp</a>
+      </div>
+    </div>
+  </article><!--/pre--></div>
+    <div class="pontos" id="eqPontos" aria-hidden="true"><!--pre--><i></i><i></i><i></i><i></i><!--/pre--></div>
   </div>
 </section>
 
@@ -363,7 +453,8 @@
       <!-- 1 -->
       <div class="agd-et" data-et="1">
         <h3 class="agd-t" id="agdT1">Com quem você quer agendar?</h3>
-        <div class="agd-profs" id="agdProfs"></div>
+        <button class="agd-todos" id="agdTodos" hidden>Ver todos os profissionais</button>
+        <div class="agd-profs" id="agdProfs"><!--pre--><button class="ap" data-prof="breno"><span class="ap-foto"><picture><source srcset="img/breno-rec.webp" type="image/webp"><img src="img/breno-rec.png" alt="" loading="lazy" decoding="async"></picture></span><div><b>Breno Freitas</b><span>Nutricionista · Nutrição clínica, Nutrição esportiva</span></div></button><button class="ap" data-prof="valeria"><span class="ap-foto"><picture><source srcset="img/valeria-rec.webp" type="image/webp"><img src="img/valeria-rec.png" alt="" loading="lazy" decoding="async"></picture></span><div><b>Valéria Dornelas</b><span>Nutricionista · Materno-infantil, Gestação</span></div></button><button class="ap" data-prof="roberta"><span class="ap-foto"><picture><source srcset="img/roberta-rec.webp" type="image/webp"><img src="img/roberta-rec.png" alt="" loading="lazy" decoding="async"></picture></span><div><b>Roberta Fagundes</b><span>Nutricionista · Nutrição clínica, Oncológica</span></div></button><button class="ap" data-prof="viviane"><span class="ap-foto"><picture><source srcset="img/viviane-rec.webp" type="image/webp"><img src="img/viviane-rec.png" alt="" loading="lazy" decoding="async"></picture></span><div><b>Viviane Freitas</b><span>Psicanalista clínica · Psicanálise clínica, Relação com a comida</span></div></button><!--/pre--></div>
       </div>
 
       <!-- 2 -->
@@ -439,7 +530,7 @@
     </div>
     <div class="emp-bts">
       <a href="#agendar" class="btn btn-cl btn-lg js-emp">Agendar como beneficiário</a>
-      <a class="btn btn-ghost btn-lg js-zap" data-msg="Olá! Sou beneficiário Emprecard e gostaria de saber as condições da Clínica Corpus.">Tirar dúvidas no WhatsApp</a>
+      <a class="btn btn-ghost btn-lg js-zap" href="https://wa.me/5531971694311" data-msg="Olá! Sou beneficiário Emprecard e gostaria de saber as condições da Clínica Corpus.">Tirar dúvidas no WhatsApp</a>
     </div>
   </div>
 </section>
@@ -470,7 +561,7 @@
       <h2>No Centro de Sete Lagoas</h2>
       <ul class="ct-lista">
         <li><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg><div><b>Rua Doutor Chassim, 395</b><span>Centro · Sete Lagoas · MG</span><a class="lk js-mapa" target="_blank" rel="noopener">Abrir rota no mapa</a></div></li>
-        <li><svg viewBox="0 0 24 24"><path d="M3.5 20.5 5 16A8.5 8.5 0 1 1 8 19Z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-2-1-1 .9a4 4 0 0 1-2.2-2.2l.9-1-1-2Z"/></svg><div><b>(31) 97169-4311</b><span>WhatsApp da clínica</span><a class="lk js-zap" data-msg="Olá! Vim pelo site da Clínica Corpus e gostaria de mais informações.">Enviar mensagem</a></div></li>
+        <li><svg viewBox="0 0 24 24"><path d="M3.5 20.5 5 16A8.5 8.5 0 1 1 8 19Z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-2-1-1 .9a4 4 0 0 1-2.2-2.2l.9-1-1-2Z"/></svg><div><b>(31) 97169-4311</b><span>WhatsApp da clínica</span><a class="lk js-zap" href="https://wa.me/5531971694311" data-msg="Olá! Vim pelo site da Clínica Corpus e gostaria de mais informações.">Enviar mensagem</a></div></li>
         <li><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6"/></svg><div><b>@clinicacorpus7l</b><span>Conteúdos e novidades</span><a class="lk" href="https://www.instagram.com/clinicacorpus7l" target="_blank" rel="noopener">Seguir no Instagram</a></div></li>
         <li><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><div><b>Atendimento com hora marcada</b><span>Segunda a sexta. Consulte horários de sábado.</span></div></li>
       </ul>
@@ -489,7 +580,7 @@
       <a href="#" class="marca marca-cl"><svg class="marca-ic" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo-c"/></svg><span class="marca-tx"><small>Clínica</small><b>Corpus</b><i>Nutrição Avançada</i></span></a>
       <p>Rua Doutor Chassim, 395 · Centro · Sete Lagoas/MG<br>WhatsApp (31) 97169-4311</p>
     </div>
-    <div class="rod-eq" id="rodEquipe"></div>
+    <div class="rod-eq" id="rodEquipe"><!--pre--><div><b>Breno Freitas</b><span>Nutricionista · CRN-9 27422</span></div><div><b>Valéria Dornelas</b><span>Nutricionista</span></div><div><b>Roberta Fagundes</b><span>Nutricionista</span></div><div><b>Viviane Freitas</b><span>Psicanalista clínica</span></div><!--/pre--></div>
   </div>
   <div class="wrap rod-leg">
     <p>As informações deste site têm caráter informativo e não substituem a consulta individual. Resultados variam de pessoa para pessoa.</p>
@@ -498,11 +589,14 @@
 </footer>
 
 <div class="barra-cel" id="barraCel">
-  <a href="#agendar" class="btn btn-pri btn-brilho">Agendar agora <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-  <a class="btn btn-zap js-zap" data-msg="Olá! Vim pelo site da Clínica Corpus." aria-label="WhatsApp"><svg class="bt-zap" viewBox="0 0 32 32" aria-hidden="true"><use href="#ic-zap"/></svg></a>
+  <p class="bc-status" id="bcStatus"><i></i><span>Atendimento com hora marcada</span></p>
+  <div class="bc-bts">
+    <a href="#agendar" class="btn btn-pri btn-brilho">Agendar agora <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <a class="btn btn-zap js-zap js-zap-ctx" href="https://wa.me/5531971694311" data-msg="Olá! Vim pelo site da Clínica Corpus e gostaria de agendar um atendimento." aria-label="WhatsApp"><svg class="bt-zap" viewBox="0 0 32 32" aria-hidden="true"><use href="#ic-zap"/></svg></a>
+  </div>
 </div>
 
-<a class="zap-flut js-zap" data-msg="Olá! Vim pelo site da Clínica Corpus." aria-label="Falar no WhatsApp"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3Zm0 23.7c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.7 10.7 0 1 1 16 26.7Zm5.9-8c-.3-.2-1.9-1-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8 0 1.6 1.2 3.2 1.4 3.4.2.2 2.3 3.6 5.7 5 2.1.9 3 1 4 .8.7-.1 1.9-.8 2.2-1.5.3-.8.3-1.4.2-1.5-.1-.2-.3-.2-.6-.4Z"/></svg><span>WhatsApp</span></a>
+<a class="zap-flut js-zap js-zap-ctx" href="https://wa.me/5531971694311" data-msg="Olá! Vim pelo site da Clínica Corpus." aria-label="Falar no WhatsApp"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3Zm0 23.7c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.7 10.7 0 1 1 16 26.7Zm5.9-8c-.3-.2-1.9-1-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8 0 1.6 1.2 3.2 1.4 3.4.2.2 2.3 3.6 5.7 5 2.1.9 3 1 4 .8.7-.1 1.9-.8 2.2-1.5.3-.8.3-1.4.2-1.5-.1-.2-.3-.2-.6-.4Z"/></svg><span>WhatsApp</span></a>
 
 <!-- símbolo da marca -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
