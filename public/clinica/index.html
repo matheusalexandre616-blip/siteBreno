@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="css/site.css">
 <link rel="stylesheet" href="css/v3.css">
 <link rel="stylesheet" href="css/v5.css">
+<link rel="stylesheet" href="css/v6.css">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"MedicalClinic","name":"Clínica Corpus · Nutrição Avançada",
 "address":{"@type":"PostalAddress","streetAddress":"Rua Doutor Chassim, 395","addressLocality":"Sete Lagoas","addressRegion":"MG","addressCountry":"BR"},
@@ -59,7 +60,7 @@
     <div class="hero-tx">
       <p class="selo" id="selo"><span class="ponto"></span><span id="seloTx">Atendimento integrado em Sete Lagoas · Agenda aberta</span></p>
       <h1>Pare de adivinhar o que o seu corpo precisa. <em>Meça, entenda e transforme seus resultados.</em></h1>
-      <p class="hero-sub">Nutrição clínica, esportiva e psicanálise integradas em Sete Lagoas. Exames de bioimpedância e calorimetria na própria clínica para um plano feito sob medida.</p>
+      <p class="hero-sub">Nutrição clínica, esportiva, materno-infantil e psicanálise na mesma clínica, com bioimpedância e calorimetria feitas aqui. Escolha o profissional e veja os horários livres.</p>
       <div class="hero-bts">
         <a href="#agendar" class="btn btn-pri btn-lg btn-brilho">Agendar minha consulta <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         <a class="btn btn-zap btn-lg js-zap" href="https://wa.me/5531971694311" data-msg="Olá! Vim pelo site da Clínica Corpus e gostaria de agendar um atendimento."><svg class="bt-zap" viewBox="0 0 32 32" aria-hidden="true"><use href="#ic-zap"/></svg> Falar no WhatsApp</a>
@@ -71,11 +72,21 @@
         <li><b data-n="4">4</b><span>especialistas<br>integrados</span></li>
       </ul>
     </div>
-    <div class="palco" aria-label="Equipe da Clínica Corpus">
-      <div class="palco-luz" aria-hidden="true"></div>
-      <div class="palco-anel" aria-hidden="true"></div>
-      <div class="palco-gente" id="palco"><!--pre--><figure class="pessoa pessoa-1"><picture><source srcset="img/breno-rec.webp" type="image/webp"><img src="img/breno-rec.png" alt="Breno Freitas, Nutricionista" fetchpriority="high" decoding="async"></picture></figure><figure class="pessoa pessoa-2"><picture><source srcset="img/valeria-rec.webp" type="image/webp"><img src="img/valeria-rec.png" alt="Valéria Dornelas, Nutricionista" fetchpriority="high" decoding="async"></picture></figure><figure class="pessoa pessoa-3"><picture><source srcset="img/roberta-rec.webp" type="image/webp"><img src="img/roberta-rec.png" alt="Roberta Fagundes, Nutricionista" fetchpriority="high" decoding="async"></picture></figure><figure class="pessoa pessoa-4"><picture><source srcset="img/viviane-rec.webp" type="image/webp"><img src="img/viviane-rec.png" alt="Viviane Freitas, Psicanalista clínica" fetchpriority="high" decoding="async"></picture></figure><!--/pre--></div>
+    <div class="hv" aria-label="Equipe da Clínica Corpus">
+      <svg class="hv-logo" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo-c"/></svg>
+      <div class="hv-grid" id="heroEquipe"><!--pre--><button class="hv-card" data-agendar="breno" aria-label="Ver agenda de Breno Freitas"><picture><source srcset="img/breno.webp" type="image/webp"><img src="img/breno.jpg" alt="Breno Freitas, Nutricionista" width="640" height="800" fetchpriority="high" decoding="async"></picture><span class="hv-tx"><b>Breno Freitas</b><i>Nutricionista · Nutrição clínica</i></span><span class="hv-ag">Ver agenda <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span></button><button class="hv-card" data-agendar="valeria" aria-label="Ver agenda de Valéria Dornelas"><picture><source srcset="img/valeria.webp" type="image/webp"><img src="img/valeria.jpg" alt="Valéria Dornelas, Nutricionista" width="640" height="800" fetchpriority="high" decoding="async"></picture><span class="hv-tx"><b>Valéria Dornelas</b><i>Nutricionista · Materno-infantil</i></span><span class="hv-ag">Ver agenda <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span></button><button class="hv-card" data-agendar="roberta" aria-label="Ver agenda de Roberta Fagundes"><picture><source srcset="img/roberta.webp" type="image/webp"><img src="img/roberta.jpg" alt="Roberta Fagundes, Nutricionista" width="640" height="800" fetchpriority="high" decoding="async"></picture><span class="hv-tx"><b>Roberta Fagundes</b><i>Nutricionista · Nutrição clínica</i></span><span class="hv-ag">Ver agenda <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span></button><button class="hv-card" data-agendar="viviane" aria-label="Ver agenda de Viviane Freitas"><picture><source srcset="img/viviane.webp" type="image/webp"><img src="img/viviane.jpg" alt="Viviane Freitas, Psicanalista clínica" width="640" height="800" fetchpriority="high" decoding="async"></picture><span class="hv-tx"><b>Viviane Freitas</b><i>Psicanalista clínica</i></span><span class="hv-ag">Ver agenda <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span></button><!--/pre--></div>
+      <a href="#guia" class="hv-selo" aria-label="Descubra com quem marcar"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#logo-c"/></svg></a>
     </div>
+  </div>
+</section>
+
+<!-- informações essenciais -->
+<section class="info-rap" aria-label="Informações essenciais">
+  <div class="wrap info-rap-in">
+    <a class="ir js-mapa" href="https://www.google.com/maps/search/?api=1&amp;query=Rua+Doutor+Chassim+395+Centro+Sete+Lagoas+MG" target="_blank" rel="noopener"><i><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg></i><div><b>Rua Doutor Chassim, 395</b><span>Centro · Sete Lagoas/MG · <u>Como chegar</u></span></div></a>
+    <div class="ir"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></i><div><b id="irStatus">Seg a qui 8h às 18h30 · sex até 17h30</b><span>Atendimento com hora marcada</span></div></div>
+    <a class="ir ir-emp js-emp" href="#agendar"><i><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10.5h18M7 15h4"/></svg></i><div><b>Beneficiário Emprecard</b><span>Condições especiais · <u>Agendar</u></span></div></a>
+    <a class="ir ir-zap js-zap" href="https://wa.me/5531971694311" data-msg="Olá! Vim pelo site da Clínica Corpus e gostaria de agendar um atendimento."><i><svg class="bt-zap" viewBox="0 0 32 32"><use href="#ic-zap"/></svg></i><div><b>(31) 97169-4311</b><span>WhatsApp da clínica</span></div></a>
   </div>
 </section>
 
@@ -98,6 +109,21 @@
       </div>
       <div class="guia-ops" id="guiaOps" role="list"><!--pre--><button class="guia-op" role="listitem" aria-pressed="false" data-i="0">Emagrecer com saúde</button><button class="guia-op" role="listitem" aria-pressed="false" data-i="1">Ganhar massa ou render no esporte</button><button class="guia-op" role="listitem" aria-pressed="false" data-i="2">Gestação, amamentação ou meu filho</button><button class="guia-op" role="listitem" aria-pressed="false" data-i="3">Vou fazer ou já fiz bariátrica</button><button class="guia-op" role="listitem" aria-pressed="false" data-i="4">Tratamento de câncer ou doença renal</button><button class="guia-op" role="listitem" aria-pressed="false" data-i="5">Cuidar de alguém com 60+</button><button class="guia-op" role="listitem" aria-pressed="false" data-i="6">Diabetes, colesterol ou pressão alta</button><button class="guia-op" role="listitem" aria-pressed="false" data-i="7">Ansiedade, compulsão ou culpa ao comer</button><!--/pre--></div>
       <div class="guia-res" id="guiaRes" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= EMPRECARD ================= -->
+<section class="emp" id="emprecard">
+  <div class="wrap emp-in">
+    <div>
+      <p class="sobre sobre-cl">Parceria</p>
+      <h2>Beneficiário Emprecard tem condições especiais</h2>
+      <p>A Clínica Corpus agora é parceira da Emprecard. Consultas e exames nutricionais com condições exclusivas para você e sua família. Informe que é beneficiário ao agendar.</p>
+    </div>
+    <div class="emp-bts">
+      <a href="#agendar" class="btn btn-cl btn-lg js-emp">Agendar como beneficiário</a>
+      <a class="btn btn-ghost btn-lg js-zap" href="https://wa.me/5531971694311" data-msg="Olá! Sou beneficiário Emprecard e gostaria de saber as condições da Clínica Corpus.">Tirar dúvidas no WhatsApp</a>
     </div>
   </div>
 </section>
@@ -519,21 +545,6 @@
         </div>
         <button class="agd-volta agd-novo" id="agdNovo">Fazer outro agendamento</button>
       </div>
-    </div>
-  </div>
-</section>
-
-<!-- ================= EMPRECARD ================= -->
-<section class="emp" id="emprecard">
-  <div class="wrap emp-in">
-    <div>
-      <p class="sobre sobre-cl">Parceria</p>
-      <h2>Beneficiário Emprecard tem condições especiais</h2>
-      <p>A Clínica Corpus agora é parceira da Emprecard. Consultas e exames nutricionais com condições exclusivas para você e sua família. Informe que é beneficiário ao agendar.</p>
-    </div>
-    <div class="emp-bts">
-      <a href="#agendar" class="btn btn-cl btn-lg js-emp">Agendar como beneficiário</a>
-      <a class="btn btn-ghost btn-lg js-zap" href="https://wa.me/5531971694311" data-msg="Olá! Sou beneficiário Emprecard e gostaria de saber as condições da Clínica Corpus.">Tirar dúvidas no WhatsApp</a>
     </div>
   </div>
 </section>

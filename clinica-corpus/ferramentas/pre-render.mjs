@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 
 const ARQ = new URL("../../public/clinica/index.html", import.meta.url);
-const IDS = ["palco", "guiaOps", "equipeGrid", "eqPontos", "agdProfs", "rodEquipe"];
+const IDS = ["heroEquipe", "guiaOps", "equipeGrid", "eqPontos", "agdProfs", "rodEquipe"];
 const URL_LOCAL = process.argv[2] || "http://localhost:8765/";
 
 const b = await chromium.launch();

@@ -37,8 +37,19 @@ $$(".js-prep").forEach(b => b.addEventListener("click", () => {
 }));
 
 // ---------- hero, equipe e rodapé ----------
-$("#palco").innerHTML = PROFISSIONAIS.map((p, i) =>
-  `<figure class="pessoa pessoa-${i + 1}">${recorte(p, `${p.nome}, ${p.titulo}`, true)}</figure>`).join("");
+$("#heroEquipe").innerHTML = PROFISSIONAIS.map(p =>
+  `<button class="hv-card" data-agendar="${p.id}" aria-label="Ver agenda de ${esc(p.nome)}"><picture><source srcset="${p.foto}.webp" type="image/webp"><img src="${p.foto}.jpg" alt="${esc(p.nome)}, ${esc(p.titulo)}" width="640" height="800" fetchpriority="high" decoding="async"></picture><span class="hv-tx"><b>${esc(p.nome)}</b><i>${esc(p.titulo === "Nutricionista" ? "Nutricionista · " + p.areas[0] : p.titulo)}</i></span><span class="hv-ag">Ver agenda <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button>`).join("");
+
+// logo da marca interativa: acompanha o ponteiro e gira ao tocar
+const hv = $(".hv");
+if (hv && matchMedia("(hover: hover)").matches) {
+  hv.addEventListener("pointermove", e => {
+    const r = hv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+    hv.style.setProperty("--mx", x.toFixed(3)); hv.style.setProperty("--my", y.toFixed(3));
+  });
+  hv.addEventListener("pointerleave", () => { hv.style.setProperty("--mx", 0); hv.style.setProperty("--my", 0); });
+}
+$(".hv-selo").addEventListener("click", e => { e.currentTarget.classList.remove("gira"); void e.currentTarget.offsetWidth; e.currentTarget.classList.add("gira"); });
 
 $("#equipeGrid").innerHTML = PROFISSIONAIS.map(p => `
   <article class="pf" id="pf-${p.id}">
@@ -386,7 +397,10 @@ function statusAtendimento() {
   for (let k = 1; k <= 7; k++) { const d = (dia + k) % 7; if (semana[d] && semana[d].length) return { aberto: false, tx: `Fechado agora · abre ${k === 1 ? "amanhã" : DIAS[d]} às ${semana[d][0][0]}` }; }
   return { aberto: false, tx: "Atendimento com hora marcada" };
 }
-function pintarStatus() { const s = statusAtendimento(), el = $("#bcStatus"); el.classList.toggle("aberto", s.aberto); $("span", el).textContent = s.tx + " · agende 24h pelo site"; }
+function pintarStatus() {
+  const s = statusAtendimento(), el = $("#bcStatus"); el.classList.toggle("aberto", s.aberto); $("span", el).textContent = s.tx + " · agende 24h pelo site";
+  const ir = $("#irStatus"); if (ir) { ir.textContent = s.tx; ir.closest(".ir").classList.toggle("aberto", s.aberto); }
+}
 pintarStatus(); setInterval(pintarStatus, 60e3);
 
 // selo de disponibilidade de cada profissional (primeiro horário livre)
