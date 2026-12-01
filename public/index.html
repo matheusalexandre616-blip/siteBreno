@@ -14,7 +14,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%2313261F'/%3E%3Ctext x='32' y='41' font-family='Georgia,serif' font-size='26' fill='%23F8F7F4' text-anchor='middle'%3EBF%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="img/breno-640.jpg">
-<link rel="preload" as="image" type="image/webp" href="img/breno-640.webp" imagesrcset="img/breno-640.webp 640w, img/breno-1200.webp 1200w" imagesizes="(min-width:1024px) 420px, 340px">
+<link rel="preload" as="image" type="image/webp" href="img/breno-r560.webp" imagesrcset="img/breno-r560.webp 560w, img/breno-r960.webp 960w" imagesizes="(min-width:1024px) 420px, 100vw">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Breno Augusto Almeida de Freitas","alternateName":"Breno Freitas","jobTitle":"Nutricionista","identifier":"CRN-9 27422","image":"img/breno-1200.jpg","address":{"@type":"PostalAddress","addressLocality":"Sete Lagoas","addressRegion":"MG","addressCountry":"BR"},"sameAs":["https://www.instagram.com/brenofreitasnutri/"],"knowsAbout":["Nutrição clínica funcional","Nutrição esportiva","Obesidade","Cirurgia bariátrica"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -139,6 +139,7 @@ h1.ser{font-weight:800!important;letter-spacing:-.025em}
 dialog{border:none;border-radius:10px;padding:0;max-width:640px;width:calc(100% - 32px);box-shadow:0 40px 90px -30px rgba(0,0,0,.5)}
 dialog::backdrop{background:rgba(22,48,43,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
 .hide{display:none!important}
+.noscroll{scrollbar-width:none}.noscroll::-webkit-scrollbar{display:none}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 @media(min-width:768px){body{padding-bottom:0}}
@@ -213,41 +214,55 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 <!-- HERO -->
 <section class="relative pt-[68px] overflow-hidden hero text-white">
   <div class="absolute inset-0 -z-10 grid-bg" aria-hidden="true"></div>
-  <div class="max-w-6xl mx-auto px-5 pt-10 pb-16 lg:pt-20 lg:pb-24 grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-10 lg:gap-14 items-center">
-    <div class="min-w-0">
-      <span class="rv inline-flex items-center gap-2.5 text-[12px] font-bold uppercase tracking-[.18em] text-accentl"><span class="w-8 h-px bg-accentl"></span>Nutrição clínica funcional e esportiva</span>
-      <h1 class="rv d1 ser text-[1.62rem] min-[360px]:text-[1.9rem] min-[400px]:text-[2.1rem] leading-[1.04] sm:text-6xl lg:text-[4.2rem] mt-5 uppercase">Nutrição com método, <span class="text-accentl">ciência</span> e acompanhamento de verdade.</h1>
-      <p class="rv d2 text-white/75 text-lg leading-relaxed mt-6 max-w-xl">Estratégias alimentares individualizadas para tratar a obesidade, acompanhar a cirurgia bariátrica e apoiar quem treina, sempre respeitando a sua rotina e a sua história.</p>
-      <div class="rv d3 flex flex-col sm:flex-row gap-3 mt-9">
-        <a href="#agenda" class="btn btn-terra btn-shine !py-4 !px-7 text-base">Agendar minha consulta <svg class="ico !w-4 !h-4 i-go"><use href="#i-arrow"/></svg></a>
-        <a href="#" class="btn btn-outline-l !py-4 js-wa" target="_blank" rel="noopener"><svg class="ico !w-4 !h-4"><use href="#i-wa"/></svg>Tirar dúvidas</a>
+  <!-- foto de fundo (celular e tablet) -->
+  <div class="lg:hidden absolute inset-x-0 top-[68px] h-[58vh] min-h-[360px] max-h-[560px] sm:left-auto sm:w-[64%] sm:h-[700px] sm:max-h-none" style="-webkit-mask-image:linear-gradient(180deg,#000 70%,transparent);mask-image:linear-gradient(180deg,#000 70%,transparent)" aria-hidden="true">
+    <picture>
+      <source type="image/webp" srcset="img/breno-r560.webp 560w, img/breno-r960.webp 960w" sizes="100vw">
+      <img src="img/breno-r560.jpg" srcset="img/breno-r560.jpg 560w, img/breno-r960.jpg 960w" sizes="100vw" alt="" class="w-full h-full object-cover" style="object-position:50% 0%" fetchpriority="high" decoding="async">
+    </picture>
+    <div class="absolute inset-0 sm:hidden" style="background:linear-gradient(180deg,rgba(12,25,21,.25) 0%,rgba(12,25,21,0) 22%,rgba(14,29,24,.55) 55%,#10221C 88%)"></div>
+    <div class="absolute inset-0 hidden sm:block" style="background:linear-gradient(90deg,#10221C 0%,rgba(16,34,28,.75) 22%,rgba(16,34,28,0) 55%),linear-gradient(180deg,rgba(16,34,28,0) 55%,#11241D 100%)"></div>
+    <span class="sm:hidden absolute left-5 top-4 inline-flex items-center gap-2 bg-black/45 backdrop-blur-md border border-white/15 rounded-md px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.14em]"><svg class="ico !w-3.5 !h-3.5 text-accentl"><use href="#i-shield"/></svg>CRN-9 27422</span>
+  </div>
+  <div class="relative max-w-6xl mx-auto px-5 pt-[min(36vh,330px)] sm:pt-24 pb-14 lg:pt-20 lg:pb-24 grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-10 lg:gap-14 items-center">
+    <div class="min-w-0 sm:max-w-[31rem] lg:max-w-none">
+      <span class="rv inline-flex items-center gap-2.5 text-[11px] sm:text-[12px] font-bold uppercase tracking-[.18em] text-accentl"><span class="w-8 h-px bg-accentl"></span><span class="sm:hidden">Presencial e on-line</span><span class="hidden sm:inline">Nutricionista em Sete Lagoas e on-line</span></span>
+      <h1 class="rv d1 ser text-[1.62rem] min-[360px]:text-[1.9rem] min-[400px]:text-[2.1rem] leading-[1.04] sm:text-[2.7rem] lg:text-[4.2rem] mt-4 sm:mt-5 uppercase">Nutrição com método, <span class="text-accentl">ciência</span> e acompanhamento de verdade.</h1>
+      <p class="rv d2 text-white/75 text-[16px] sm:text-lg leading-relaxed mt-4 sm:mt-6 max-w-xl"><span class="sm:hidden">Planos individualizados para obesidade, cirurgia bariátrica e quem treina, respeitando a sua rotina.</span><span class="hidden sm:inline">Estratégias alimentares individualizadas para tratar a obesidade, acompanhar a cirurgia bariátrica e apoiar quem treina, sempre respeitando a sua rotina e a sua história.</span></p>
+      <div class="rv d3 grid grid-cols-[1fr_auto] sm:flex gap-3 mt-6 sm:mt-9">
+        <a href="#agenda" class="btn btn-terra btn-shine !py-4 !px-6 sm:!px-7 text-base">Agendar consulta <svg class="ico !w-4 !h-4 i-go"><use href="#i-arrow"/></svg></a>
+        <a href="#" class="btn btn-outline-l !py-4 !px-4 sm:!px-6 js-wa" target="_blank" rel="noopener" aria-label="Tirar dúvidas no WhatsApp"><svg class="ico !w-5 !h-5 sm:!w-4 sm:!h-4"><use href="#i-wa"/></svg><span class="hidden sm:inline">Tirar dúvidas</span></a>
       </div>
-      <ul class="rv d3 mt-10 grid grid-cols-3 max-w-xl border-t border-white/15 pt-6">
-        <li class="pr-3"><b class="ser block text-xl sm:text-2xl">CRN-9</b><span class="text-[12px] sm:text-sm text-white/60">27422 · registro ativo</span></li>
-        <li class="px-3 border-l border-white/15"><b class="ser block text-xl sm:text-2xl">60 min</b><span class="text-[12px] sm:text-sm text-white/60">consulta sem pressa</span></li>
-        <li class="pl-3 border-l border-white/15"><b class="ser block text-xl sm:text-2xl">2 formatos</b><span class="text-[12px] sm:text-sm text-white/60">Sete Lagoas e on-line</span></li>
+      <div class="rv d3 lg:hidden mt-4"><button type="button" class="js-next flex w-full bg-white text-forest rounded-md p-3.5 pr-4 items-center gap-3 text-left lift shadow-pop">
+        <span class="w-10 h-10 rounded-md bg-forest text-white grid place-items-center flex-none"><svg class="ico !w-5 !h-5"><use href="#i-cal"/></svg></span>
+        <span class="min-w-0 flex-1 leading-snug"><span class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.14em] text-[#1F7A55]"><span class="pulse"></span>Agenda aberta</span><span class="js-nexttxt block text-[14px] font-bold whitespace-nowrap">Ver horários disponíveis</span></span>
+        <svg class="ico !w-4 !h-4 text-forest"><use href="#i-arrow"/></svg>
+      </button></div>
+      <ul class="rv d3 mt-8 sm:mt-10 grid grid-cols-3 max-w-xl border-t border-white/15 pt-5 sm:pt-6">
+        <li class="pr-3"><b class="ser block text-lg sm:text-2xl">CRN-9</b><span class="text-[12px] sm:text-sm text-white/60">27422 · registro ativo</span></li>
+        <li class="px-3 border-l border-white/15"><b class="ser block text-lg sm:text-2xl">60 min</b><span class="text-[12px] sm:text-sm text-white/60">consulta sem pressa</span></li>
+        <li class="pl-3 border-l border-white/15"><b class="ser block text-lg sm:text-2xl">2 formatos</b><span class="text-[12px] sm:text-sm text-white/60">Sete Lagoas e on-line</span></li>
       </ul>
     </div>
-    <div class="rv d2 relative w-full max-w-[20rem] sm:max-w-sm lg:max-w-none mx-auto order-first lg:order-none mb-4 lg:mb-0">
-      <span class="absolute -top-3 -right-3 w-24 h-24 border-t-2 border-r-2 border-accentl/70 hidden sm:block" aria-hidden="true"></span>
-      <span class="absolute -bottom-3 -left-3 w-24 h-24 border-b-2 border-l-2 border-accentl/70 hidden sm:block" aria-hidden="true"></span>
+    <div class="rv d2 relative w-full hidden lg:block">
+      <span class="absolute -top-3 -right-3 w-24 h-24 border-t-2 border-r-2 border-accentl/70" aria-hidden="true"></span>
+      <span class="absolute -bottom-3 -left-3 w-24 h-24 border-b-2 border-l-2 border-accentl/70" aria-hidden="true"></span>
       <div class="photo-wrap aspect-[4/5] rounded-lg overflow-hidden relative shadow-pop bg-[#2b2f2e]">
         <picture>
-          <source type="image/webp" srcset="img/breno-r560.webp 560w, img/breno-r960.webp 960w" sizes="(min-width:1024px) 420px, 320px">
-          <img src="img/breno-r560.jpg" srcset="img/breno-r560.jpg 560w, img/breno-r960.jpg 960w" sizes="(min-width:1024px) 420px, 320px" width="960" height="1200" alt="Breno Freitas, nutricionista CRN-9 27422" class="photo w-full h-full object-cover" fetchpriority="high" decoding="async">
+          <source type="image/webp" srcset="img/breno-r560.webp 560w, img/breno-r960.webp 960w" sizes="420px">
+          <img src="img/breno-r560.jpg" srcset="img/breno-r560.jpg 560w, img/breno-r960.jpg 960w" sizes="420px" width="960" height="1200" alt="Breno Freitas, nutricionista CRN-9 27422" class="photo w-full h-full object-cover" decoding="async">
         </picture>
         <div class="absolute inset-0" style="background:linear-gradient(to top,rgba(10,20,17,.85),rgba(10,20,17,0) 42%)"></div>
-        <div class="absolute left-4 right-4 bottom-4 sm:left-5 sm:right-5 sm:bottom-5">
+        <div class="absolute left-5 right-5 bottom-5">
           <p class="text-[11px] font-bold uppercase tracking-[.2em] text-accentl">Breno Freitas</p>
           <p class="text-white font-semibold text-sm mt-0.5">Nutricionista · CRN-9 27422</p>
         </div>
       </div>
-      <!-- próximo horário livre -->
-      <button type="button" id="nextSlot" class="mt-3 w-full bg-white text-forest rounded-md p-3.5 pr-4 flex items-center gap-3 text-left lift shadow-pop">
+      <div class="mt-3"><button type="button" class="js-next flex w-full bg-white text-forest rounded-md p-3.5 pr-4 items-center gap-3 text-left lift shadow-pop">
         <span class="w-10 h-10 rounded-md bg-forest text-white grid place-items-center flex-none"><svg class="ico !w-5 !h-5"><use href="#i-cal"/></svg></span>
-        <span class="min-w-0 flex-1 leading-snug"><span class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.14em] text-[#1F7A55]"><span class="pulse"></span>Agenda aberta</span><span class="block text-[14px] font-bold whitespace-nowrap" id="nextTxt">Ver horários disponíveis</span></span>
+        <span class="min-w-0 flex-1 leading-snug"><span class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.14em] text-[#1F7A55]"><span class="pulse"></span>Agenda aberta</span><span class="js-nexttxt block text-[14px] font-bold whitespace-nowrap">Ver horários disponíveis</span></span>
         <svg class="ico !w-4 !h-4 text-forest"><use href="#i-arrow"/></svg>
-      </button>
+      </button></div>
     </div>
   </div>
   <!-- Marquee -->
@@ -260,14 +275,14 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 </section>
 
 <!-- MOMENTO -->
-<section class="py-20 lg:py-24">
+<section class="py-16 sm:py-20 lg:py-24">
   <div class="max-w-6xl mx-auto px-5">
-    <div class="max-w-2xl rv"><p class="eyebrow">Por onde começar</p><h2 class="ser text-3xl sm:text-4xl text-forest mt-3">Qual é o seu momento hoje?</h2><p class="text-muted mt-3">Escolha o que mais se parece com você. Eu mostro um caminho e já deixo o objetivo marcado na agenda.</p></div>
-    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-10" id="momentos" role="group" aria-label="Seu momento">
-      <button class="chip rv bg-white line rounded-lg p-6 shadow-soft" data-k="emagrecer" aria-pressed="false"><svg class="ico text-terra mb-5"><use href="#i-scale"/></svg><span class="ser text-xl block">Emagrecer sem terrorismo</span><span class="sub text-sm text-muted mt-1 block">Plano possível, sem proibições</span></button>
-      <button class="chip rv d1 bg-white line rounded-lg p-6 shadow-soft" data-k="bariatrica" aria-pressed="false"><svg class="ico text-terra mb-5"><use href="#i-heart"/></svg><span class="ser text-xl block">Pré ou pós-bariátrica</span><span class="sub text-sm text-muted mt-1 block">Acompanhamento em cada fase</span></button>
-      <button class="chip rv d2 bg-white line rounded-lg p-6 shadow-soft" data-k="performance" aria-pressed="false"><svg class="ico text-terra mb-5"><use href="#i-dumbbell"/></svg><span class="ser text-xl block">Performance e hipertrofia</span><span class="sub text-sm text-muted mt-1 block">Nutrição a favor do treino</span></button>
-      <button class="chip rv d3 bg-white line rounded-lg p-6 shadow-soft" data-k="saude" aria-pressed="false"><svg class="ico text-terra mb-5"><use href="#i-activity"/></svg><span class="ser text-xl block">Saúde e exames</span><span class="sub text-sm text-muted mt-1 block">Entender o que seus exames dizem</span></button>
+    <div class="max-w-2xl rv"><p class="eyebrow">Por onde começar</p><h2 class="ser text-[1.85rem] leading-[1.1] sm:text-5xl text-forest mt-3">Qual é o seu momento hoje?</h2><p class="text-muted mt-3">Escolha o que mais se parece com você. Eu mostro um caminho e já deixo o objetivo marcado na agenda.</p></div>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-8 sm:mt-10" id="momentos" role="group" aria-label="Seu momento">
+      <button class="chip rv bg-white line rounded-lg p-4 sm:p-6 shadow-soft h-full" data-k="emagrecer" aria-pressed="false"><svg class="ico text-terra mb-3 sm:mb-5"><use href="#i-scale"/></svg><span class="ser text-[15px] leading-snug sm:text-xl block">Emagrecer sem terrorismo</span><span class="sub text-[12.5px] sm:text-sm text-muted mt-1 block leading-snug">Plano possível, sem proibições</span></button>
+      <button class="chip rv d1 bg-white line rounded-lg p-4 sm:p-6 shadow-soft h-full" data-k="bariatrica" aria-pressed="false"><svg class="ico text-terra mb-3 sm:mb-5"><use href="#i-heart"/></svg><span class="ser text-[15px] leading-snug sm:text-xl block">Pré ou pós-bariátrica</span><span class="sub text-[12.5px] sm:text-sm text-muted mt-1 block leading-snug">Acompanhamento em cada fase</span></button>
+      <button class="chip rv d2 bg-white line rounded-lg p-4 sm:p-6 shadow-soft h-full" data-k="performance" aria-pressed="false"><svg class="ico text-terra mb-3 sm:mb-5"><use href="#i-dumbbell"/></svg><span class="ser text-[15px] leading-snug sm:text-xl block">Performance e hipertrofia</span><span class="sub text-[12.5px] sm:text-sm text-muted mt-1 block leading-snug">Nutrição a favor do treino</span></button>
+      <button class="chip rv d3 bg-white line rounded-lg p-4 sm:p-6 shadow-soft h-full" data-k="saude" aria-pressed="false"><svg class="ico text-terra mb-3 sm:mb-5"><use href="#i-activity"/></svg><span class="ser text-[15px] leading-snug sm:text-xl block">Saúde e exames</span><span class="sub text-[12.5px] sm:text-sm text-muted mt-1 block leading-snug">Entender o que seus exames dizem</span></button>
     </div>
     <div id="momRes" class="hide mt-6 bg-forest text-paper rounded-lg p-7 sm:p-9 shadow-pop grid md:grid-cols-[1fr_auto] gap-6 items-center" aria-live="polite">
       <div><p class="eyebrow !text-[#8FBFA8]" id="momTag"></p><h3 class="ser text-2xl sm:text-3xl mt-2" id="momTit"></h3><p class="text-paper/80 mt-3 max-w-2xl leading-relaxed" id="momTxt"></p></div>
@@ -277,7 +292,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 </section>
 
 <!-- SOBRE -->
-<section id="sobre" class="py-20 lg:py-24 bg-white/60">
+<section id="sobre" class="py-16 sm:py-20 lg:py-24 bg-white/60">
   <div class="max-w-6xl mx-auto px-5 grid lg:grid-cols-2 gap-14 items-start">
     <div class="rv">
       <p class="eyebrow">Sobre o Breno</p>
@@ -300,22 +315,23 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 </section>
 
 <!-- COMO EU TRABALHO -->
-<section class="py-20 lg:py-24">
+<section class="py-16 sm:py-20 lg:py-24">
   <div class="max-w-6xl mx-auto px-5">
-    <div class="max-w-2xl rv"><p class="eyebrow">Como eu trabalho</p><h2 class="ser text-3xl sm:text-4xl text-forest mt-3">Quatro pilares para um acompanhamento de verdade</h2></div>
-    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-10">
-      <article class="rv group bg-white line rounded-lg p-7 transition hover:-translate-y-1.5 hover:bg-forest hover:text-paper hover:shadow-pop"><span class="ser text-5xl text-terra/80 group-hover:text-[#8FBFA8]">01</span><h3 class="ser text-xl mt-6">Avaliação completa</h3><p class="text-sm text-muted group-hover:text-paper/75 mt-2 leading-relaxed">Histórico, rotina, exames, medidas e objetivos reunidos em um retrato claro do seu ponto de partida.</p></article>
-      <article class="rv d1 group bg-white line rounded-lg p-7 transition hover:-translate-y-1.5 hover:bg-forest hover:text-paper hover:shadow-pop"><span class="ser text-5xl text-terra/80 group-hover:text-[#8FBFA8]">02</span><h3 class="ser text-xl mt-6">Estratégia individual</h3><p class="text-sm text-muted group-hover:text-paper/75 mt-2 leading-relaxed">Um plano feito para você, que cabe no seu orçamento, no seu horário e no seu gosto.</p></article>
-      <article class="rv d2 group bg-white line rounded-lg p-7 transition hover:-translate-y-1.5 hover:bg-forest hover:text-paper hover:shadow-pop"><span class="ser text-5xl text-terra/80 group-hover:text-[#8FBFA8]">03</span><h3 class="ser text-xl mt-6">Educação alimentar</h3><p class="text-sm text-muted group-hover:text-paper/75 mt-2 leading-relaxed">Você entende o porquê de cada escolha e ganha autonomia para decidir no dia a dia.</p></article>
-      <article class="rv d3 group bg-white line rounded-lg p-7 transition hover:-translate-y-1.5 hover:bg-forest hover:text-paper hover:shadow-pop"><span class="ser text-5xl text-terra/80 group-hover:text-[#8FBFA8]">04</span><h3 class="ser text-xl mt-6">Ajustes contínuos</h3><p class="text-sm text-muted group-hover:text-paper/75 mt-2 leading-relaxed">Retornos e suporte para adaptar o plano conforme sua resposta, sua rotina e sua fase.</p></article>
+    <div class="max-w-2xl rv"><p class="eyebrow">Como eu trabalho</p><h2 class="ser text-[1.85rem] leading-[1.1] sm:text-5xl text-forest mt-3">Quatro pilares para um acompanhamento de verdade</h2></div>
+    <div class="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-8 sm:mt-10 overflow-x-auto sm:overflow-visible snap-x snap-mandatory -mx-5 px-5 sm:mx-0 sm:px-0 pb-2 noscroll">
+      <article class="min-w-[78%] sm:min-w-0 snap-start rv group bg-white line rounded-lg p-7 transition hover:-translate-y-1.5 hover:bg-forest hover:text-paper hover:shadow-pop"><span class="ser text-5xl text-terra/80 group-hover:text-[#8FBFA8]">01</span><h3 class="ser text-xl mt-6">Avaliação completa</h3><p class="text-sm text-muted group-hover:text-paper/75 mt-2 leading-relaxed">Histórico, rotina, exames, medidas e objetivos reunidos em um retrato claro do seu ponto de partida.</p></article>
+      <article class="min-w-[78%] sm:min-w-0 snap-start rv d1 group bg-white line rounded-lg p-7 transition hover:-translate-y-1.5 hover:bg-forest hover:text-paper hover:shadow-pop"><span class="ser text-5xl text-terra/80 group-hover:text-[#8FBFA8]">02</span><h3 class="ser text-xl mt-6">Estratégia individual</h3><p class="text-sm text-muted group-hover:text-paper/75 mt-2 leading-relaxed">Um plano feito para você, que cabe no seu orçamento, no seu horário e no seu gosto.</p></article>
+      <article class="min-w-[78%] sm:min-w-0 snap-start rv d2 group bg-white line rounded-lg p-7 transition hover:-translate-y-1.5 hover:bg-forest hover:text-paper hover:shadow-pop"><span class="ser text-5xl text-terra/80 group-hover:text-[#8FBFA8]">03</span><h3 class="ser text-xl mt-6">Educação alimentar</h3><p class="text-sm text-muted group-hover:text-paper/75 mt-2 leading-relaxed">Você entende o porquê de cada escolha e ganha autonomia para decidir no dia a dia.</p></article>
+      <article class="min-w-[78%] sm:min-w-0 snap-start rv d3 group bg-white line rounded-lg p-7 transition hover:-translate-y-1.5 hover:bg-forest hover:text-paper hover:shadow-pop"><span class="ser text-5xl text-terra/80 group-hover:text-[#8FBFA8]">04</span><h3 class="ser text-xl mt-6">Ajustes contínuos</h3><p class="text-sm text-muted group-hover:text-paper/75 mt-2 leading-relaxed">Retornos e suporte para adaptar o plano conforme sua resposta, sua rotina e sua fase.</p></article>
     </div>
+    <p class="sm:hidden text-xs text-muted mt-3 flex items-center gap-1.5">Deslize para ver os quatro pilares <svg class="ico !w-3.5 !h-3.5"><use href="#i-arrow"/></svg></p>
   </div>
 </section>
 
 <!-- ESPECIALIDADES -->
-<section id="especialidades" class="py-20 lg:py-24 bg-sand/70">
+<section id="especialidades" class="py-16 sm:py-20 lg:py-24 bg-sand/70">
   <div class="max-w-6xl mx-auto px-5">
-    <div class="max-w-2xl rv"><p class="eyebrow">Especialidades</p><h2 class="ser text-3xl sm:text-4xl text-forest mt-3">Áreas de atuação</h2></div>
+    <div class="max-w-2xl rv"><p class="eyebrow">Especialidades</p><h2 class="ser text-[1.85rem] leading-[1.1] sm:text-5xl text-forest mt-3">Áreas de atuação</h2></div>
     <div class="grid md:grid-cols-6 gap-4 mt-10">
       <article class="rv md:col-span-4 bg-forest text-paper rounded-lg p-8 shadow-pop">
         <svg class="ico !w-8 !h-8 text-[#8FBFA8]"><use href="#i-heart"/></svg>
@@ -364,9 +380,9 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 </section>
 
 <!-- TRILHA BARIÁTRICA -->
-<section id="bariatrica" class="py-20 lg:py-24">
+<section id="bariatrica" class="py-16 sm:py-20 lg:py-24">
   <div class="max-w-6xl mx-auto px-5">
-    <div class="max-w-2xl rv"><p class="eyebrow">Cirurgia bariátrica</p><h2 class="ser text-3xl sm:text-4xl text-forest mt-3">A trilha do cuidado, etapa por etapa</h2><p class="text-muted mt-3">Clique em cada etapa para ver o foco da nutrição naquela fase.</p></div>
+    <div class="max-w-2xl rv"><p class="eyebrow">Cirurgia bariátrica</p><h2 class="ser text-[1.85rem] leading-[1.1] sm:text-5xl text-forest mt-3">A trilha do cuidado, etapa por etapa</h2><p class="text-muted mt-3">Clique em cada etapa para ver o foco da nutrição naquela fase.</p></div>
     <div class="mt-10 rv">
       <div role="tablist" aria-label="Etapas da trilha" class="relative grid grid-cols-4 gap-2" id="tl">
         <div class="absolute left-[12.5%] right-[12.5%] top-[22px] h-px bg-forest/20" aria-hidden="true"></div>
@@ -392,7 +408,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 </section>
 
 <!-- HIDRATAÇÃO -->
-<section class="pb-20 lg:pb-24">
+<section class="pb-16 sm:pb-20 lg:pb-24">
   <div class="max-w-6xl mx-auto px-5">
     <div class="rv bg-forest text-paper rounded-lg p-7 sm:p-12 grid md:grid-cols-2 gap-10 items-center shadow-pop">
       <div>
@@ -411,9 +427,9 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 </section>
 
 <!-- ATENDIMENTO -->
-<section id="atendimento" class="py-20 lg:py-24 bg-white/60">
+<section id="atendimento" class="py-16 sm:py-20 lg:py-24 bg-white/60">
   <div class="max-w-6xl mx-auto px-5">
-    <div class="max-w-2xl rv"><p class="eyebrow">Formatos de atendimento</p><h2 class="ser text-3xl sm:text-4xl text-forest mt-3">Presencial ou on-line: a mesma atenção</h2></div>
+    <div class="max-w-2xl rv"><p class="eyebrow">Formatos de atendimento</p><h2 class="ser text-[1.85rem] leading-[1.1] sm:text-5xl text-forest mt-3">Presencial ou on-line: a mesma atenção</h2></div>
     <div class="grid md:grid-cols-2 gap-5 mt-10">
       <article class="rv bg-forest text-paper rounded-lg p-8 sm:p-10 shadow-pop">
         <svg class="ico !w-8 !h-8 text-[#8FBFA8]"><use href="#i-pin"/></svg>
@@ -443,9 +459,9 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 </section>
 
 <!-- PRIMEIRA CONSULTA -->
-<section class="py-20 lg:py-24">
+<section class="py-16 sm:py-20 lg:py-24">
   <div class="max-w-6xl mx-auto px-5">
-    <div class="max-w-2xl rv"><p class="eyebrow">Sua primeira consulta</p><h2 class="ser text-3xl sm:text-4xl text-forest mt-3">Do agendamento ao plano em mãos</h2><p class="text-muted mt-3">Um processo claro, para você saber exatamente o que esperar em cada etapa.</p></div>
+    <div class="max-w-2xl rv"><p class="eyebrow">Sua primeira consulta</p><h2 class="ser text-[1.85rem] leading-[1.1] sm:text-5xl text-forest mt-3">Do agendamento ao plano em mãos</h2><p class="text-muted mt-3">Um processo claro, para você saber exatamente o que esperar em cada etapa.</p></div>
     <ol class="grid md:grid-cols-3 gap-4 mt-10 relative">
       <li class="rv lift bg-white line rounded-lg p-7 relative">
         <span class="w-12 h-12 rounded-lg bg-sand text-terra grid place-items-center"><svg class="ico"><use href="#i-cal"/></svg></span>
@@ -471,9 +487,9 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 </section>
 
 <!-- AGENDAMENTO -->
-<section id="agenda" class="py-20 lg:py-24" style="background:linear-gradient(180deg,#E6E9E7,#F3F4F2)">
+<section id="agenda" class="py-16 sm:py-20 lg:py-24" style="background:linear-gradient(180deg,#E6E9E7,#F3F4F2)">
   <div class="max-w-5xl mx-auto px-4 sm:px-5">
-    <div class="max-w-2xl mx-auto text-center rv"><p class="eyebrow">Agendamento on-line</p><h2 class="ser text-3xl sm:text-4xl text-forest mt-3">Escolha o melhor dia para você</h2><p class="text-muted mt-3">Veja o mês inteiro, toque no dia e escolha o horário. Leva menos de um minuto.</p></div>
+    <div class="max-w-2xl mx-auto text-center rv"><p class="eyebrow">Agendamento on-line</p><h2 class="ser text-[1.85rem] leading-[1.1] sm:text-5xl text-forest mt-3">Escolha o melhor dia para você</h2><p class="text-muted mt-3">Veja o mês inteiro, toque no dia e escolha o horário. Leva menos de um minuto.</p></div>
     <div class="bg-white line rounded-lg shadow-pop mt-10 overflow-hidden grid lg:grid-cols-[1fr_300px] rv">
       <div class="p-4 sm:p-8 lg:p-10 min-w-0" id="bookMain">
         <ol class="flex items-center gap-2 text-xs font-semibold text-muted mb-6 px-1" aria-label="Etapas">
@@ -565,17 +581,17 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 </section>
 
 <!-- FAQ -->
-<section id="duvidas" class="py-20 lg:py-24">
+<section id="duvidas" class="py-16 sm:py-20 lg:py-24">
   <div class="max-w-3xl mx-auto px-5">
-    <div class="rv text-center"><p class="eyebrow">Dúvidas frequentes</p><h2 class="ser text-3xl sm:text-4xl text-forest mt-3">Tudo o que você precisa saber</h2></div>
+    <div class="rv text-center"><p class="eyebrow">Dúvidas frequentes</p><h2 class="ser text-[1.85rem] leading-[1.1] sm:text-5xl text-forest mt-3">Tudo o que você precisa saber</h2></div>
     <div class="mt-10 space-y-3 rv" id="faq"></div>
   </div>
 </section>
 
 <!-- INSTAGRAM -->
-<section class="pb-20 lg:pb-24">
+<section class="pb-16 sm:pb-20 lg:pb-24">
   <div class="max-w-6xl mx-auto px-5">
-    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 rv"><div><p class="eyebrow">Instagram</p><h2 class="ser text-3xl sm:text-4xl text-forest mt-3">@brenofreitasnutri</h2><p class="text-muted mt-2">Temas educativos que você encontra no perfil.</p></div><a class="btn btn-ghost" href="https://www.instagram.com/brenofreitasnutri/" target="_blank" rel="noopener"><svg class="ico !w-4 !h-4"><use href="#i-ig"/></svg>Ver perfil</a></div>
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 rv"><div><p class="eyebrow">Instagram</p><h2 class="ser text-[1.85rem] leading-[1.1] sm:text-5xl text-forest mt-3">@brenofreitasnutri</h2><p class="text-muted mt-2">Temas educativos que você encontra no perfil.</p></div><a class="btn btn-ghost" href="https://www.instagram.com/brenofreitasnutri/" target="_blank" rel="noopener"><svg class="ico !w-4 !h-4"><use href="#i-ig"/></svg>Ver perfil</a></div>
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-8">
       <a class="rv aspect-square rounded-lg p-5 sm:p-6 flex flex-col justify-between text-paper bg-forest hover:-translate-y-1 transition" href="https://www.instagram.com/brenofreitasnutri/" target="_blank" rel="noopener"><svg class="ico"><use href="#i-heart"/></svg><span class="ser text-lg sm:text-xl leading-snug">Bariátrica: o que muda no prato</span></a>
       <a class="rv d1 aspect-square rounded-lg p-5 sm:p-6 flex flex-col justify-between text-forest bg-sand hover:-translate-y-1 transition" href="https://www.instagram.com/brenofreitasnutri/" target="_blank" rel="noopener"><svg class="ico text-terra"><use href="#i-scale"/></svg><span class="ser text-lg sm:text-xl leading-snug">Emagrecer sem terrorismo</span></a>
@@ -586,7 +602,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 </section>
 
 <!-- CTA FINAL -->
-<section class="pb-20 lg:pb-24">
+<section class="pb-16 sm:pb-20 lg:pb-24">
   <div class="max-w-6xl mx-auto px-5">
     <div class="rv relative overflow-hidden bg-forest text-paper rounded-lg p-8 sm:p-14 shadow-pop">
       <div class="absolute -right-24 -top-24 w-80 h-80 rounded-full" style="background:radial-gradient(circle,rgba(143,191,168,.18),transparent 70%)" aria-hidden="true"></div>
@@ -914,23 +930,24 @@ $("#tel").addEventListener("input", e => {
 // lembra nome e WhatsApp neste aparelho para o próximo agendamento
 try { const mem = JSON.parse(localStorage.getItem("bf_dados") || "{}"); if (mem.nome) $("#nome").value = mem.nome; if (mem.tel) $("#tel").value = mem.tel; } catch (e) {}
 
+let nextPick = "";
 // carrega a agenda assim que a página abre (e mostra o próximo horário no topo)
 renderMonth(todayISO().slice(0, 7), true).then(async () => {
   let mes = todayISO().slice(0, 7);
   for (let k = 0; k < 2; k++) {
     const j = cache["presencial|" + mes]; if (!j) break;
     const d = Object.keys(j.dias || {}).sort()[0];
-    if (d) { $("#nextTxt").textContent = "Próximo: " + fmtCurto(d) + " · " + j.dias[d][0]; $("#nextSlot").dataset.d = d; $("#nextSlot").dataset.h = j.dias[d][0]; return; }
+    if (d) { $$(".js-nexttxt").forEach(e => e.textContent = "Próximo: " + fmtCurto(d) + " · " + j.dias[d][0]); nextPick = d; return; }
     mes = addMonth(mes, 1); try { await fetchMonth(mes, "presencial"); } catch (e) { break; }
   }
 });
-$("#nextSlot").onclick = async () => {
-  const b = $("#nextSlot"); $("#agenda").scrollIntoView({ behavior: "smooth" });
-  if (!b.dataset.d) return;
+$$(".js-next").forEach(b => b.onclick = async () => {
+  $("#agenda").scrollIntoView({ behavior: "smooth" });
+  if (!nextPick) return;
   if (state.modalidade !== "presencial") setModal("presencial");
-  if (state.mes !== b.dataset.d.slice(0, 7)) await renderMonth(b.dataset.d.slice(0, 7));
-  pickDay(b.dataset.d, false);
-};
+  if (state.mes !== nextPick.slice(0, 7)) await renderMonth(nextPick.slice(0, 7));
+  pickDay(nextPick, false);
+});
 
 $("#p2").addEventListener("submit", async e => {
   e.preventDefault();
