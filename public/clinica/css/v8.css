@@ -80,3 +80,26 @@
   .sc-fatos li{padding:12px 6px}
   .sc-fatos b{font-size:22px}
 }
+
+/* ---------- topo 3D: fotos limpas ---------- */
+/* sem linhas de órbita nem textos por cima dos rostos; nome e área ficam na legenda abaixo */
+.h3d-orb{display:none}
+.h3d-tx,.h3d-card::after{display:none}
+.h3d-card{border-radius:20px}
+
+/* ---------- carrosséis do celular: todos os cards visíveis e alinhados no topo ---------- */
+@media (max-width:640px){
+  .esp-grid,.eq-grid{align-items:stretch}
+  .esp-grid > .rv,.eq-grid > .rv{opacity:1;transform:none}
+  .esp-grid > .esp:hover{transform:none}
+}
+
+/* logo 3D balança sem nunca aparecer espelhada */
+@keyframes giraLogo3d{0%,100%{transform:rotateY(-38deg) translateY(0)}50%{transform:rotateY(38deg) translateY(-8px)}}
+.l3{animation:giraLogo3d 6s ease-in-out infinite}
+
+/* no toque não fica efeito de "hover" preso (ícones tortos, cards deslocados) */
+@media (hover:none){
+  .esp:hover,.pf:hover,.sc-area:hover{transform:none}
+  .esp:hover .esp-ic{transform:none}
+}
