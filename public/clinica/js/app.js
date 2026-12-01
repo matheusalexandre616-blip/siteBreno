@@ -46,13 +46,14 @@ $("#equipeGrid").innerHTML = PROFISSIONAIS.map(p => `
     <div class="pf-tx">
       <p class="pf-tit">${esc(p.titulo)}</p>
       <h3>${esc(p.nome)}</h3>
+      <p class="pf-disp" data-disp="${p.id}"><i></i><span>Agenda online aberta</span></p>
       <p class="pf-cham">${esc(p.chamada)}</p>
       <p class="pf-sobre">${esc(p.sobre)}</p>
       <div class="pf-tags">${p.areas.map(a => `<span>${esc(a)}</span>`).join("")}</div>
       <details><summary>Na prática, ${esc(primeiroNome(p))} atende</summary><ul>${p.faz.map(f => `<li>${esc(f)}</li>`).join("")}</ul></details>
       <div class="pf-bts">
-        <button class="btn btn-pri btn-brilho" data-agendar="${p.id}">Agendar com ${esc(primeiroNome(p))} <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-        <a class="btn btn-zap btn-ic" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(p.nome)}" href="${zap(zapNumero(p), `Olá! Vim pelo site da Clínica Corpus e gostaria de falar sobre atendimento com ${p.nome}.`)}"><svg class="bt-zap" viewBox="0 0 32 32"><use href="#ic-zap"/></svg></a>
+        <button class="btn btn-pri btn-brilho" data-agendar="${p.id}" aria-label="Agendar horário com ${esc(p.nome)}">Agendar horário <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <a class="btn btn-zap-out" target="_blank" rel="noopener" aria-label="Dúvida no WhatsApp sobre atendimento com ${esc(p.nome)}" href="${zap(zapNumero(p), `Olá! Vim pelo site da Clínica Corpus e tenho uma dúvida sobre o atendimento ${p.servicos.includes("psicanalise") ? "de psicanálise" : "de nutrição"} com ${p.nome} (${p.areas.slice(0, 2).join(", ").toLowerCase()}).`)}"><svg class="bt-zap" viewBox="0 0 32 32" aria-hidden="true"><use href="#ic-zap"/></svg> Dúvida no WhatsApp</a>
       </div>
     </div>
   </article>`).join("");
@@ -81,13 +82,21 @@ guiaOps.addEventListener("click", e => {
     const p = prof(id);
     return `<button class="gr-prof" data-agendar="${id}"><span class="gr-av">${recorte(p)}</span><div><b>${esc(p.nome)}</b><span>Ver agenda →</span></div></button>`;
   }).join("")}</div>`;
+  irAgenda({ ids: g.ids, serv: "consulta", titulo: `Para “${g.t.toLowerCase()}”, escolha o profissional` });
 });
 
 // ---------- exames (abas) ----------
 const abas = $$(".ex-tabs [role=tab]");
-abas.forEach(t => t.addEventListener("click", () => {
-  abas.forEach(x => { const on = x === t; x.setAttribute("aria-selected", on); $("#" + x.getAttribute("aria-controls")).hidden = !on; });
-}));
+abas.forEach((t, i) => {
+  t.addEventListener("click", () => abas.forEach(x => {
+    const on = x === t; x.setAttribute("aria-selected", on); x.tabIndex = on ? 0 : -1; $("#" + x.getAttribute("aria-controls")).hidden = !on;
+  }));
+  t.tabIndex = t.getAttribute("aria-selected") === "true" ? 0 : -1;
+  t.addEventListener("keydown", e => {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return;
+    e.preventDefault(); const n = abas[(i + d + abas.length) % abas.length]; n.click(); n.focus();
+  });
+});
 
 // ---------- agendamento ----------
 const st = { prof: null, serv: null, mes: null, dia: null, hora: null, dias: {}, demo: false, emprecard: false };
@@ -101,13 +110,25 @@ const rolarAgenda = () => $("#agendar").scrollIntoView({ behavior: "smooth", blo
 $("#agdProfs").innerHTML = PROFISSIONAIS.map(p =>
   `<button class="ap" data-prof="${p.id}"><span class="ap-foto">${recorte(p)}</span><div><b>${esc(p.nome)}</b><span>${esc(p.titulo)} · ${esc(p.areas.slice(0, 2).join(", "))}</span></div></button>`).join("");
 
-function filtrarProfs(serv) {
-  $$("#agdProfs .ap").forEach(b => b.hidden = Boolean(serv) && !prof(b.dataset.prof).servicos.includes(serv));
-  $("#agdT1").textContent = serv ? `Quem fará a sua ${SERVICOS[serv].nome.toLowerCase()}?` : "Com quem você quer agendar?";
+function filtrarProfs(serv, ids = null, titulo = "") {
+  $$("#agdProfs .ap").forEach(b => b.hidden = (ids && !ids.includes(b.dataset.prof)) || (Boolean(serv) && !ids && !prof(b.dataset.prof).servicos.includes(serv)));
+  $("#agdT1").textContent = titulo || (serv && !ids ? `Quem fará a sua ${SERVICOS[serv].nome.toLowerCase()}?` : "Com quem você quer agendar?");
+  $("#agdTodos").hidden = !(serv || ids);
+}
+// Leva à agenda já filtrando profissionais e serviço. Com um só profissional, abre direto o calendário.
+function irAgenda({ ids = null, serv = null, obs = "", titulo = "" } = {}) {
+  if (serv && !ids) ids = PROFISSIONAIS.filter(p => p.servicos.includes(serv)).map(p => p.id);
+  st.servPend = serv; st.obsPend = obs;
+  filtrarProfs(serv, ids, titulo);
+  if (ids && ids.length === 1) escolherProf(ids[0]); else etapa(1);
+  rolarAgenda();
 }
 function escolherProf(id) {
   st.prof = prof(id); st.serv = null;
-  if (st.servPend && st.prof.servicos.includes(st.servPend)) { const s = st.servPend; st.servPend = null; filtrarProfs(null); return escolherServ(s); }
+  if (st.servPend) {
+    const s = st.prof.servicos.includes(st.servPend) ? st.servPend : st.prof.servicos[0];
+    st.servPend = null; return escolherServ(s);
+  }
   $("#agdServs").innerHTML = st.prof.servicos.map(s =>
     `<button class="as" data-serv="${s}"><div><b>${esc(SERVICOS[s].nome)}</b><span>${esc(SERVICOS[s].resumo)}</span></div><i>${SERVICOS[s].min} min</i></button>`).join("");
   if (st.prof.servicos.length === 1) return escolherServ(st.prof.servicos[0]);
@@ -125,9 +146,12 @@ function escolherServ(s) {
 
 document.addEventListener("click", e => {
   const sp = e.target.closest("[data-agendar-serv]");
-  if (sp) { st.servPend = sp.dataset.agendarServ; filtrarProfs(st.servPend); etapa(1); rolarAgenda(); return; }
+  if (sp) return irAgenda({ serv: sp.dataset.agendarServ });
+  const ar = e.target.closest(".esp-bt");
+  if (ar) return irAgenda({ ids: ar.dataset.ids.split(","), serv: "consulta", obs: `Área de interesse: ${ar.dataset.area}.`, titulo: `${ar.dataset.area}: escolha o profissional` });
   const a = e.target.closest("[data-agendar]");
-  if (a) { escolherProf(a.dataset.agendar); rolarAgenda(); return; }
+  if (a) { st.servPend = null; st.obsPend = ""; filtrarProfs(null); escolherProf(a.dataset.agendar); rolarAgenda(); return; }
+  if (e.target.closest("#agdTodos")) { st.servPend = null; st.obsPend = ""; return filtrarProfs(null); }
   const p = e.target.closest("[data-prof]"); if (p) return escolherProf(p.dataset.prof);
   const s = e.target.closest("[data-serv]"); if (s) return escolherServ(s.dataset.serv);
   const v = e.target.closest("[data-ir]"); if (v) { if (v.dataset.ir === "1") { st.servPend = null; filtrarProfs(null); } return etapa(Number(v.dataset.ir)); }
@@ -200,6 +224,8 @@ $("#horasGrid").addEventListener("click", e => {
   st.hora = b.dataset.hora;
   $("#agdResumo4").innerHTML = resumo(` · ${dataLonga(st.dia)}, ${st.hora}`);
   $("#agdForm [name=emprecard]").checked = st.emprecard;
+  const obs = $("#agdForm [name=observacoes]");
+  if (st.obsPend && !obs.value.trim()) obs.value = st.obsPend;
   $("#formErro").textContent = "";
   etapa(4);
   $("#agd").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -268,7 +294,7 @@ function sucesso(d, demo) {
   passos.forEach(li => { li.classList.remove("on"); li.classList.add("feito"); });
   $("#agd").scrollIntoView({ behavior: "smooth", block: "start" });
 }
-$("#agdNovo").addEventListener("click", () => { $("#agdForm").reset(); st.emprecard = false; st.servPend = null; filtrarProfs(null); etapa(1); });
+$("#agdNovo").addEventListener("click", () => { $("#agdForm").reset(); st.emprecard = false; st.servPend = null; st.obsPend = ""; filtrarProfs(null); etapa(1); });
 
 // ---------- contadores animados ----------
 function contar(el) {
@@ -295,7 +321,8 @@ addEventListener("scroll", aoRolar2, { passive: true }); aoRolar2();
 // ---------- calculadora de gasto calórico ----------
 const ATIV = [[1.2, "Sedentária (sem exercícios)"], [1.375, "Leve (1 a 3 treinos por semana)"], [1.55, "Moderada (3 a 5 treinos por semana)"], [1.725, "Intensa (6 a 7 treinos por semana)"], [1.9, "Muito intensa (atleta ou trabalho físico)"]];
 const calc = $("#calc");
-let ultimo = { tmb: 0, get: 0 };
+const lerNum = el => Number(el.textContent.replace(/\D/g, "")) || 0;
+let ultimo = { tmb: lerNum($("#calcTmb")), get: lerNum($("#calcGet")) };
 function animar(el, de, ate) {
   const t0 = performance.now();
   const f = t => { const k = Math.min(1, (t - t0) / 600), v = Math.round(de + (ate - de) * (1 - Math.pow(1 - k, 3))); el.textContent = v.toLocaleString("pt-BR"); if (k < 1) requestAnimationFrame(f); };
@@ -310,8 +337,90 @@ function calcular() {
   ultimo = { tmb, get };
 }
 calc.addEventListener("input", calcular);
-const ioC = "IntersectionObserver" in window ? new IntersectionObserver(es => { if (es[0].isIntersecting) { calcular(); ioC.disconnect(); } }, { threshold: .3 }) : null;
-calcular(); if (ioC) { ultimo = { tmb: 0, get: 0 }; ioC.observe(calc); }
+calcular();
+$("#calcCta").addEventListener("click", () => {
+  calcular();
+  const f = calc.elements, at = ATIV[+f.ativ.value][1].split(" (")[0].toLowerCase();
+  const obs = `Estimativa feita no site: ${ultimo.tmb.toLocaleString("pt-BR")} kcal/dia em repouso e ${ultimo.get.toLocaleString("pt-BR")} kcal/dia no dia a dia ` +
+    `(${f.sexo.value === "m" ? "masculino" : "feminino"}, ${f.idade.value} anos, ${f.peso.value} kg, ${f.altura.value} cm, atividade ${at}). Quero medir o gasto real.`;
+  irAgenda({ serv: "calorimetria", obs, titulo: "Quem fará a sua calorimetria indireta?" });
+});
+
+// ---------- WhatsApp contextual, status, disponibilidade ----------
+
+const MSG_SEC = {
+  especialidades: () => "Olá! Vim pelo site da Clínica Corpus e quero saber qual especialista é indicado para o meu caso.",
+  exames: () => `Olá! Vim pelo site da Clínica Corpus e tenho dúvidas sobre o exame de ${($(".ex-tabs [aria-selected=true]") || {}).textContent || "bioimpedância"}.`,
+  calculadora: () => `Olá! Fiz a estimativa no site da Clínica Corpus (${ultimo.get.toLocaleString("pt-BR")} kcal/dia) e quero medir o meu gasto real com a calorimetria indireta.`,
+  equipe: () => "Olá! Vim pelo site da Clínica Corpus e quero saber com qual profissional devo agendar.",
+  agendar: () => st.prof ? `Olá! Estou agendando pelo site da Clínica Corpus com ${st.prof.nome} e preciso de ajuda.` : "Olá! Estou agendando pelo site da Clínica Corpus e preciso de ajuda.",
+  emprecard: () => "Olá! Sou beneficiário Emprecard e quero agendar na Clínica Corpus.",
+  duvidas: () => "Olá! Vim pelo site da Clínica Corpus e tenho uma dúvida antes de agendar.",
+  contato: () => "Olá! Vim pelo site da Clínica Corpus e quero informações sobre como chegar."
+};
+const secoes = Object.keys(MSG_SEC).map(id => $("#" + id)).filter(Boolean);
+function zapContexto() {
+  let atual = null;
+  secoes.forEach(sec => { if (sec.getBoundingClientRect().top < innerHeight * .45) atual = sec.id; });
+  const msg = atual ? MSG_SEC[atual]() : "Olá! Vim pelo site da Clínica Corpus e gostaria de agendar um atendimento.";
+  $$(".js-zap-ctx").forEach(a => a.href = zap(CLINICA.whatsapp, msg));
+}
+addEventListener("scroll", zapContexto, { passive: true });
+$$(".js-zap-ctx").forEach(a => a.addEventListener("pointerdown", zapContexto));
+zapContexto();
+
+// status de atendimento (horário padrão da clínica, fuso de Sete Lagoas)
+const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+function statusAtendimento() {
+  const semana = PROFISSIONAIS[0].semana, agora = new Date();
+  const partes = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: CLINICA.tz, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(agora).map(x => [x.type, x.value]));
+  const dia = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(partes.weekday), hm = `${partes.hour}:${partes.minute}`;
+  const hoje = semana[dia] || [];
+  const faixa = hoje.find(([a, b]) => hm >= a && hm < b);
+  if (faixa) return { aberto: true, tx: `Atendendo agora · até ${faixa[1]}` };
+  const prox = hoje.find(([a]) => hm < a);
+  if (prox) return { aberto: false, tx: `Fechado agora · abre hoje às ${prox[0]}` };
+  for (let k = 1; k <= 7; k++) { const d = (dia + k) % 7; if (semana[d] && semana[d].length) return { aberto: false, tx: `Fechado agora · abre ${k === 1 ? "amanhã" : DIAS[d]} às ${semana[d][0][0]}` }; }
+  return { aberto: false, tx: "Atendimento com hora marcada" };
+}
+function pintarStatus() { const s = statusAtendimento(), el = $("#bcStatus"); el.classList.toggle("aberto", s.aberto); $("span", el).textContent = s.tx + " · agende 24h pelo site"; }
+pintarStatus(); setInterval(pintarStatus, 60e3);
+
+// selo de disponibilidade de cada profissional (primeiro horário livre)
+async function proximoHorario(p) {
+  const serv = p.servicos[0];
+  for (let k = 0; k < 2; k++) {
+    const m = somaMes(mesAtual(), k);
+    let dias;
+    try {
+      const r = await fetch("api/mes?" + new URLSearchParams({ profissional: p.id, servico: serv, mes: m }), { headers: { accept: "application/json" } });
+      if (!(r.headers.get("content-type") || "").includes("json")) throw 0;
+      const d = await r.json(); if (d.erro) return null; dias = d.dias;
+    } catch { dias = mesDisponivel(p, serv, m); }
+    const dia = Object.keys(dias || {}).sort()[0];
+    if (dia) return { dia, hora: dias[dia][0] };
+  }
+  return null;
+}
+const hojeISO = () => new Date().toLocaleDateString("sv-SE", { timeZone: CLINICA.tz });
+PROFISSIONAIS.forEach(async p => {
+  const el = $(`[data-disp="${p.id}"] span`); if (!el) return;
+  const h = await proximoHorario(p); if (!h) return;
+  const amanha = new Date(Date.now() + 864e5).toLocaleDateString("sv-SE", { timeZone: CLINICA.tz });
+  const quando = h.dia === hojeISO() ? "hoje" : h.dia === amanha ? "amanhã" : new Date(h.dia + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", "");
+  el.textContent = `Próximo horário: ${quando}, ${h.hora}`;
+});
+
+// prova social: nota do Google e depoimentos só quando informados em clinica.js
+if (CLINICA.avaliacaoGoogle && CLINICA.avaliacaoGoogle.nota) {
+  const g = CLINICA.avaliacaoGoogle;
+  $("#provaLista").insertAdjacentHTML("afterbegin", `<li><i class="prova-nota">★ ${esc(g.nota)}</i><div><b>Nota ${esc(g.nota)} no Google</b><span>${g.total ? esc(g.total) + " avaliações" : "avaliações de pacientes"}</span></div></li>`);
+  $("#provaLista").lastElementChild.remove();
+}
+if ((CLINICA.depoimentos || []).length) {
+  const d = $("#provaDep"); d.hidden = false;
+  d.innerHTML = CLINICA.depoimentos.slice(0, 3).map(x => `<blockquote>“${esc(x.texto)}”<cite>${esc(x.nome)}${x.contexto ? " · " + esc(x.contexto) : ""}</cite></blockquote>`).join("");
+}
 
 // ---------- pontos do carrossel da equipe (celular) ----------
 const eqGrid = $("#equipeGrid"), eqPontos = $("#eqPontos");

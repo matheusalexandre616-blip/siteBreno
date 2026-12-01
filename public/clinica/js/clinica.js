@@ -17,6 +17,10 @@ export const CLINICA = {
   // Nota pública no Google. Deixe null até confirmar o número real no perfil da clínica.
   // Ex.: { nota: "4,9", total: 120 } mostra "★ 4,9 no Google" no selo do topo.
   avaliacaoGoogle: null,
+  // Depoimentos reais, só com autorização por escrito do paciente (regras do CFN/CRN).
+  // Enquanto a lista estiver vazia, a faixa mostra apenas fatos da clínica.
+  // Ex.: { texto: "…", nome: "Ana", contexto: "Paciente de emagrecimento" }
+  depoimentos: [],
   tz: "America/Sao_Paulo",
   utcOffset: "-03:00"
 };
