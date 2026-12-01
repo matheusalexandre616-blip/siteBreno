@@ -112,12 +112,17 @@ export async function googleToken(env) {
 }
 
 export async function busyFor(date, env, cfg) {
+  return busyRange(date, date, env, cfg);
+}
+
+// períodos ocupados entre duas datas (inclusive), numa única consulta ao Google
+export async function busyRange(from, to, env, cfg) {
   const token = await googleToken(env);
   const res = await fetch("https://www.googleapis.com/calendar/v3/freeBusy", {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: JSON.stringify({
-      timeMin: `${date}T00:00:00${cfg.utcOffset}`, timeMax: `${date}T23:59:59${cfg.utcOffset}`,
+      timeMin: `${from}T00:00:00${cfg.utcOffset}`, timeMax: `${to}T23:59:59${cfg.utcOffset}`,
       timeZone: cfg.tz, items: [{ id: env.GOOGLE_CALENDAR_ID }]
     })
   });
@@ -126,6 +131,13 @@ export async function busyFor(date, env, cfg) {
   const cal = data.calendars && data.calendars[env.GOOGLE_CALENDAR_ID];
   if (!cal || (cal.errors && cal.errors.length)) throw new Error("freebusy_calendar " + JSON.stringify(cal && cal.errors));
   return cal.busy || [];
+}
+
+// todos os dias de um mês ("AAAA-MM") no formato AAAA-MM-DD
+export function monthDays(mes) {
+  const [y, m] = mes.split("-").map(Number);
+  const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return Array.from({ length: n }, (_, i) => `${mes}-${pad(i + 1)}`);
 }
 
 export async function createEvent(event, env) {
