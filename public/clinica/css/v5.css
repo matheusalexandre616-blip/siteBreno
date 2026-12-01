@@ -1,49 +1,67 @@
 /* ==========================================================================
    Clínica Corpus · v5
-   Fundos azuis da marca nas seções (como no topo), Instagram dos profissionais,
+   Azul da marca dentro dos quadrados (cards), Instagram dos profissionais,
    faixa com atalhos clicáveis e setas nos carrosséis. Mesma paleta de site.css.
    ========================================================================== */
 
-/* ---------- fundos azuis ---------- */
-body{background:var(--n950)}
-.sec{position:relative;isolation:isolate;color:#fff;background:linear-gradient(180deg,var(--n950),var(--n900))}
-.sec::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(45% 55% at 100% 0,rgba(47,123,240,.22),transparent 70%),radial-gradient(40% 50% at 0 100%,rgba(23,70,179,.28),transparent 70%)}
-.sec-esc,.sec-cin{background:linear-gradient(180deg,var(--n900),var(--n950))}
-.sec-cab h2,.ct h2{color:#fff}
-.sec-cab>p:last-child,.ct-tx>p{color:#B9C6E2}
-.sec .sobre,.guia .sobre{color:var(--b300)}
-
+/* ---------- azul dentro dos quadrados (fundo das seções continua claro) ---------- */
 /* guia rápido */
-.guia{background:var(--n950)}
-.guia-box{background:linear-gradient(135deg,var(--n800),var(--b700));border:1px solid var(--borda-cl);box-shadow:0 30px 60px -30px rgba(0,0,0,.6)}
+.guia-box{background:linear-gradient(135deg,var(--n800),var(--b700));border:1px solid rgba(125,186,255,.25);box-shadow:0 30px 60px -30px rgba(10,31,77,.55)}
 .guia h2{color:#fff}
+.guia .sobre{color:var(--b300)}
 .guia-cab>p:last-child{color:#C9D6F0}
 .guia-op{background:rgba(255,255,255,.96);color:var(--n800);border-color:transparent}
 
-/* especialidades: o card escuro ganha contorno para destacar no fundo azul */
-.esp-dest{background:linear-gradient(160deg,var(--b700),var(--n800));border:1px solid rgba(125,186,255,.35)}
+/* especialidades */
+.esp{background:linear-gradient(160deg,var(--n800),var(--n900));border-color:rgba(125,186,255,.2)}
+.esp h3{color:#fff}
+.esp p{color:#B9C6E2}
+.esp .esp-com{color:var(--b300);border-top-color:rgba(255,255,255,.12)}
+.esp:hover{border-color:rgba(125,186,255,.45);box-shadow:0 24px 50px -24px rgba(10,31,77,.6)}
+.esp-dest{background:linear-gradient(160deg,var(--b600),var(--b700))}
+.esp-dest p{color:#DCE8FF}
+.esp-bt{background:rgba(125,186,255,.14);border-color:rgba(125,186,255,.35);color:var(--b300)}
+.esp-bt:hover{background:var(--b300);border-color:var(--b300);color:var(--n900)}
+.esp-dest .esp-bt{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.4);color:#fff}
 
 /* exames */
-.ex-tabs{background:rgba(255,255,255,.06);border-color:var(--borda-cl)}
-.ex-tabs [role=tab]{color:#C9D6F0}
-.ex-tabs [role=tab][aria-selected=true]{background:#fff;color:var(--n900)}
-.ex-nota{color:#9FB0D3}
+.ex{background:linear-gradient(160deg,var(--n800),var(--n900));border-color:rgba(125,186,255,.2)}
+.ex h3{color:#fff}
+.ex-tx>p{color:#B9C6E2}
+.ex-tempo{color:var(--b300)}
+.ex-mede li{color:#E3EBFA}
+.ex-pra{background:rgba(255,255,255,.07);color:#B9C6E2}
+.ex-pra b{color:#fff}
+.ex .prep{background:rgba(5,15,39,.55);align-self:start}
 
-/* como funciona */
-.jor h3{color:#fff}
-.jor p{color:#B9C6E2}
-.jor span{box-shadow:0 0 0 6px var(--n900),0 10px 20px -8px rgba(31,95,214,.7)}
+/* equipe */
+.pf{background:linear-gradient(180deg,var(--n800),var(--n900));border-color:rgba(125,186,255,.2)}
+.pf-tit{color:var(--b300)}
+.pf h3{color:#fff}
+.pf-cham{color:#E3EBFA}
+.pf-sobre,.pf details ul{color:#B9C6E2}
+.pf-tags span{background:rgba(125,186,255,.14);color:var(--b300)}
+.pf details{border-top-color:rgba(255,255,255,.12)}
+.pf summary{color:#fff}
+.pf summary::after{color:var(--b300)}
 
 /* prova social */
-.prova{background:var(--n900);margin-top:0;padding:8px 0 0}
-.prova-lista{box-shadow:0 24px 50px -24px rgba(0,0,0,.6)}
+.prova-lista{background:linear-gradient(135deg,var(--n800),var(--b700));border-color:rgba(125,186,255,.25)}
+.prova-lista b{color:#fff}
+.prova-lista span{color:#C9D6F0}
+.prova-lista li:hover{background:rgba(255,255,255,.08)}
 
-/* dúvidas e contato */
-.faq summary{color:var(--n900)}
-.ct-lista b{color:#fff}
-.ct-lista span{color:#B9C6E2}
-.ct-lista svg{background:rgba(125,186,255,.14);color:var(--b300)}
-.ct-lista .lk,.sec .lk{color:var(--b300)}
+/* dúvidas */
+.faq details{background:linear-gradient(160deg,var(--n800),var(--n900));border-color:rgba(125,186,255,.2)}
+.faq summary{color:#fff}
+.faq summary::after{color:var(--b300)}
+.faq p{color:#B9C6E2}
+
+/* pontos e setas dos carrosséis em fundo claro */
+.car-nav .pontos button{background:#CBD6EA}
+.car-nav .pontos button.on{background:var(--b600)}
+.car-bt{background:#fff;color:var(--b700);border-color:var(--borda);box-shadow:var(--sombra-s)}
+.car-bt:not(:disabled):hover,.car-bt:not(:disabled):active{color:#fff}
 
 /* ---------- Instagram dos profissionais ---------- */
 .pf-ig{display:inline-flex;align-items:center;gap:7px;margin:-2px 0 10px;padding:6px 12px 6px 8px;border-radius:999px;font:600 13px var(--f-t);color:#fff;background:linear-gradient(120deg,#F58529,#DD2A7B 45%,#8134AF);box-shadow:0 8px 18px -10px rgba(221,42,123,.8);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:transform .25s var(--ease),box-shadow .25s}
@@ -64,9 +82,9 @@ body{background:var(--n950)}
 /* ---------- setas e pontos dos carrosséis (só no celular) ---------- */
 .car-nav{display:none}
 .car-nav .pontos{display:flex;margin:0;gap:6px;align-items:center}
-.car-nav .pontos button{width:8px;height:8px;padding:0;border:0;border-radius:99px;background:rgba(255,255,255,.3);cursor:pointer;transition:all .3s}
-.car-nav .pontos button.on{width:26px;background:var(--b300)}
-.car-bt{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--borda-cl);background:rgba(255,255,255,.1);color:#fff;cursor:pointer;transition:background .2s,opacity .2s}
+.car-nav .pontos button{width:8px;height:8px;padding:0;border:0;border-radius:99px;cursor:pointer;transition:all .3s}
+.car-nav .pontos button.on{width:26px}
+.car-bt{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;border:1px solid;cursor:pointer;transition:background .2s,opacity .2s}
 .car-bt svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .car-bt:not(:disabled):hover,.car-bt:not(:disabled):active{background:var(--b600);border-color:var(--b600)}
 .car-bt:disabled{opacity:.35;cursor:default}
@@ -76,4 +94,3 @@ body{background:var(--n950)}
   .fx{font-size:13.5px;padding:7px 13px}
   .prova{padding-top:0}
 }
-.ex-tabs button:not([aria-selected=true]):hover{color:#fff}
