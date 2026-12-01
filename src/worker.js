@@ -1,7 +1,8 @@
 import * as horarios from "../functions/api/horarios.js";
 import * as agendar from "../functions/api/agendar.js";
+import * as mes from "../functions/api/mes.js";
 
-const routes = { "/api/horarios": horarios, "/api/agendar": agendar };
+const routes = { "/api/horarios": horarios, "/api/agendar": agendar, "/api/mes": mes };
 
 export default {
   async fetch(request, env, ctx) {
