@@ -17,6 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,500;0,600;0,700;0,800;1,500;1,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/v3.css">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"MedicalClinic","name":"Clínica Corpus · Nutrição Avançada",
 "address":{"@type":"PostalAddress","streetAddress":"Rua Doutor Chassim, 395","addressLocality":"Sete Lagoas","addressRegion":"MG","addressCountry":"BR"},
@@ -26,6 +27,7 @@
 </head>
 <body>
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+<div class="progresso" id="progresso" aria-hidden="true"></div>
 
 <!-- ================= TOPO ================= -->
 <header class="topo" id="topo">
@@ -58,19 +60,34 @@
       <h1>Pare de adivinhar o que o seu corpo precisa. <em>Meça, entenda e transforme seus resultados.</em></h1>
       <p class="hero-sub">Nutrição clínica, esportiva e psicanálise integradas em Sete Lagoas. Exames de bioimpedância e calorimetria na própria clínica para um plano feito sob medida.</p>
       <div class="hero-bts">
-        <a href="#agendar" class="btn btn-pri btn-lg">Agendar consulta</a>
-        <a class="btn btn-ghost btn-lg js-zap" data-msg="Olá! Vim pelo site da Clínica Corpus e gostaria de agendar um atendimento.">Falar no WhatsApp</a>
+        <a href="#agendar" class="btn btn-pri btn-lg btn-brilho">Agendar minha consulta <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a class="btn btn-zap btn-lg js-zap" data-msg="Olá! Vim pelo site da Clínica Corpus e gostaria de agendar um atendimento."><svg class="bt-zap" viewBox="0 0 32 32" aria-hidden="true"><use href="#ic-zap"/></svg> Falar no WhatsApp</a>
       </div>
       <p class="hero-guia">Não sabe com quem marcar? <a href="#guia">Descubra em 10 segundos →</a></p>
       <ul class="hero-fatos">
-        <li><b>7</b><span>áreas de<br>atendimento</span></li>
-        <li><b>3</b><span>exames de corpo<br>e metabolismo</span></li>
-        <li><b>4</b><span>profissionais<br>integrados</span></li>
+        <li><b data-n="7">7</b><span>áreas de<br>atendimento</span></li>
+        <li><b data-n="3">3</b><span>exames de corpo<br>e metabolismo</span></li>
+        <li><b data-n="4">4</b><span>especialistas<br>integrados</span></li>
       </ul>
     </div>
-    <div class="hero-eq" id="heroEquipe" aria-label="Equipe da Clínica Corpus"></div>
+    <div class="palco" aria-label="Equipe da Clínica Corpus">
+      <div class="palco-luz" aria-hidden="true"></div>
+      <div class="palco-anel" aria-hidden="true"></div>
+      <div class="palco-gente" id="palco"></div>
+      <a href="#exames" class="flut flut-1"><i><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"/></svg></i><span><b>Bioimpedância</b>na própria clínica</span></a>
+      <a href="#agendar" class="flut flut-2"><i><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></i><span><b>Agenda online</b>horários reais</span></a>
+      <a class="flut flut-3 js-zap" data-msg="Olá! Vim pelo site da Clínica Corpus."><i class="flut-zap"><svg class="bt-zap" viewBox="0 0 32 32" aria-hidden="true"><use href="#ic-zap"/></svg></i><span><b>Confirmação</b>pelo WhatsApp</span></a>
+    </div>
   </div>
 </section>
+
+<!-- faixa animada -->
+<div class="faixa" aria-hidden="true">
+  <div class="faixa-trilho">
+    <span>Nutrição clínica</span><span>Emagrecimento</span><span>Nutrição esportiva</span><span>Materno-infantil</span><span>Cirurgia bariátrica</span><span>Oncológica e renal</span><span>Geriátrica</span><span>Psicanálise</span><span>Bioimpedância</span><span>Calorimetria</span><span>Rastreio metabólico</span>
+    <span>Nutrição clínica</span><span>Emagrecimento</span><span>Nutrição esportiva</span><span>Materno-infantil</span><span>Cirurgia bariátrica</span><span>Oncológica e renal</span><span>Geriátrica</span><span>Psicanálise</span><span>Bioimpedância</span><span>Calorimetria</span><span>Rastreio metabólico</span>
+  </div>
+</div>
 
 <!-- ================= GUIA ================= -->
 <section class="guia" id="guia">
@@ -95,7 +112,7 @@
       <h2>Cuidado para cada fase da vida e cada objetivo</h2>
       <p>Da gestação ao envelhecimento, do atleta ao paciente em tratamento. Cada área tem um profissional dedicado, que fala a sua língua e conhece a sua realidade.</p>
     </header>
-    <div class="esp-grid">
+    <div class="esp-grid" id="espGrid">
       <article class="esp">
         <span class="esp-ic"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-9.3-9A5.2 5.2 0 0 1 12 6.3 5.2 5.2 0 0 1 21.3 12C19 16.6 12 21 12 21Z"/><path d="M7 12h3l1.5-3 2 6 1.5-3h2"/></svg></span>
         <h3>Nutrição clínica</h3>
@@ -164,6 +181,12 @@
 
     <article class="ex" id="ex-bio" role="tabpanel" aria-labelledby="tab-bio">
       <div class="ex-tx">
+        <div class="ex-vis ex-vis-bio" aria-hidden="true">
+          <svg viewBox="0 0 120 200" class="corpo"><path d="M60 8a14 14 0 1 1 0 28 14 14 0 0 1 0-28Zm-22 34h44c8 0 13 6 13 13v50c0 4-3 7-7 7s-7-3-7-7V64h-2v126c0 5-4 9-9 9s-9-4-9-9v-70h-2v70c0 5-4 9-9 9s-9-4-9-9V64h-2v41c0 4-3 7-7 7s-7-3-7-7V55c0-7 5-13 13-13Z"/></svg>
+          <span class="scan"></span>
+          <ul class="ex-leit"><li><b data-n="24.8" data-dec="1">24,8</b><i>% gordura</i></li><li><b data-n="38.2" data-dec="1">38,2</b><i>kg músculo</i></li><li><b data-n="54" >54</b><i>% água</i></li></ul>
+          <p class="ex-leg">Exemplo ilustrativo de leitura</p>
+        </div>
         <p class="ex-tempo">Cerca de 15 minutos · sem dor · sem agulha</p>
         <h3>Bioimpedância: o que existe por trás do peso</h3>
         <p>Uma corrente elétrica muito leve, que você não sente, percorre o corpo. Como gordura, músculo e água conduzem a corrente de forma diferente, o aparelho calcula a sua composição corporal. É o exame que mostra se você está perdendo gordura ou perdendo músculo.</p>
@@ -194,6 +217,10 @@
 
     <article class="ex" id="ex-cal" role="tabpanel" aria-labelledby="tab-cal" hidden>
       <div class="ex-tx">
+        <div class="ex-vis ex-vis-cal" aria-hidden="true">
+          <div class="pulmao"><span></span><span></span><span></span><b>O₂ · CO₂</b></div>
+          <ul class="ex-leit"><li><b>kcal</b><i>gasto real em repouso</i></li><li><b>%</b><i>gordura × carboidrato</i></li></ul>
+        </div>
         <p class="ex-tempo">Cerca de 30 minutos em repouso · sem dor</p>
         <h3>Calorimetria indireta: o seu gasto de energia, medido</h3>
         <p>Você respira tranquilamente em um aparelho enquanto descansa. Pela análise do oxigênio consumido e do gás carbônico eliminado, o exame mede quantas calorias o seu corpo gasta em repouso e se ele está usando mais gordura ou mais carboidrato como combustível.</p>
@@ -221,6 +248,10 @@
 
     <article class="ex" id="ex-ras" role="tabpanel" aria-labelledby="tab-ras" hidden>
       <div class="ex-tx">
+        <div class="ex-vis ex-vis-ras" aria-hidden="true">
+          <svg viewBox="0 0 300 90" class="ecg"><path d="M0 50h60l10-20 12 45 14-60 12 50 8-15h50l10-18 12 40 12-50 10 35 8-7h42"/></svg>
+          <ul class="ex-leit"><li><b>Glicose</b><i>e insulina</i></li><li><b>Lipídios</b><i>e fígado</i></li><li><b>Vitaminas</b><i>e minerais</i></li></ul>
+        </div>
         <p class="ex-tempo">Avaliação integrada · resultado explicado na consulta</p>
         <h3>Rastreio metabólico: o mapa do seu metabolismo</h3>
         <p>Uma avaliação que junta as peças: seu histórico, hábitos, medidas do corpo, pressão, composição corporal e os seus exames de laboratório. O objetivo é encontrar cedo os sinais de risco metabólico e montar um plano que trate a causa, e não só o sintoma.</p>
@@ -250,6 +281,38 @@
   </div>
 </section>
 
+<!-- ================= CALCULADORA ================= -->
+<section class="sec calc-sec" id="calculadora">
+  <div class="wrap calc">
+    <div class="calc-tx">
+      <p class="sobre sobre-cl">Teste rápido</p>
+      <h2>Quantas calorias o seu corpo gasta por dia?</h2>
+      <p>Veja a estimativa pela fórmula usada em consultório. Depois, descubra o número real com a calorimetria indireta: muitas pessoas gastam bem mais ou bem menos do que a fórmula prevê.</p>
+    </div>
+    <form class="calc-box" id="calc" novalidate>
+      <div class="calc-sexo" role="radiogroup" aria-label="Sexo">
+        <label><input type="radio" name="sexo" value="f" checked><span>Feminino</span></label>
+        <label><input type="radio" name="sexo" value="m"><span>Masculino</span></label>
+      </div>
+      <div class="calc-campos">
+        <label>Idade<span><input name="idade" type="number" inputmode="numeric" min="15" max="100" value="35"><i>anos</i></span></label>
+        <label>Peso<span><input name="peso" type="number" inputmode="decimal" min="30" max="300" value="75"><i>kg</i></span></label>
+        <label>Altura<span><input name="altura" type="number" inputmode="numeric" min="120" max="220" value="168"><i>cm</i></span></label>
+      </div>
+      <label class="calc-ativ">Rotina de atividade
+        <input name="ativ" type="range" min="0" max="4" step="1" value="1">
+        <output id="calcAtivTx">Leve (1 a 3 treinos por semana)</output>
+      </label>
+      <div class="calc-res">
+        <div><span>Em repouso</span><b id="calcTmb">0</b><i>kcal/dia</i></div>
+        <div class="calc-res-dest"><span>No seu dia a dia</span><b id="calcGet">0</b><i>kcal/dia</i></div>
+      </div>
+      <p class="calc-nota">Estimativa pela equação de Mifflin-St Jeor. Não substitui avaliação individual.</p>
+      <button type="button" class="btn btn-pri btn-lg btn-brilho calc-cta" data-agendar-serv="calorimetria">Medir o meu gasto real <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </form>
+  </div>
+</section>
+
 <!-- ================= JORNADA ================= -->
 <section class="sec" id="como-funciona">
   <div class="wrap">
@@ -276,6 +339,7 @@
       <p>Profissionais com focos complementares, que conversam entre si sobre o seu caso quando você precisa de mais de um olhar.</p>
     </header>
     <div class="eq-grid" id="equipeGrid"></div>
+    <div class="pontos" id="eqPontos" aria-hidden="true"></div>
   </div>
 </section>
 
@@ -298,7 +362,7 @@
 
       <!-- 1 -->
       <div class="agd-et" data-et="1">
-        <h3 class="agd-t">Com quem você quer agendar?</h3>
+        <h3 class="agd-t" id="agdT1">Com quem você quer agendar?</h3>
         <div class="agd-profs" id="agdProfs"></div>
       </div>
 
@@ -433,6 +497,11 @@
   </div>
 </footer>
 
+<div class="barra-cel" id="barraCel">
+  <a href="#agendar" class="btn btn-pri btn-brilho">Agendar agora <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+  <a class="btn btn-zap js-zap" data-msg="Olá! Vim pelo site da Clínica Corpus." aria-label="WhatsApp"><svg class="bt-zap" viewBox="0 0 32 32" aria-hidden="true"><use href="#ic-zap"/></svg></a>
+</div>
+
 <a class="zap-flut js-zap" data-msg="Olá! Vim pelo site da Clínica Corpus." aria-label="Falar no WhatsApp"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3Zm0 23.7c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.7 10.7 0 1 1 16 26.7Zm5.9-8c-.3-.2-1.9-1-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8 0 1.6 1.2 3.2 1.4 3.4.2.2 2.3 3.6 5.7 5 2.1.9 3 1 4 .8.7-.1 1.9-.8 2.2-1.5.3-.8.3-1.4.2-1.5-.1-.2-.3-.2-.6-.4Z"/></svg><span>WhatsApp</span></a>
 
 <!-- símbolo da marca -->
@@ -440,6 +509,7 @@
   <defs>
     <linearGradient id="gAzul" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5DB2FF"/><stop offset=".5" stop-color="#2463EB"/><stop offset="1" stop-color="#1B2C8F"/></linearGradient>
     <linearGradient id="gCinza" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E7EBF2"/><stop offset=".55" stop-color="#9AA3B2"/><stop offset="1" stop-color="#5D6676"/></linearGradient>
+    <symbol id="ic-zap" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3Zm0 23.7c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.7 10.7 0 1 1 16 26.7Zm5.9-8c-.3-.2-1.9-1-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8 0 1.6 1.2 3.2 1.4 3.4.2.2 2.3 3.6 5.7 5 2.1.9 3 1 4 .8.7-.1 1.9-.8 2.2-1.5.3-.8.3-1.4.2-1.5-.1-.2-.3-.2-.6-.4Z"/></symbol>
     <symbol id="logo-c" viewBox="0 0 64 64">
       <path fill="url(#gAzul)" d="M52.6 14.2A28 28 0 1 0 54 49.5l-6.3-4.9A20 20 0 1 1 46.4 19.3Z"/>
       <path fill="url(#gCinza)" d="M45.3 23.5A15.5 15.5 0 1 0 46 41.4l-5.6-3.7a8.8 8.8 0 1 1-.6-10.4Z"/>

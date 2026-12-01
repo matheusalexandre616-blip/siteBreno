@@ -9,6 +9,8 @@ const zap = (num, msg) => `https://wa.me/${num}?text=${encodeURIComponent(msg)}`
 const foto = (p, cls = "", alt = p.nome) =>
   `<picture><source srcset="${p.foto}.webp" type="image/webp"><img src="${p.foto}.jpg" alt="${esc(alt)}" loading="lazy" decoding="async" width="640" height="800" class="${cls}"></picture>`;
 const primeiroNome = p => p.nome.split(" ")[0];
+const recorte = (p, alt = "", eager = false) =>
+  `<picture><source srcset="${p.foto}-rec.webp" type="image/webp"><img src="${p.foto}-rec.png" alt="${esc(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></picture>`;
 
 // ---------- topo / menu ----------
 const topo = $("#topo"), menu = $("#menu"), menuBt = $("#menuBt");
@@ -35,12 +37,12 @@ $$(".js-prep").forEach(b => b.addEventListener("click", () => {
 }));
 
 // ---------- hero, equipe e rodapé ----------
-$("#heroEquipe").innerHTML = PROFISSIONAIS.map(p =>
-  `<figure class="hq">${foto(p, "", `${p.nome}, ${p.titulo}`).replace('loading="lazy"', 'loading="eager" fetchpriority="high"')}<figcaption><b>${esc(p.nome)}</b><span>${esc(p.titulo)}</span></figcaption></figure>`).join("");
+$("#palco").innerHTML = PROFISSIONAIS.map((p, i) =>
+  `<figure class="pessoa pessoa-${i + 1}">${recorte(p, `${p.nome}, ${p.titulo}`, true)}</figure>`).join("");
 
 $("#equipeGrid").innerHTML = PROFISSIONAIS.map(p => `
-  <article class="pf rv" id="pf-${p.id}">
-    <div class="pf-foto">${foto(p, "", `${p.nome}, ${p.titulo}`)}${p.registro ? `<span class="pf-reg">${esc(p.registro)}</span>` : ""}</div>
+  <article class="pf" id="pf-${p.id}">
+    <div class="pf-foto"><span class="pf-glow" aria-hidden="true"></span>${recorte(p, `${p.nome}, ${p.titulo}`)}${p.registro ? `<span class="pf-reg">${esc(p.registro)}</span>` : ""}<span class="pf-area">${esc(p.areas[0])}</span></div>
     <div class="pf-tx">
       <p class="pf-tit">${esc(p.titulo)}</p>
       <h3>${esc(p.nome)}</h3>
@@ -49,8 +51,8 @@ $("#equipeGrid").innerHTML = PROFISSIONAIS.map(p => `
       <div class="pf-tags">${p.areas.map(a => `<span>${esc(a)}</span>`).join("")}</div>
       <details><summary>Na prática, ${esc(primeiroNome(p))} atende</summary><ul>${p.faz.map(f => `<li>${esc(f)}</li>`).join("")}</ul></details>
       <div class="pf-bts">
-        <button class="btn btn-pri btn-sm" data-agendar="${p.id}">Agendar com ${esc(primeiroNome(p))}</button>
-        <a class="btn btn-zap-out btn-sm" target="_blank" rel="noopener" href="${zap(zapNumero(p), `Olá! Vim pelo site da Clínica Corpus e gostaria de falar sobre atendimento com ${p.nome}.`)}">WhatsApp</a>
+        <button class="btn btn-pri btn-brilho" data-agendar="${p.id}">Agendar com ${esc(primeiroNome(p))} <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <a class="btn btn-zap btn-ic" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(p.nome)}" href="${zap(zapNumero(p), `Olá! Vim pelo site da Clínica Corpus e gostaria de falar sobre atendimento com ${p.nome}.`)}"><svg class="bt-zap" viewBox="0 0 32 32"><use href="#ic-zap"/></svg></a>
       </div>
     </div>
   </article>`).join("");
@@ -77,7 +79,7 @@ guiaOps.addEventListener("click", e => {
   const g = GUIA[b.dataset.i];
   guiaRes.innerHTML = `<p><b>Indicação:</b> ${esc(g.r)}</p><div class="gr-profs">${g.ids.map(id => {
     const p = prof(id);
-    return `<button class="gr-prof" data-agendar="${id}">${foto(p, "", "")}<div><b>${esc(p.nome)}</b><span>Ver agenda →</span></div></button>`;
+    return `<button class="gr-prof" data-agendar="${id}"><span class="gr-av">${recorte(p)}</span><div><b>${esc(p.nome)}</b><span>Ver agenda →</span></div></button>`;
   }).join("")}</div>`;
 });
 
@@ -97,10 +99,15 @@ function etapa(n) {
 const rolarAgenda = () => $("#agendar").scrollIntoView({ behavior: "smooth", block: "start" });
 
 $("#agdProfs").innerHTML = PROFISSIONAIS.map(p =>
-  `<button class="ap" data-prof="${p.id}">${foto(p, "", "")}<div><b>${esc(p.nome)}</b><span>${esc(p.titulo)} · ${esc(p.areas.slice(0, 2).join(", "))}</span></div></button>`).join("");
+  `<button class="ap" data-prof="${p.id}"><span class="ap-foto">${recorte(p)}</span><div><b>${esc(p.nome)}</b><span>${esc(p.titulo)} · ${esc(p.areas.slice(0, 2).join(", "))}</span></div></button>`).join("");
 
+function filtrarProfs(serv) {
+  $$("#agdProfs .ap").forEach(b => b.hidden = Boolean(serv) && !prof(b.dataset.prof).servicos.includes(serv));
+  $("#agdT1").textContent = serv ? `Quem fará a sua ${SERVICOS[serv].nome.toLowerCase()}?` : "Com quem você quer agendar?";
+}
 function escolherProf(id) {
   st.prof = prof(id); st.serv = null;
+  if (st.servPend && st.prof.servicos.includes(st.servPend)) { const s = st.servPend; st.servPend = null; filtrarProfs(null); return escolherServ(s); }
   $("#agdServs").innerHTML = st.prof.servicos.map(s =>
     `<button class="as" data-serv="${s}"><div><b>${esc(SERVICOS[s].nome)}</b><span>${esc(SERVICOS[s].resumo)}</span></div><i>${SERVICOS[s].min} min</i></button>`).join("");
   if (st.prof.servicos.length === 1) return escolherServ(st.prof.servicos[0]);
@@ -117,11 +124,13 @@ function escolherServ(s) {
 }
 
 document.addEventListener("click", e => {
+  const sp = e.target.closest("[data-agendar-serv]");
+  if (sp) { st.servPend = sp.dataset.agendarServ; filtrarProfs(st.servPend); etapa(1); rolarAgenda(); return; }
   const a = e.target.closest("[data-agendar]");
   if (a) { escolherProf(a.dataset.agendar); rolarAgenda(); return; }
   const p = e.target.closest("[data-prof]"); if (p) return escolherProf(p.dataset.prof);
   const s = e.target.closest("[data-serv]"); if (s) return escolherServ(s.dataset.serv);
-  const v = e.target.closest("[data-ir]"); if (v) return etapa(Number(v.dataset.ir));
+  const v = e.target.closest("[data-ir]"); if (v) { if (v.dataset.ir === "1") { st.servPend = null; filtrarProfs(null); } return etapa(Number(v.dataset.ir)); }
   if (e.target.closest(".js-emp")) st.emprecard = true;
 });
 
@@ -259,10 +268,71 @@ function sucesso(d, demo) {
   passos.forEach(li => { li.classList.remove("on"); li.classList.add("feito"); });
   $("#agd").scrollIntoView({ behavior: "smooth", block: "start" });
 }
-$("#agdNovo").addEventListener("click", () => { $("#agdForm").reset(); st.emprecard = false; etapa(1); });
+$("#agdNovo").addEventListener("click", () => { $("#agdForm").reset(); st.emprecard = false; st.servPend = null; filtrarProfs(null); etapa(1); });
+
+// ---------- contadores animados ----------
+function contar(el) {
+  const fim = parseFloat(el.dataset.n), dec = Number(el.dataset.dec || 0), t0 = performance.now(), dur = 1100;
+  const passo = t => { const k = Math.min(1, (t - t0) / dur), v = fim * (1 - Math.pow(1 - k, 3));
+    el.textContent = v.toLocaleString("pt-BR", { minimumFractionDigits: dec, maximumFractionDigits: dec }); if (k < 1) requestAnimationFrame(passo); };
+  requestAnimationFrame(passo);
+}
+const ioN = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { contar(e.target); ioN.unobserve(e.target); } }), { threshold: .6 }) : null;
+if (ioN) $$("[data-n]").forEach(el => ioN.observe(el));
+abas.forEach(t => t.addEventListener("click", () => $$("#" + t.getAttribute("aria-controls") + " [data-n]").forEach(contar)));
+
+// ---------- barra de progresso e barra fixa no celular ----------
+const prog = $("#progresso"), barra = $("#barraCel"), heroEl = $(".hero"), agdSec = $("#agendar");
+function aoRolar2() {
+  const h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+  prog.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
+  const r = agdSec.getBoundingClientRect();
+  const naAgenda = r.top < innerHeight * .6 && r.bottom > innerHeight * .3;
+  barra.classList.toggle("on", scrollY > heroEl.offsetHeight * .7 && !naAgenda);
+}
+addEventListener("scroll", aoRolar2, { passive: true }); aoRolar2();
+
+// ---------- calculadora de gasto calórico ----------
+const ATIV = [[1.2, "Sedentária (sem exercícios)"], [1.375, "Leve (1 a 3 treinos por semana)"], [1.55, "Moderada (3 a 5 treinos por semana)"], [1.725, "Intensa (6 a 7 treinos por semana)"], [1.9, "Muito intensa (atleta ou trabalho físico)"]];
+const calc = $("#calc");
+let ultimo = { tmb: 0, get: 0 };
+function animar(el, de, ate) {
+  const t0 = performance.now();
+  const f = t => { const k = Math.min(1, (t - t0) / 600), v = Math.round(de + (ate - de) * (1 - Math.pow(1 - k, 3))); el.textContent = v.toLocaleString("pt-BR"); if (k < 1) requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+}
+function calcular() {
+  const f = calc.elements, sexo = f.sexo.value, i = +f.idade.value, p = +f.peso.value, a = +f.altura.value, at = ATIV[+f.ativ.value];
+  $("#calcAtivTx").textContent = at[1];
+  if (!(i > 10 && p > 20 && a > 100)) return;
+  const tmb = Math.round(10 * p + 6.25 * a - 5 * i + (sexo === "m" ? 5 : -161)), get = Math.round(tmb * at[0]);
+  animar($("#calcTmb"), ultimo.tmb, tmb); animar($("#calcGet"), ultimo.get, get);
+  ultimo = { tmb, get };
+}
+calc.addEventListener("input", calcular);
+const ioC = "IntersectionObserver" in window ? new IntersectionObserver(es => { if (es[0].isIntersecting) { calcular(); ioC.disconnect(); } }, { threshold: .3 }) : null;
+calcular(); if (ioC) { ultimo = { tmb: 0, get: 0 }; ioC.observe(calc); }
+
+// ---------- pontos do carrossel da equipe (celular) ----------
+const eqGrid = $("#equipeGrid"), eqPontos = $("#eqPontos");
+eqPontos.innerHTML = PROFISSIONAIS.map(() => "<i></i>").join("");
+function pontos() {
+  const cards = $$(".pf", eqGrid), x = eqGrid.scrollLeft + eqGrid.clientWidth / 2;
+  let ativo = 0; cards.forEach((c, i) => { if (c.offsetLeft <= x) ativo = i; });
+  $$("i", eqPontos).forEach((p, i) => p.classList.toggle("on", i === ativo));
+}
+eqGrid.addEventListener("scroll", pontos, { passive: true }); pontos();
+
+// ---------- efeito de clique (onda) nos botões ----------
+document.addEventListener("pointerdown", e => {
+  const b = e.target.closest(".btn"); if (!b) return;
+  const r = b.getBoundingClientRect(), o = document.createElement("span");
+  o.className = "onda"; o.style.left = (e.clientX - r.left) + "px"; o.style.top = (e.clientY - r.top) + "px";
+  b.appendChild(o); setTimeout(() => o.parentNode && o.parentNode.removeChild(o), 650);
+});
 
 // ---------- entrada suave ----------
 if ("IntersectionObserver" in window) {
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("vis"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
-  $$(".esp, .jor li, .pf, .faq details, .ct-lista li").forEach(el => { el.classList.add("rv"); io.observe(el); });
+  $$(".esp, .jor li, .faq details, .ct-lista li").forEach(el => { el.classList.add("rv"); io.observe(el); });
 }
