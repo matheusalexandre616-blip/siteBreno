@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="img/icone-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,500;0,600;0,700;0,800;1,500;1,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/site.css">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"MedicalClinic","name":"Clínica Corpus · Nutrição Avançada",
@@ -54,13 +54,14 @@
   <div class="hero-bg" aria-hidden="true"></div>
   <div class="wrap hero-in">
     <div class="hero-tx">
-      <p class="selo"><span class="ponto"></span>Agenda aberta · Sete Lagoas, MG</p>
-      <h1>Nutrição avançada, <em>do diagnóstico ao resultado que você sustenta.</em></h1>
-      <p class="hero-sub">Três nutricionistas e uma psicanalista no mesmo lugar, com exames que medem o que o seu corpo realmente precisa. Escolha o profissional, veja os horários livres e agende em menos de um minuto.</p>
+      <p class="selo" id="selo"><span class="ponto"></span><span id="seloTx">Atendimento integrado em Sete Lagoas · Agenda aberta</span></p>
+      <h1>Pare de adivinhar o que o seu corpo precisa. <em>Meça, entenda e transforme seus resultados.</em></h1>
+      <p class="hero-sub">Nutrição clínica, esportiva e psicanálise integradas em Sete Lagoas. Exames de bioimpedância e calorimetria na própria clínica para um plano feito sob medida.</p>
       <div class="hero-bts">
         <a href="#agendar" class="btn btn-pri btn-lg">Agendar consulta</a>
-        <a href="#guia" class="btn btn-ghost btn-lg">Não sei com quem marcar</a>
+        <a class="btn btn-ghost btn-lg js-zap" data-msg="Olá! Vim pelo site da Clínica Corpus e gostaria de agendar um atendimento.">Falar no WhatsApp</a>
       </div>
+      <p class="hero-guia">Não sabe com quem marcar? <a href="#guia">Descubra em 10 segundos →</a></p>
       <ul class="hero-fatos">
         <li><b>7</b><span>áreas de<br>atendimento</span></li>
         <li><b>3</b><span>exames de corpo<br>e metabolismo</span></li>
@@ -360,7 +361,6 @@
         </div>
         <button class="agd-volta agd-novo" id="agdNovo">Fazer outro agendamento</button>
       </div>
-      <p class="agd-demo" id="agdDemo" hidden>Modo demonstração: a agenda Google ainda não foi conectada, então nenhum horário é gravado. A confirmação pelo WhatsApp funciona normalmente.</p>
     </div>
   </div>
 </section>

@@ -14,6 +14,9 @@ export const CLINICA = {
   endereco: "Rua Doutor Chassim, 395 · Centro",
   cidade: "Sete Lagoas · MG",
   mapa: "https://www.google.com/maps/search/?api=1&query=Rua+Doutor+Chassim+395+Centro+Sete+Lagoas+MG",
+  // Nota pública no Google. Deixe null até confirmar o número real no perfil da clínica.
+  // Ex.: { nota: "4,9", total: 120 } mostra "★ 4,9 no Google" no selo do topo.
+  avaliacaoGoogle: null,
   tz: "America/Sao_Paulo",
   utcOffset: "-03:00"
 };
