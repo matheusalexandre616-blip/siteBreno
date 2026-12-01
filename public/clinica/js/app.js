@@ -46,6 +46,7 @@ $("#equipeGrid").innerHTML = PROFISSIONAIS.map(p => `
     <div class="pf-tx">
       <p class="pf-tit">${esc(p.titulo)}</p>
       <h3>${esc(p.nome)}</h3>
+      ${p.instagram ? `<a class="pf-ig" href="https://www.instagram.com/${esc(p.instagram)}" target="_blank" rel="noopener" aria-label="Instagram de ${esc(p.nome)}: @${esc(p.instagram)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-ig"/></svg>@${esc(p.instagram)}</a>` : ""}
       <p class="pf-disp" data-disp="${p.id}"><i></i><span>Agenda online aberta</span></p>
       <p class="pf-cham">${esc(p.chamada)}</p>
       <p class="pf-sobre">${esc(p.sobre)}</p>
@@ -59,7 +60,7 @@ $("#equipeGrid").innerHTML = PROFISSIONAIS.map(p => `
   </article>`).join("");
 
 $("#rodEquipe").innerHTML = PROFISSIONAIS.map(p =>
-  `<div><b>${esc(p.nome)}</b><span>${esc(p.titulo)}${p.registro ? " · " + esc(p.registro) : ""}</span></div>`).join("");
+  `<div><b>${esc(p.nome)}</b><span>${esc(p.titulo)}${p.registro ? " · " + esc(p.registro) : ""}</span>${p.instagram ? `<a class="rod-ig" href="https://www.instagram.com/${esc(p.instagram)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-ig"/></svg>@${esc(p.instagram)}</a>` : ""}</div>`).join("");
 
 // ---------- guia "qual é o seu objetivo" ----------
 const GUIA = [
@@ -147,7 +148,9 @@ function escolherServ(s) {
 document.addEventListener("click", e => {
   const sp = e.target.closest("[data-agendar-serv]");
   if (sp) return irAgenda({ serv: sp.dataset.agendarServ });
-  const ar = e.target.closest(".esp-bt");
+  const ex = e.target.closest("[data-exame-tab]");
+  if (ex) { $("#" + ex.dataset.exameTab).click(); return $("#exames").scrollIntoView({ behavior: "smooth", block: "start" }); }
+  const ar = e.target.closest("[data-area][data-ids]");
   if (ar) return irAgenda({ ids: ar.dataset.ids.split(","), serv: "consulta", obs: `Área de interesse: ${ar.dataset.area}.`, titulo: `${ar.dataset.area}: escolha o profissional` });
   const a = e.target.closest("[data-agendar]");
   if (a) { st.servPend = null; st.obsPend = ""; filtrarProfs(null); escolherProf(a.dataset.agendar); rolarAgenda(); return; }
@@ -422,15 +425,19 @@ if ((CLINICA.depoimentos || []).length) {
   d.innerHTML = CLINICA.depoimentos.slice(0, 3).map(x => `<blockquote>“${esc(x.texto)}”<cite>${esc(x.nome)}${x.contexto ? " · " + esc(x.contexto) : ""}</cite></blockquote>`).join("");
 }
 
-// ---------- pontos do carrossel da equipe (celular) ----------
-const eqGrid = $("#equipeGrid"), eqPontos = $("#eqPontos");
-eqPontos.innerHTML = PROFISSIONAIS.map(() => "<i></i>").join("");
-function pontos() {
-  const cards = $$(".pf", eqGrid), x = eqGrid.scrollLeft + eqGrid.clientWidth / 2;
-  let ativo = 0; cards.forEach((c, i) => { if (c.offsetLeft <= x) ativo = i; });
-  $$("i", eqPontos).forEach((p, i) => p.classList.toggle("on", i === ativo));
-}
-eqGrid.addEventListener("scroll", pontos, { passive: true }); pontos();
+// ---------- carrosséis no celular: setas e pontos ----------
+$$(".car-nav").forEach(nav => {
+  const trilho = $("#" + nav.dataset.alvo), pts = $(".pontos", nav);
+  const cards = () => [...trilho.children];
+  pts.innerHTML = cards().map((_, i) => `<button aria-label="Ir para o item ${i + 1}"></button>`).join("");
+  const atual = () => { const x = trilho.scrollLeft + trilho.clientWidth / 2; let a = 0; cards().forEach((c, i) => { if (c.offsetLeft <= x) a = i; }); return a; };
+  const ir = i => { const c = cards()[Math.max(0, Math.min(cards().length - 1, i))]; trilho.scrollTo({ left: c.offsetLeft - (trilho.clientWidth - c.offsetWidth) / 2, behavior: "smooth" }); };
+  const pintar = () => { const a = atual(); $$("button", pts).forEach((p, i) => p.classList.toggle("on", i === a)); $(".car-ant", nav).disabled = a === 0; $(".car-prox", nav).disabled = a === cards().length - 1; };
+  $(".car-ant", nav).addEventListener("click", () => ir(atual() - 1));
+  $(".car-prox", nav).addEventListener("click", () => ir(atual() + 1));
+  pts.addEventListener("click", e => { const b = e.target.closest("button"); if (b) ir([...pts.children].indexOf(b)); });
+  trilho.addEventListener("scroll", pintar, { passive: true }); pintar();
+});
 
 // ---------- efeito de clique (onda) nos botões ----------
 document.addEventListener("pointerdown", e => {

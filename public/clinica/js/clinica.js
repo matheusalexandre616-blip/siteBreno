@@ -54,6 +54,7 @@ export const PROFISSIONAIS = [
     titulo: "Nutricionista",
     registro: "CRN-9 27422",
     foto: "img/breno",
+    instagram: "brenofreitasnutri",                 // perfil no Instagram (sem @)
     whatsapp: "",
     agendaEnv: "AGENDA_BRENO",
     areas: ["Nutrição clínica", "Nutrição esportiva", "Cirurgia bariátrica", "Emagrecimento"],
@@ -74,6 +75,7 @@ export const PROFISSIONAIS = [
     titulo: "Nutricionista",
     registro: "",
     foto: "img/valeria",
+    instagram: "valeria.nutricionista",                 // perfil no Instagram (sem @)
     whatsapp: "",
     agendaEnv: "AGENDA_VALERIA",
     areas: ["Materno-infantil", "Gestação", "Amamentação", "Infância"],
@@ -94,6 +96,7 @@ export const PROFISSIONAIS = [
     titulo: "Nutricionista",
     registro: "",
     foto: "img/roberta",
+    instagram: "portaldaonco.humanizada",                 // perfil no Instagram (sem @)
     whatsapp: "",
     agendaEnv: "AGENDA_ROBERTA",
     areas: ["Nutrição clínica", "Oncológica", "Renal", "Geriátrica", "Emagrecimento"],
@@ -114,6 +117,7 @@ export const PROFISSIONAIS = [
     titulo: "Psicanalista clínica",
     registro: "",
     foto: "img/viviane",
+    instagram: "vivi_freitas_psicanalista",                 // perfil no Instagram (sem @)
     whatsapp: "",
     agendaEnv: "AGENDA_VIVIANE",
     areas: ["Psicanálise clínica", "Relação com a comida", "Ansiedade", "Autoestima"],
