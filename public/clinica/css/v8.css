@@ -103,3 +103,10 @@
   .esp:hover,.pf:hover,.sc-area:hover{transform:none}
   .esp:hover .esp-ic{transform:none}
 }
+
+/* celular: sem os botões do topo (a barra fixa "Agendar agora" + WhatsApp continua); carrossel 3D logo abaixo do texto */
+@media (max-width:900px){
+  .hero .hero-bts{display:none}
+  .hero .hero-sub{margin-bottom:0}
+  .h3d{margin-top:0}
+}
