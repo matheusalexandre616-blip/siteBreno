@@ -52,15 +52,6 @@
 .pessoa-tag{position:absolute;left:50%;bottom:14%;transform:translate(-50%,8px);white-space:nowrap;background:rgba(5,15,39,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--borda-cl);border-radius:12px;padding:8px 12px;font:500 11.5px var(--f-c);color:var(--b300);text-align:left;opacity:0;transition:all .35s var(--ease);pointer-events:none}
 .pessoa-tag b{display:block;font:700 13.5px var(--f-t);color:#fff}
 .pessoa:hover .pessoa-tag,.pessoa:focus-visible .pessoa-tag{opacity:1;transform:translate(-50%,0)}
-.flut{position:absolute;z-index:8;display:flex;align-items:center;gap:10px;padding:10px 14px 10px 10px;border-radius:16px;background:rgba(255,255,255,.95);color:var(--n900);box-shadow:0 18px 40px -14px rgba(0,0,0,.55);font:500 12px/1.25 var(--f-c);animation:bob 5s ease-in-out infinite;transition:transform .3s}
-.flut b{display:block;font:700 13.5px var(--f-t)}
-.flut span{color:var(--mudo)}
-.flut i{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#3B8BFF,var(--b700));color:#fff;flex:none}
-.flut i svg{width:19px;height:19px;stroke-width:2}
-.flut i.flut-zap{background:linear-gradient(135deg,#2BC769,#17914A)}
-.flut-1{top:16%;left:-4%}
-.flut-2{top:4%;right:2%;animation-delay:-1.6s}
-.flut-3{bottom:16%;left:-6%;animation-delay:-3.2s}
 @keyframes bob{50%{transform:translateY(-10px)}}
 
 /* faixa animada */
@@ -244,15 +235,10 @@
   .hero h1{order:2}
   .hero-in{align-items:stretch}
   .palco{order:3;overflow:hidden;align-self:stretch;height:min(96vw,430px);margin:0 -16px 10px}
+  .palco{margin-top:-56px}
+  .hero h1{position:relative;z-index:2}
   .hero-sub{order:4}.hero-bts{order:5}.hero-guia{order:6}.hero-fatos{order:7}
   .pessoa-tag{display:none}
-  .flut{padding:8px 12px 8px 8px;font-size:11px;border-radius:14px}
-  .flut b{font-size:12.5px}
-  .flut i{width:30px;height:30px;border-radius:9px}
-  .flut i svg{width:16px;height:16px}
-  .flut-1{top:30%;left:3%}
-  .flut-2{top:6%;right:3%}
-  .flut-3{bottom:3%;right:auto;left:50%;transform:translateX(-50%);animation:none}
   .calc{grid-template-columns:1fr;gap:32px}
   .ex-vis{min-height:170px}
 }
@@ -304,4 +290,4 @@
   .barra-cel .btn-zap{width:54px;padding:0;flex:none}
   .rod{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
 }
-@media (prefers-reduced-motion:reduce){.faixa-trilho,.flut,.btn-brilho::after,.scan,.pulmao span,.ecg,.palco-anel::after,.hero-bg::before{animation:none!important}.ecg{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.faixa-trilho,.btn-brilho::after,.scan,.pulmao span,.ecg,.palco-anel::after,.hero-bg::before{animation:none!important}.ecg{stroke-dashoffset:0}}
