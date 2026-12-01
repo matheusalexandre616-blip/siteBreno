@@ -20,6 +20,9 @@ menuBt.addEventListener("click", () => {
 });
 $$("a", menu).forEach(a => a.addEventListener("click", () => { menu.classList.remove("aberto"); menuBt.setAttribute("aria-expanded", "false"); }));
 $("#ano").textContent = new Date().getFullYear();
+if (CLINICA.avaliacaoGoogle && CLINICA.avaliacaoGoogle.nota) {
+  $("#seloTx").innerHTML = `<b class="selo-nota">★ ${esc(CLINICA.avaliacaoGoogle.nota)} no Google</b> · Atendimento integrado em Sete Lagoas`;
+}
 
 // ---------- links de WhatsApp e mapa ----------
 $$(".js-zap").forEach(a => { a.href = zap(CLINICA.whatsapp, a.dataset.msg || "Olá!"); a.target = "_blank"; a.rel = "noopener"; });
@@ -90,7 +93,6 @@ const passos = $$(".agd-passos li");
 function etapa(n) {
   $$(".agd-et").forEach(e => e.hidden = Number(e.dataset.et) !== n);
   passos.forEach(li => { const p = Number(li.dataset.p); li.classList.toggle("on", p === n); li.classList.toggle("feito", p < n); });
-  $("#agdDemo").hidden = !(st.demo && n >= 3);
 }
 const rolarAgenda = () => $("#agendar").scrollIntoView({ behavior: "smooth", block: "start" });
 
@@ -156,7 +158,7 @@ async function carregarMes() {
   const mes = st.mes, res = await buscarMes();
   if (mes !== st.mes) return;
   if (res.erro) { grid.innerHTML = `<p class="cal-carr">Não conseguimos consultar a agenda agora. <a class="lk" href="${zap(zapNumero(st.prof), "Olá! Quero agendar um horário.")}" target="_blank" rel="noopener">Agende pelo WhatsApp</a>.</p>`; return; }
-  st.dias = res.dias; st.demo = res.demo; $("#agdDemo").hidden = !st.demo;
+  st.dias = res.dias; st.demo = res.demo;
   const [y, m] = st.mes.split("-").map(Number);
   const primeiro = new Date(y, m - 1, 1).getDay(), total = new Date(y, m, 0).getDate();
   const hojeStr = new Date().toLocaleDateString("sv-SE");
@@ -237,8 +239,8 @@ $("#agdForm").addEventListener("submit", async e => {
 function sucesso(d, demo) {
   const p = st.prof, s = SERVICOS[st.serv];
   const quando = `${dataLonga(d.data)}, às ${d.hora}`;
-  $("#okTitulo").textContent = demo ? "Quase lá! Falta confirmar no WhatsApp" : "Horário reservado!";
-  $("#okTexto").textContent = `${s.nome} com ${p.nome}, ${quando}. ${demo ? "Toque abaixo para enviar a solicitação ao WhatsApp." : "Toque abaixo para confirmar pelo WhatsApp."} Endereço: ${CLINICA.endereco}, ${CLINICA.cidade}.`;
+  $("#okTitulo").textContent = demo ? "Pré-agendamento feito!" : "Horário reservado!";
+  $("#okTexto").textContent = `${s.nome} com ${p.nome}, ${quando}. Para concluir, confirme pelo WhatsApp com um toque: a mensagem já está pronta. Endereço: ${CLINICA.endereco}, ${CLINICA.cidade}.`;
   const msg = [
     `Olá, ${primeiroNome(p)}! Agendei pelo site da Clínica Corpus:`,
     ``, `*${s.nome}*`, `${quando.replace(/^./, c => c.toUpperCase())}`, `Nome: ${d.nome}`,
