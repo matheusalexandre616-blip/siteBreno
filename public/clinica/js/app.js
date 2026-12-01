@@ -37,19 +37,59 @@ $$(".js-prep").forEach(b => b.addEventListener("click", () => {
 }));
 
 // ---------- hero, equipe e rodapé ----------
-$("#heroEquipe").innerHTML = PROFISSIONAIS.map(p =>
-  `<button class="hv-card" data-agendar="${p.id}" aria-label="Ver agenda de ${esc(p.nome)}"><picture><source srcset="${p.foto}.webp" type="image/webp"><img src="${p.foto}.jpg" alt="${esc(p.nome)}, ${esc(p.titulo)}" width="640" height="800" fetchpriority="high" decoding="async"></picture><span class="hv-tx"><b>${esc(p.nome)}</b><i>${esc(p.titulo === "Nutricionista" ? "Nutricionista · " + p.areas[0] : p.titulo)}</i></span><span class="hv-ag">Ver agenda <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button>`).join("");
+const legenda = p => p.titulo === "Nutricionista" ? "Nutricionista · " + p.areas[0] : p.titulo;
+$("#heroEquipe").innerHTML = PROFISSIONAIS.map((p, i) =>
+  `<button class="h3d-card${i === 0 ? " frente" : ""}" style="--i:${i}" data-i="${i}" aria-label="${esc(p.nome)}, ${esc(legenda(p))}"><picture><source srcset="${p.foto}.webp" type="image/webp"><img src="${p.foto}.jpg" alt="${esc(p.nome)}, ${esc(p.titulo)}" width="640" height="800" ${i === 0 ? 'fetchpriority="high"' : ""} decoding="async" draggable="false"></picture><span class="h3d-tx"><b>${esc(p.nome)}</b><i>${esc(legenda(p))}</i></span></button>`).join("");
 
-// logo da marca interativa: acompanha o ponteiro e gira ao tocar
-const hv = $(".hv");
-if (hv && matchMedia("(hover: hover)").matches) {
-  hv.addEventListener("pointermove", e => {
-    const r = hv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
-    hv.style.setProperty("--mx", x.toFixed(3)); hv.style.setProperty("--my", y.toFixed(3));
+// ---------- topo 3D: carrossel da equipe em volta da logo ----------
+(() => {
+  const box = $("#h3d"), mundo = $("#h3dMundo"), anel = $("#heroEquipe"), cards = $$(".h3d-card", anel), N = cards.length, PASSO = 360 / N;
+  const calma = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let pos = 0, arrasto = null, auto = null, ultimoToque = 0;
+  const idx = () => ((Math.round(pos) % N) + N) % N;
+  // coverflow 3D: o card da frente fica em escala 1 (foto nítida), os vizinhos giram e recuam
+  function pintar(semTransicao) {
+    const W = cards[0].offsetWidth;
+    cards.forEach((c, i) => {
+      let d = i - pos; d = ((d % N) + N + N / 2) % N - N / 2;
+      const a = Math.abs(d), lado = Math.sign(d), lim = Math.min(a, 1);
+      const x = a <= 1 ? d * W * .72 : lado * (W * .72 + (a - 1) * W * .3);
+      c.style.transition = semTransicao ? "none" : "";
+      c.style.transform = a < .001 ? "none" : `translateX(${x.toFixed(1)}px) translateZ(${(-a * 170).toFixed(1)}px) rotateY(${(-lado * lim * 40).toFixed(2)}deg)`;
+      c.style.opacity = a > 1.5 ? Math.max(0, 1 - (a - 1.5) * 2).toFixed(2) : 1;
+      c.style.zIndex = 10 - Math.round(a * 3);
+    });
+    const f = idx(), p = PROFISSIONAIS[f];
+    cards.forEach((c, i) => c.classList.toggle("frente", i === f));
+    $("#h3dNome").textContent = p.nome; $("#h3dArea").textContent = legenda(p);
+    const bt = $("#h3dBt"); bt.dataset.agendar = p.id; bt.firstChild.textContent = `Ver agenda de ${primeiroNome(p)} `;
+  }
+  const girar = n => { pos = Math.round(pos) + n; pintar(); };
+  const iniciar = () => { if (calma) return; clearInterval(auto); auto = setInterval(() => { if (Date.now() - ultimoToque > 5000 && !document.hidden && !arrasto) girar(1); }, 3800); };
+  $("#h3dProx").addEventListener("click", () => { ultimoToque = Date.now(); girar(1); });
+  $("#h3dAnt").addEventListener("click", () => { ultimoToque = Date.now(); girar(-1); });
+  anel.addEventListener("click", e => {
+    const c = e.target.closest(".h3d-card"); if (!c || arrasto?.moveu) return;
+    ultimoToque = Date.now();
+    if (c.classList.contains("frente")) return $("#h3dBt").click();
+    let d = (Number(c.dataset.i) - idx() + N) % N; if (d > N / 2) d -= N; girar(d);
   });
-  hv.addEventListener("pointerleave", () => { hv.style.setProperty("--mx", 0); hv.style.setProperty("--my", 0); });
-}
-$(".hv-selo").addEventListener("click", e => { e.currentTarget.classList.remove("gira"); void e.currentTarget.offsetWidth; e.currentTarget.classList.add("gira"); });
+  // arrastar / deslizar
+  box.addEventListener("pointerdown", e => { if (e.target.closest(".h3d-ctrl,.h3d-bt")) return; arrasto = { x: e.clientX, p: pos, moveu: false }; });
+  addEventListener("pointermove", e => {
+    if (!arrasto) return; const dx = e.clientX - arrasto.x;
+    if (Math.abs(dx) > 6) { arrasto.moveu = true; pos = arrasto.p - dx / (cards[0].offsetWidth * .8); pintar(true); }
+  });
+  addEventListener("pointerup", () => { if (!arrasto) return; if (arrasto.moveu) { ultimoToque = Date.now(); pos = Math.round(pos); pintar(); } setTimeout(() => arrasto = null, 0); });
+  addEventListener("resize", () => pintar(true));
+  // inclinação com o mouse (computador)
+  if (!calma && matchMedia("(hover: hover)").matches) {
+    box.addEventListener("pointermove", e => { const r = box.getBoundingClientRect(); mundo.style.setProperty("--mx", ((e.clientX - r.left) / r.width - .5).toFixed(3)); mundo.style.setProperty("--my", ((e.clientY - r.top) / r.height - .5).toFixed(3)); });
+    box.addEventListener("pointerleave", () => { mundo.style.setProperty("--mx", 0); mundo.style.setProperty("--my", 0); });
+  }
+  pintar(); iniciar();
+  requestAnimationFrame(() => box.classList.add("pronto"));
+})();
 
 $("#equipeGrid").innerHTML = PROFISSIONAIS.map(p => `
   <article class="pf" id="pf-${p.id}">
