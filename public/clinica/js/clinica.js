@@ -21,6 +21,13 @@ export const CLINICA = {
   // Enquanto a lista estiver vazia, a faixa mostra apenas fatos da clínica.
   // Ex.: { texto: "…", nome: "Ana", contexto: "Paciente de emagrecimento" }
   depoimentos: [],
+  // Link "Avaliar no Google" (cole aqui o link de avaliação do perfil da clínica).
+  // Para puxar as avaliações do Google para o site, cadastre no Cloudflare os secrets
+  // GOOGLE_PLACES_KEY (chave da Places API) e GOOGLE_PLACE_ID (ID do local da clínica).
+  googleAvaliar: "",
+  // Formas de pagamento confirmadas pela clínica. Vazio = "Consulte pelo WhatsApp".
+  // Ex.: ["Pix", "Dinheiro", "Cartão de débito", "Cartão de crédito"]
+  pagamento: [],
   tz: "America/Sao_Paulo",
   utcOffset: "-03:00"
 };
@@ -30,8 +37,8 @@ export const SERVICOS = {
   consulta:     { nome: "Consulta nutricional",             min: 60, resumo: "Avaliação completa, plano alimentar individual e metas." },
   retorno:      { nome: "Retorno nutricional",              min: 40, resumo: "Acompanhamento, ajustes no plano e reavaliação." },
   bioimpedancia:{ nome: "Exame de bioimpedância",           min: 30, resumo: "Composição corporal: gordura, massa magra e água." },
-  calorimetria: { nome: "Calorimetria indireta",            min: 45, resumo: "Mede quanto o seu corpo gasta de energia em repouso." },
-  rastreio:     { nome: "Rastreio metabólico",              min: 45, resumo: "Mapa do seu metabolismo e dos fatores de risco." },
+  calorimetria: { nome: "Calorimetria indireta",            min: 30, resumo: "Mede quanto o seu corpo gasta de energia em repouso." },
+  rastreio:     { nome: "Rastreio metabólico",              min: 30, resumo: "Mapa do seu metabolismo e dos fatores de risco." },
   psicanalise:  { nome: "Sessão de psicanálise",            min: 50, resumo: "Escuta clínica individual, em ambiente reservado." }
 };
 
