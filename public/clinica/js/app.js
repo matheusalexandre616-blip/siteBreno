@@ -23,7 +23,7 @@ menuBt.addEventListener("click", () => {
 $$("a", menu).forEach(a => a.addEventListener("click", () => { menu.classList.remove("aberto"); menuBt.setAttribute("aria-expanded", "false"); }));
 $("#ano").textContent = new Date().getFullYear();
 if (CLINICA.avaliacaoGoogle && CLINICA.avaliacaoGoogle.nota) {
-  $("#seloTx").innerHTML = `<b class="selo-nota">★ ${esc(CLINICA.avaliacaoGoogle.nota)} no Google</b> · Clínica Corpus · desde 2022 em Sete Lagoas`;
+  if ($("#seloTx")) $("#seloTx").innerHTML = `<b class="selo-nota">★ ${esc(CLINICA.avaliacaoGoogle.nota)} no Google</b> · Clínica Corpus · desde 2022 em Sete Lagoas`;
 }
 
 // ---------- links de WhatsApp e mapa ----------
