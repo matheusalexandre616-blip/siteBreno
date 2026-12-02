@@ -64,40 +64,41 @@
 .sc-pilares span{display:block;margin-top:3px;font-size:13.5px;line-height:1.45;color:var(--mudo)}
 @media (max-width:900px){.sc-pilares{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:22px -16px 0;padding:4px 16px 10px;gap:10px;scrollbar-width:none}.sc-pilares::-webkit-scrollbar{display:none}.sc-pilares li{flex:0 0 78%;scroll-snap-align:center}}
 
-/* ===== topo: fachada da clínica em 3D ===== */
+/* ===== topo: fachada da clínica em 3D (moldura de luz, reflexo e profundidade) ===== */
+@property --fang{syntax:"<angle>";inherits:false;initial-value:0deg}
 .fach{margin:0;position:relative}
-.fach-cena{--rx:0deg;--ry:0deg;--lx:50%;position:relative;perspective:1400px;padding:34px 30px 40px;opacity:0;transform:translateY(24px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
+.fach-cena{--rx:0deg;--ry:0deg;--lx:50%;--ly:30%;--px:0px;--py:0px;position:relative;perspective:1200px;padding:34px 30px 54px;opacity:0;transform:translateY(24px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
 .fach-cena.pronto{opacity:1;transform:none}
-.fach-orb{position:absolute;inset:6% 4%;border-radius:50%;background:radial-gradient(closest-side,rgba(59,139,255,.55),rgba(59,139,255,0));filter:blur(30px);animation:fachPulso 6s ease-in-out infinite}
-@keyframes fachPulso{50%{transform:scale(1.08);opacity:.75}}
-.fach-cartao{position:relative;border-radius:28px;overflow:hidden;transform-style:preserve-3d;transform:rotateX(var(--rx)) rotateY(calc(var(--ry) - 6deg));transition:transform .5s var(--ease);box-shadow:0 50px 80px -40px rgba(0,0,0,.8),0 0 0 1px rgba(125,186,255,.35),0 0 60px -10px rgba(59,139,255,.55)}
-.fach-cartao img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;animation:fachZoom 18s ease-in-out infinite alternate}
-@keyframes fachZoom{from{transform:scale(1.02)}to{transform:scale(1.1) translate(-1.5%,1%)}}
-.fach-cartao::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,15,39,0) 55%,rgba(5,15,39,.55));pointer-events:none}
-.fach-luz{position:absolute;inset:0;z-index:1;background:radial-gradient(60% 45% at var(--lx) 0%,rgba(255,255,255,.28),transparent 70%);mix-blend-mode:soft-light;pointer-events:none}
-.fach-chip{position:absolute;z-index:3;display:flex;align-items:center;gap:10px;padding:11px 15px;border-radius:16px;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 18px 40px -16px rgba(5,15,39,.6);color:var(--n900);text-decoration:none;animation:fachFlut 6s ease-in-out infinite}
-.fach-chip b{display:block;font:800 14px var(--f-t);color:var(--n900);line-height:1.2}
-.fach-chip em{display:block;font:500 11.5px var(--f-t);font-style:normal;color:var(--mudo)}
-.fach-chip i{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;background:linear-gradient(135deg,#3B8BFF,var(--b700));color:#fff}
-.fach-chip i svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.fach-a{left:0;bottom:12px}
-.fach-a:hover{transform:translateY(-3px)}
-.fach-b{right:0;top:18px;flex-direction:column;align-items:flex-start;gap:0;animation-delay:-2s;background:linear-gradient(135deg,var(--b600),var(--b700));}
-.fach-b b,.fach-b em{color:#fff}.fach-b em{opacity:.85}
-.fach-c{right:-6px;bottom:96px;animation-delay:-4s}
-.fach-ponto{width:10px!important;height:10px!important;border-radius:50%!important;background:#1FAF54!important;animation:pulsoVerde 2s infinite}
-@keyframes fachFlut{50%{transform:translateY(-8px)}}
-.fach-leg{margin-top:6px;text-align:center;font:500 13px var(--f-t);color:#9FB0D3}
+.fach-orb{position:absolute;inset:4% 2% 14%;border-radius:50%;background:radial-gradient(closest-side,rgba(59,139,255,.55),rgba(59,139,255,0));filter:blur(34px);animation:fachPulso 6s ease-in-out infinite;pointer-events:none}
+@keyframes fachPulso{50%{transform:scale(1.08);opacity:.7}}
+.fach-chao{position:absolute;left:14%;right:14%;bottom:18px;height:34px;border-radius:50%;background:radial-gradient(closest-side,rgba(2,8,24,.75),rgba(2,8,24,0));filter:blur(8px);transform:translateX(calc(var(--ry) * -1.2));transition:transform .5s var(--ease);pointer-events:none}
+.fach-cartao{position:relative;border-radius:30px;padding:3px;transform-style:preserve-3d;transform:rotateX(var(--rx)) rotateY(calc(var(--ry) - 7deg)) rotateZ(.6deg);transition:transform .6s var(--ease);box-shadow:0 60px 90px -45px rgba(0,0,0,.85),0 0 70px -12px rgba(59,139,255,.6);isolation:isolate}
+.fach-cena.ativa .fach-cartao{transition:transform .12s linear}
+/* borda de luz azul que gira em volta da foto */
+.fach-borda{position:absolute;inset:0;border-radius:inherit;z-index:-1;background:conic-gradient(from var(--fang),rgba(125,186,255,.25),#3B8BFF 12%,#BFE0FF 18%,#3B8BFF 24%,rgba(125,186,255,.2) 40%,rgba(125,186,255,.2) 60%,#2F6FE0 76%,#9FD0FF 82%,#2F6FE0 88%,rgba(125,186,255,.25));animation:fachGiro 7s linear infinite}
+.fach-borda::after{content:"";position:absolute;inset:-6px;border-radius:inherit;background:inherit;filter:blur(14px);opacity:.55}
+@keyframes fachGiro{to{--fang:360deg}}
+.fach-cartao picture{display:block;position:relative;border-radius:27px;overflow:hidden;transform:translateZ(0)}
+.fach-cartao img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;filter:saturate(1.08) contrast(1.05) brightness(1.02);transform:scale(1.12) translate(var(--px),var(--py));transition:transform .6s var(--ease)}
+.fach-cena.ativa .fach-cartao img{transition:transform .12s linear}
+.fach-cartao picture::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,15,39,0) 58%,rgba(5,15,39,.5)),radial-gradient(120% 90% at 50% 40%,transparent 60%,rgba(5,15,39,.35));pointer-events:none}
+/* reflexo que segue o mouse (ou a rolagem no celular) */
+.fach-luz{position:absolute;inset:3px;border-radius:27px;z-index:2;background:radial-gradient(55% 45% at var(--lx) var(--ly),rgba(255,255,255,.34),transparent 70%);mix-blend-mode:soft-light;pointer-events:none;transition:background-position .3s}
+/* faixa de brilho que atravessa o vidro de tempos em tempos */
+.fach-brilho{position:absolute;inset:3px;border-radius:27px;z-index:2;overflow:hidden;pointer-events:none}
+.fach-brilho::before{content:"";position:absolute;top:-20%;bottom:-20%;width:32%;left:-50%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.32) 45%,rgba(255,255,255,.08) 60%,transparent);transform:skewX(-14deg);animation:fachVarre 7.5s cubic-bezier(.4,0,.2,1) 1.2s infinite}
+@keyframes fachVarre{0%{left:-50%}28%,100%{left:130%}}
+/* bisel de vidro: dá espessura à borda da foto */
+.fach-vidro{position:absolute;inset:3px;border-radius:27px;z-index:3;pointer-events:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 0 0 1px rgba(255,255,255,.12),inset 0 -30px 50px -30px rgba(5,15,39,.6)}
+.fach-leg{margin-top:2px;text-align:center;font:500 13px var(--f-t);color:#9FB0D3}
 @media (max-width:900px){
   .fach{order:5;margin:4px 0 14px}
-  .fach-cena{padding:22px 10px 30px}
-  .fach-cartao{transform:rotateY(-4deg) rotateX(2deg);border-radius:22px}
-  .fach-chip{padding:9px 12px;border-radius:14px}
-  .fach-chip b{font-size:12.5px}.fach-chip em{font-size:10.5px}
-  .fach-chip i{width:28px;height:28px}
-  .fach-a{left:0;bottom:6px}.fach-b{right:2px;top:6px}.fach-c{right:0;bottom:70px}
+  .fach-cena{padding:20px 12px 44px;perspective:900px}
+  .fach-cartao{border-radius:24px;transform:rotateX(var(--rx)) rotateY(calc(var(--ry) - 4deg)) rotateZ(.4deg)}
+  .fach-cartao picture,.fach-luz,.fach-brilho,.fach-vidro{border-radius:21px}
+  .fach-chao{bottom:12px}
 }
-@media (prefers-reduced-motion:reduce){.fach-cartao img,.fach-chip,.fach-orb{animation:none}}
+@media (prefers-reduced-motion:reduce){.fach-orb,.fach-borda,.fach-brilho::before{animation:none}.fach-brilho{display:none}}
 
 /* ===== calculadora: teste rápido ===== */
 .calc-rapido{margin:0 0 8px;font-size:13.5px;line-height:1.45;color:#E3EBFA;padding:10px 12px;border-radius:12px;background:rgba(31,175,84,.14);border:1px solid rgba(31,175,84,.35)}
