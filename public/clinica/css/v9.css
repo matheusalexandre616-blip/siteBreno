@@ -285,11 +285,11 @@
 .topo-c h1{font-size:clamp(32px,3.6vw,50px)}
 @media (max-width:900px){
   .topo-c.hero{padding-top:88px}
-  .topo-c .hero-img{order:-2;margin:0 0 0;aspect-ratio:4/3.4}
+  .topo-c .hero-img{order:-2;margin:0 0 20px;aspect-ratio:4/3.4}
   .topo-c .hero-pil{order:-1;margin:-24px 0 18px}
   .topo-c h1{font-size:clamp(28px,7.6vw,34px)}
 }
 @media (max-width:900px){.topo-c .hero-in{gap:0}}
 @media (max-width:900px){.topo-c .hero-in{align-items:stretch}.topo-c .hero .selo,.topo-c .selo{align-self:flex-start}}
 @media (max-width:900px){.topo-c .hero-selo{margin-top:20px}}
-@media (min-width:901px){.topo-c .hero-img{align-self:end}}
+@media (min-width:901px){.topo-c .hero-img{align-self:center}}
