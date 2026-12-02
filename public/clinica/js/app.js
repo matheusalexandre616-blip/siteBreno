@@ -192,9 +192,13 @@ abas.forEach((t, i) => {
 // ---------- agendamento ----------
 const st = { prof: null, serv: null, mes: null, dia: null, hora: null, dias: {}, demo: false, emprecard: false, plano: false, paciente: false };
 const passos = $$(".agd-passos li");
+// indicador de 6 passos: profissional, serviço, data, horário, dados, WhatsApp
+function marcarPasso(i) {
+  passos.forEach(li => { const p = Number(li.dataset.p); li.classList.toggle("on", p === i); li.classList.toggle("feito", p < i); if (p === i) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current"); });
+}
 function etapa(n) {
   $$(".agd-et").forEach(e => e.hidden = Number(e.dataset.et) !== n);
-  passos.forEach(li => { const p = Number(li.dataset.p); li.classList.toggle("on", p === n); li.classList.toggle("feito", p < n); });
+  marcarPasso({ 1: 1, 2: 2, 3: 3, 4: 5, 5: 6 }[n]);
 }
 const rolarAgenda = () => $("#agendar").scrollIntoView({ behavior: "smooth", block: "start" });
 
@@ -309,7 +313,7 @@ async function carregarMes() {
   } else if (matchMedia("(min-width: 901px)").matches) escolherDia(primeiroLivre);
 }
 
-$("#calDias").addEventListener("click", e => { const b = e.target.closest("[data-dia]"); if (b) escolherDia(b.dataset.dia, true); });
+$("#calDias").addEventListener("click", e => { const b = e.target.closest("[data-dia]"); if (b) { escolherDia(b.dataset.dia, true); marcarPasso(4); } });
 function escolherDia(ds, rolar) {
   st.dia = ds;
   $$("#calDias [data-dia]").forEach(b => b.setAttribute("aria-pressed", b.dataset.dia === ds));
@@ -325,7 +329,7 @@ $("#horasGrid").addEventListener("click", e => {
   $("#agdForm [name=plano]").checked = st.plano;
   if (st.paciente) $("#agdForm [name=vinculo][value=paciente]").checked = true;
   const obs = $("#agdForm [name=observacoes]");
-  if (st.obsPend && !obs.value.trim()) obs.value = st.obsPend;
+  obs.value = st.obsPend || "";
   $("#formErro").textContent = "";
   etapa(4);
   $("#agd").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -431,16 +435,20 @@ function animar(el, de, ate) {
 function calcular() {
   const f = calc.elements, sexo = f.sexo.value, i = +f.idade.value, p = +f.peso.value, a = +f.altura.value, at = ATIV[+f.ativ.value];
   $("#calcAtivTx").textContent = at[1];
-  if (!(i > 10 && p > 20 && a > 100)) return;
+  const lim = { idade: [15, 100, "idade entre 15 e 100 anos"], peso: [30, 300, "peso entre 30 e 300 kg"], altura: [120, 220, "altura entre 120 e 220 cm"] };
+  const errados = Object.entries(lim).filter(([k, [mn, mx]]) => { const v = +f[k].value, ruim = !f[k].value || !(v >= mn && v <= mx); f[k].setAttribute("aria-invalid", ruim); f[k].closest("label").classList.toggle("calc-erro", ruim); return ruim; });
+  calc.classList.toggle("calc-invalido", errados.length > 0);
+  if (errados.length) { $("#calcVar").innerHTML = `Confira: ${errados.map(([, l]) => l[2]).join(", ")}.`; return false; }
   const tmb = Math.round(10 * p + 6.25 * a - 5 * i + (sexo === "m" ? 5 : -161)), get = Math.round(tmb * at[0]);
   animar($("#calcTmb"), ultimo.tmb, tmb); animar($("#calcGet"), ultimo.get, get);
   ultimo = { tmb, get };
   $("#calcVar").innerHTML = `A fórmula estima <b>${get.toLocaleString("pt-BR")} kcal</b>, mas o metabolismo real pode variar até 25% para mais ou para menos.`;
+  return true;
 }
 calc.addEventListener("input", calcular);
 calcular();
 $("#calcCta").addEventListener("click", () => {
-  calcular();
+  if (calcular() === false) return calc.querySelector("[aria-invalid=true]").focus();
   const obs = `Fiz a estimativa no site (deu ${ultimo.get.toLocaleString("pt-BR")} kcal/dia) e gostaria de medir meu gasto real.`;
   irAgenda({ serv: "calorimetria", obs, titulo: "Quem fará a sua calorimetria indireta?" });
 });
@@ -582,3 +590,33 @@ if ("IntersectionObserver" in window) {
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("vis"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
   $$(".esp, .jor li, .faq details, .ct-lista li").forEach(el => { el.classList.add("rv"); io.observe(el); });
 }
+
+// ---------- FAQ: abre e fecha com suavidade ----------
+(() => {
+  const calmo = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  $$(".faq details").forEach(d => {
+    const s = $("summary", d), corpo = $("p", d); if (!s || !corpo) return;
+    s.addEventListener("click", e => {
+      if (calmo || !corpo.animate) return;
+      e.preventDefault();
+      if (d.open) {
+        corpo.animate([{ height: corpo.offsetHeight + "px", opacity: 1 }, { height: "0px", opacity: 0 }], { duration: 220, easing: "ease-in" }).onfinish = () => d.open = false;
+      } else {
+        d.open = true;
+        corpo.animate([{ height: "0px", opacity: 0 }, { height: corpo.offsetHeight + "px", opacity: 1 }], { duration: 280, easing: "cubic-bezier(.2,.7,.2,1)" });
+      }
+    });
+  });
+})();
+
+// ---------- menu: destaca a seção visível ----------
+(() => {
+  const links = $$("#menu a[href^='#']:not(.btn)"); if (!("IntersectionObserver" in window) || !links.length) return;
+  const mapa = new Map(links.map(l => [l.getAttribute("href").slice(1), l]));
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    links.forEach(l => { l.classList.remove("atual"); l.removeAttribute("aria-current"); });
+    const l = mapa.get(e.target.id); if (l) { l.classList.add("atual"); l.setAttribute("aria-current", "true"); }
+  }), { rootMargin: "-45% 0px -50% 0px" });
+  $$("#topo-inicio, main section[id]").forEach(el => io.observe(el));
+})();
