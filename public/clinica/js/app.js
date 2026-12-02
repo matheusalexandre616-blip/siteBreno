@@ -130,12 +130,9 @@ guiaOps.innerHTML = GUIA.map((g, i) => `<button class="guia-op" role="listitem" 
 function pintarGuia(i) {
   const g = GUIA[i];
   $$(".guia-op", guiaOps).forEach(x => x.setAttribute("aria-pressed", x.dataset.i === String(i)));
-  guiaRes.innerHTML = `<p class="gr-acol">“${esc(g.a)}”</p><p><b>Indicação:</b> ${esc(g.r)}</p><div class="gr-profs">${g.ids.map(id => {
-    const p = prof(id);
-    return `<div class="gr-card"><span class="gr-av">${recorte(p)}</span><div class="gr-info"><b>${esc(p.nome)}</b><span>${esc(p.titulo)} · ${esc(p.areas[0])}</span></div><div class="gr-bts">` +
-      `<button class="btn btn-sm btn-pri" data-area="${esc(g.t)}" data-ids="${id}">Agendar com ${esc(primeiroNome(p))}</button>` +
-      `<a class="btn btn-sm btn-zap-out" target="_blank" rel="noopener" href="${zap(zapNumero(p), `Olá! Vim pelo site da Clínica Corpus. Meu objetivo é: ${g.t.toLowerCase()}. Gostaria de falar sobre o atendimento com ${p.nome}.`)}"><svg class="bt-zap" viewBox="0 0 32 32" aria-hidden="true"><use href="#ic-zap"/></svg> WhatsApp</a></div></div>`;
-  }).join("")}</div>`;
+  guiaRes.innerHTML = `<p class="gr-acol">“${esc(g.a)}”</p><p><b>O que a clínica oferece:</b> ${esc(g.r)}</p><div class="gr-bts gr-bts-cl">` +
+    `<button class="btn btn-pri btn-brilho" data-area="${esc(g.t)}" data-ids="${g.ids.join(",")}">Agendar avaliação <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>` +
+    `<a class="btn btn-zap-out" target="_blank" rel="noopener" href="${zap(CLINICA.whatsapp, `Olá! Vim pelo site da Clínica Corpus. Meu objetivo é: ${g.t.toLowerCase()}. Podem me ajudar?`)}"><svg class="bt-zap" viewBox="0 0 32 32" aria-hidden="true"><use href="#ic-zap"/></svg> Tirar dúvida no WhatsApp</a></div>`;
 }
 guiaOps.addEventListener("click", e => {
   const b = e.target.closest(".guia-op"); if (!b) return;
