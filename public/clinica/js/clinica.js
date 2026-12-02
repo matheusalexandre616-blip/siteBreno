@@ -27,7 +27,7 @@ export const CLINICA = {
   googleAvaliar: "",
   // Formas de pagamento confirmadas pela clínica. Vazio = "Consulte pelo WhatsApp".
   // Ex.: ["Pix", "Dinheiro", "Cartão de débito", "Cartão de crédito"]
-  pagamento: [],
+  pagamento: ["Dinheiro", "Pix", "Cartão de crédito", "Cartão de débito"],
   tz: "America/Sao_Paulo",
   utcOffset: "-03:00"
 };

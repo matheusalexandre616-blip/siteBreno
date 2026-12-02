@@ -98,9 +98,23 @@ if ($("#heroEquipe")) $("#heroEquipe").innerHTML = PROFISSIONAIS.map((p, i) =>
   const calma = matchMedia("(prefers-reduced-motion: reduce)").matches;
   requestAnimationFrame(() => cena.classList.add("pronto"));
   if (calma) return;
-  const mover = (x, y) => { cena.style.setProperty("--rx", (y * -9).toFixed(2) + "deg"); cena.style.setProperty("--ry", (x * 12).toFixed(2) + "deg"); cena.style.setProperty("--lx", (50 + x * 60).toFixed(1) + "%"); };
-  cena.addEventListener("pointermove", e => { const r = cena.getBoundingClientRect(); mover((e.clientX - r.left) / r.width - .5, (e.clientY - r.top) / r.height - .5); });
-  cena.addEventListener("pointerleave", () => mover(0, 0));
+  // x, y entre -0.5 e 0.5: inclina o cartão e leva o reflexo de luz junto
+  const mover = (x, y) => {
+    const v = cena.style;
+    v.setProperty("--rx", (y * -10).toFixed(2) + "deg"); v.setProperty("--ry", (x * 14).toFixed(2) + "deg");
+    v.setProperty("--lx", (50 + x * 90).toFixed(1) + "%"); v.setProperty("--ly", (50 + y * 90).toFixed(1) + "%");
+    v.setProperty("--px", (x * -14).toFixed(1) + "px"); v.setProperty("--py", (y * -14).toFixed(1) + "px");
+  };
+  const toque = matchMedia("(hover: none)").matches;
+  if (!toque) {
+    cena.addEventListener("pointermove", e => { cena.classList.add("ativa"); const r = cena.getBoundingClientRect(); mover((e.clientX - r.left) / r.width - .5, (e.clientY - r.top) / r.height - .5); });
+    cena.addEventListener("pointerleave", () => { cena.classList.remove("ativa"); mover(0, 0); });
+  } else {
+    // celular: a fachada gira suavemente conforme a página rola
+    let pend = false;
+    const rolar = () => { pend = false; const r = cena.getBoundingClientRect(); const t = Math.max(-1, Math.min(1, (r.top + r.height / 2 - innerHeight / 2) / innerHeight)); mover(t * -.45, t * .5); };
+    addEventListener("scroll", () => { if (!pend) { pend = true; requestAnimationFrame(rolar); } }, { passive: true }); rolar();
+  }
 })();
 
 $("#equipeGrid").innerHTML = PROFISSIONAIS.map(p => `
@@ -390,7 +404,7 @@ function aoRolar2() {
   prog.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
   const r = agdSec.getBoundingClientRect();
   const naAgenda = r.top < innerHeight * .6 && r.bottom > innerHeight * .3;
-  barra.classList.toggle("on", scrollY > heroEl.offsetHeight * .7 && !naAgenda);
+  if (barra) barra.classList.toggle("on", scrollY > heroEl.offsetHeight * .7 && !naAgenda);
 }
 addEventListener("scroll", aoRolar2, { passive: true }); aoRolar2();
 
@@ -462,7 +476,7 @@ function statusAtendimento() {
   return { aberto: false, tx: "Atendimento com hora marcada" };
 }
 function pintarStatus() {
-  const s = statusAtendimento(), el = $("#bcStatus"); el.classList.toggle("aberto", s.aberto); $("span", el).textContent = s.aberto ? "· aberto agora" : "· agende 24h pelo site";
+  const s = statusAtendimento(), el = $("#bcStatus"); if (el) { el.classList.toggle("aberto", s.aberto); $("span", el).textContent = s.aberto ? "· aberto agora" : "· agende 24h pelo site"; }
   const ir = $("#irStatus"); if (ir) { ir.textContent = s.tx; ir.closest(".ir").classList.toggle("aberto", s.aberto); }
 }
 pintarStatus(); setInterval(pintarStatus, 60e3);
