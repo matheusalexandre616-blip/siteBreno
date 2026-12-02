@@ -112,9 +112,8 @@ $("#equipeGrid").innerHTML = PROFISSIONAIS.map(p => `
       ${p.instagram ? `<a class="pf-ig" href="https://www.instagram.com/${esc(p.instagram)}" target="_blank" rel="noopener" aria-label="Instagram de ${esc(p.nome)}: @${esc(p.instagram)}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-ig"/></svg>@${esc(p.instagram)}</a>` : ""}
       <p class="pf-disp" data-disp="${p.id}"><i></i><span>Agenda online aberta</span></p>
       <p class="pf-cham">${esc(p.chamada)}</p>
-      <p class="pf-sobre">${esc(p.sobre)}</p>
       <div class="pf-tags">${p.areas.map(a => `<span>${esc(a)}</span>`).join("")}</div>
-      <details><summary>Na prática, ${esc(primeiroNome(p))} atende</summary><ul>${p.faz.map(f => `<li>${esc(f)}</li>`).join("")}</ul></details>
+      <details><summary>Conheça o trabalho de ${esc(primeiroNome(p))}</summary><p class="pf-sobre">${esc(p.sobre)}</p><ul>${p.faz.map(f => `<li>${esc(f)}</li>`).join("")}</ul></details>
       <div class="pf-bts">
         <button class="btn btn-pri btn-brilho" data-agendar="${p.id}" aria-label="Agendar horário com ${esc(p.nome)}">Agendar horário <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         <a class="btn btn-zap-out" target="_blank" rel="noopener" aria-label="Dúvida no WhatsApp sobre atendimento com ${esc(p.nome)}" href="${zap(zapNumero(p), `Olá! Vim pelo site da Clínica Corpus e tenho uma dúvida sobre o atendimento ${p.servicos.includes("psicanalise") ? "de psicanálise" : "de nutrição"} com ${p.nome} (${p.areas.slice(0, 2).join(", ").toLowerCase()}).`)}"><svg class="bt-zap" viewBox="0 0 32 32" aria-hidden="true"><use href="#ic-zap"/></svg> Dúvida no WhatsApp</a>
