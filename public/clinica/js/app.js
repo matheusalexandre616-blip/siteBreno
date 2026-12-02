@@ -477,7 +477,7 @@ function statusAtendimento() {
 }
 function pintarStatus() {
   const s = statusAtendimento(), el = $("#bcStatus"); if (el) { el.classList.toggle("aberto", s.aberto); $("span", el).textContent = s.aberto ? "· aberto agora" : "· agende 24h pelo site"; }
-  const ir = $("#irStatus"); if (ir) { ir.textContent = s.tx; ir.closest(".ir").classList.toggle("aberto", s.aberto); }
+  const ir = $("#irStatus"); if (ir) { ir.textContent = s.tx; ir.classList.toggle("aberto", s.aberto); }
 }
 pintarStatus(); setInterval(pintarStatus, 60e3);
 
@@ -512,8 +512,6 @@ PROFISSIONAIS.forEach(async p => {
 if (CLINICA.avaliacaoGoogle && CLINICA.avaliacaoGoogle.nota) {
   const g = CLINICA.avaliacaoGoogle;
   $("#provaSelo").innerHTML = `<i aria-hidden="true">★</i> ${esc(g.nota)} · Avaliações de pacientes em Sete Lagoas`;
-  $("#provaLista").insertAdjacentHTML("afterbegin", `<li><i class="prova-nota">★ ${esc(g.nota)}</i><div><b>Nota ${esc(g.nota)} no Google</b><span>${g.total ? esc(g.total) + " avaliações" : "avaliações de pacientes"}</span></div></li>`);
-  $("#provaLista").lastElementChild.remove();
 }
 if ((CLINICA.depoimentos || []).length) {
   $("#provaCards").innerHTML = CLINICA.depoimentos.slice(0, 3).map(x => `<article class="pc pc-dep"><span class="pc-ic" aria-hidden="true">“</span><p>${esc(x.texto)}</p><span class="pc-tag">${esc(x.nome)}${x.contexto ? " · " + esc(x.contexto) : ""}</span></article>`).join("");
