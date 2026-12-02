@@ -115,27 +115,34 @@ $("#rodEquipe").innerHTML = PROFISSIONAIS.map(p =>
 
 // ---------- guia "qual é o seu objetivo" ----------
 const GUIA = [
-  { t: "Emagrecer com saúde", ids: ["breno", "roberta"], r: "Para emagrecer preservando músculo, com medidas a cada retorno." },
-  { t: "Ganhar massa ou render no esporte", ids: ["breno"], r: "Estratégia para treino, composição corporal e recuperação." },
-  { t: "Gestação, amamentação ou meu filho", ids: ["valeria"], r: "Nutrição da tentante, da gestante, da mãe e da criança." },
-  { t: "Vou fazer ou já fiz bariátrica", ids: ["breno", "viviane"], r: "Preparo e acompanhamento da cirurgia, com apoio emocional para a nova relação com a comida." },
-  { t: "Tratamento de câncer ou doença renal", ids: ["roberta"], r: "Nutrição ajustada ao tratamento e aos seus exames." },
-  { t: "Cuidar de alguém com 60+", ids: ["roberta"], r: "Força, massa muscular e autonomia no envelhecimento." },
-  { t: "Diabetes, colesterol ou pressão alta", ids: ["breno", "roberta"], r: "Alimentação como parte do tratamento, em conjunto com seu médico." },
-  { t: "Ansiedade, compulsão ou culpa ao comer", ids: ["viviane"], r: "Escuta psicanalítica para o que a dieta sozinha não resolve." }
+  { t: "Emagrecer com saúde", ids: ["breno", "roberta"], r: "Para emagrecer preservando músculo, com medidas a cada retorno.", a: "Sem dieta da moda e sem culpa: um plano que cabe na sua rotina e respeita o seu ritmo." },
+  { t: "Ganhar massa ou render no esporte", ids: ["breno"], r: "Estratégia para treino, composição corporal e recuperação.", a: "O seu treino merece uma estratégia à altura, com medidas que mostram a evolução." },
+  { t: "Gestação, amamentação ou meu filho", ids: ["valeria"], r: "Nutrição da tentante, da gestante, da mãe e da criança.", a: "Cada fase traz as suas dúvidas, e você não precisa passar por elas sozinha." },
+  { t: "Vou fazer ou já fiz bariátrica", ids: ["breno", "viviane"], r: "Preparo e acompanhamento da cirurgia, com apoio emocional para a nova relação com a comida.", a: "Antes e depois da cirurgia, você tem apoio no prato e na cabeça." },
+  { t: "Tratamento de câncer ou doença renal", ids: ["roberta"], r: "Nutrição ajustada ao tratamento e aos seus exames.", a: "A alimentação pode ser aliada do seu tratamento, com delicadeza e precisão." },
+  { t: "Cuidar de alguém com 60+", ids: ["roberta"], r: "Força, massa muscular e autonomia no envelhecimento.", a: "Força e autonomia se constroem em qualquer idade, com cuidado e paciência." },
+  { t: "Diabetes, colesterol ou pressão alta", ids: ["breno", "roberta"], r: "Alimentação como parte do tratamento, em conjunto com seu médico.", a: "Comer bem também é tratamento, sem abrir mão do sabor." },
+  { t: "Ansiedade, compulsão ou culpa ao comer", ids: ["viviane"], r: "Escuta psicanalítica para o que a dieta sozinha não resolve.", a: "Aqui você é ouvido sem julgamento, no seu tempo." }
 ];
 const guiaOps = $("#guiaOps"), guiaRes = $("#guiaRes");
-guiaOps.innerHTML = GUIA.map((g, i) => `<button class="guia-op" role="listitem" aria-pressed="false" data-i="${i}">${esc(g.t)}</button>`).join("");
+guiaOps.innerHTML = GUIA.map((g, i) => `<button class="guia-op" role="listitem" aria-pressed="${i === 0}" data-i="${i}">${esc(g.t)}</button>`).join("");
+// Mostra na hora o profissional indicado, com acolhimento e os dois caminhos (agenda e WhatsApp).
+function pintarGuia(i) {
+  const g = GUIA[i];
+  $$(".guia-op", guiaOps).forEach(x => x.setAttribute("aria-pressed", x.dataset.i === String(i)));
+  guiaRes.innerHTML = `<p class="gr-acol">“${esc(g.a)}”</p><p><b>Indicação:</b> ${esc(g.r)}</p><div class="gr-profs">${g.ids.map(id => {
+    const p = prof(id);
+    return `<div class="gr-card"><span class="gr-av">${recorte(p)}</span><div class="gr-info"><b>${esc(p.nome)}</b><span>${esc(p.titulo)} · ${esc(p.areas[0])}</span></div><div class="gr-bts">` +
+      `<button class="btn btn-sm btn-pri" data-area="${esc(g.t)}" data-ids="${id}">Agendar com ${esc(primeiroNome(p))}</button>` +
+      `<a class="btn btn-sm btn-zap-out" target="_blank" rel="noopener" href="${zap(zapNumero(p), `Olá! Vim pelo site da Clínica Corpus. Meu objetivo é: ${g.t.toLowerCase()}. Gostaria de falar sobre o atendimento com ${p.nome}.`)}"><svg class="bt-zap" viewBox="0 0 32 32" aria-hidden="true"><use href="#ic-zap"/></svg> WhatsApp</a></div></div>`;
+  }).join("")}</div>`;
+}
 guiaOps.addEventListener("click", e => {
   const b = e.target.closest(".guia-op"); if (!b) return;
-  $$(".guia-op", guiaOps).forEach(x => x.setAttribute("aria-pressed", x === b));
-  const g = GUIA[b.dataset.i];
-  guiaRes.innerHTML = `<p><b>Indicação:</b> ${esc(g.r)}</p><div class="gr-profs">${g.ids.map(id => {
-    const p = prof(id);
-    return `<button class="gr-prof" data-agendar="${id}"><span class="gr-av">${recorte(p)}</span><div><b>${esc(p.nome)}</b><span>Ver agenda →</span></div></button>`;
-  }).join("")}</div>`;
-  irAgenda({ ids: g.ids, serv: "consulta", titulo: `Para “${g.t.toLowerCase()}”, escolha o profissional` });
+  pintarGuia(Number(b.dataset.i));
+  if (!matchMedia("(min-width: 901px)").matches) guiaRes.scrollIntoView({ behavior: "smooth", block: "nearest" });
 });
+pintarGuia(0);
 
 // ---------- exames (abas) ----------
 const abas = $$(".ex-tabs [role=tab]");
@@ -389,14 +396,13 @@ function calcular() {
   const tmb = Math.round(10 * p + 6.25 * a - 5 * i + (sexo === "m" ? 5 : -161)), get = Math.round(tmb * at[0]);
   animar($("#calcTmb"), ultimo.tmb, tmb); animar($("#calcGet"), ultimo.get, get);
   ultimo = { tmb, get };
+  $("#calcVar").innerHTML = `A fórmula estima <b>${get.toLocaleString("pt-BR")} kcal</b>, mas o metabolismo real pode variar até 25% para mais ou para menos.`;
 }
 calc.addEventListener("input", calcular);
 calcular();
 $("#calcCta").addEventListener("click", () => {
   calcular();
-  const f = calc.elements, at = ATIV[+f.ativ.value][1].split(" (")[0].toLowerCase();
-  const obs = `Estimativa feita no site: ${ultimo.tmb.toLocaleString("pt-BR")} kcal/dia em repouso e ${ultimo.get.toLocaleString("pt-BR")} kcal/dia no dia a dia ` +
-    `(${f.sexo.value === "m" ? "masculino" : "feminino"}, ${f.idade.value} anos, ${f.peso.value} kg, ${f.altura.value} cm, atividade ${at}). Quero medir o gasto real.`;
+  const obs = `Fiz a estimativa no site (deu ${ultimo.get.toLocaleString("pt-BR")} kcal/dia) e gostaria de medir meu gasto real.`;
   irAgenda({ serv: "calorimetria", obs, titulo: "Quem fará a sua calorimetria indireta?" });
 });
 
@@ -438,7 +444,7 @@ function statusAtendimento() {
   return { aberto: false, tx: "Atendimento com hora marcada" };
 }
 function pintarStatus() {
-  const s = statusAtendimento(), el = $("#bcStatus"); el.classList.toggle("aberto", s.aberto); $("span", el).textContent = s.tx + " · agende 24h pelo site";
+  const s = statusAtendimento(), el = $("#bcStatus"); el.classList.toggle("aberto", s.aberto); $("span", el).textContent = s.aberto ? "· aberto agora" : "· agende 24h pelo site";
   const ir = $("#irStatus"); if (ir) { ir.textContent = s.tx; ir.closest(".ir").classList.toggle("aberto", s.aberto); }
 }
 pintarStatus(); setInterval(pintarStatus, 60e3);
@@ -465,18 +471,20 @@ PROFISSIONAIS.forEach(async p => {
   const h = await proximoHorario(p); if (!h) return;
   const amanha = new Date(Date.now() + 864e5).toLocaleDateString("sv-SE", { timeZone: CLINICA.tz });
   const quando = h.dia === hojeISO() ? "hoje" : h.dia === amanha ? "amanhã" : new Date(h.dia + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", "");
-  el.textContent = `Próximo horário: ${quando}, ${h.hora}`;
+  const dias = Math.round((new Date(h.dia + "T12:00:00") - new Date(hojeISO() + "T12:00:00")) / 864e5);
+  el.textContent = dias <= 6 ? "Horários livres esta semana" : `Próximo horário: ${quando}, ${h.hora}`;
+  el.parentNode.title = `Próximo horário livre: ${quando}, ${h.hora}`;
 });
 
 // prova social: nota do Google e depoimentos só quando informados em clinica.js
 if (CLINICA.avaliacaoGoogle && CLINICA.avaliacaoGoogle.nota) {
   const g = CLINICA.avaliacaoGoogle;
+  $("#provaSelo").innerHTML = `<i aria-hidden="true">★</i> ${esc(g.nota)} · Avaliações de pacientes em Sete Lagoas`;
   $("#provaLista").insertAdjacentHTML("afterbegin", `<li><i class="prova-nota">★ ${esc(g.nota)}</i><div><b>Nota ${esc(g.nota)} no Google</b><span>${g.total ? esc(g.total) + " avaliações" : "avaliações de pacientes"}</span></div></li>`);
   $("#provaLista").lastElementChild.remove();
 }
 if ((CLINICA.depoimentos || []).length) {
-  const d = $("#provaDep"); d.hidden = false;
-  d.innerHTML = CLINICA.depoimentos.slice(0, 3).map(x => `<blockquote>“${esc(x.texto)}”<cite>${esc(x.nome)}${x.contexto ? " · " + esc(x.contexto) : ""}</cite></blockquote>`).join("");
+  $("#provaCards").innerHTML = CLINICA.depoimentos.slice(0, 3).map(x => `<article class="pc pc-dep"><span class="pc-ic" aria-hidden="true">“</span><p>${esc(x.texto)}</p><span class="pc-tag">${esc(x.nome)}${x.contexto ? " · " + esc(x.contexto) : ""}</span></article>`).join("");
 }
 
 // ---------- carrosséis no celular: setas e pontos ----------

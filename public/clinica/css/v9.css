@@ -1,0 +1,52 @@
+/* v9 · refinamentos de conversão (mesma paleta e fontes) */
+
+/* exames: troca de aba com transição suave */
+.ex:not([hidden]){animation:exEntra .38s var(--ease, ease) both}
+@keyframes exEntra{from{opacity:0;transform:translateY(10px)}}
+.prep-acc summary{flex-wrap:wrap;gap:4px 12px}
+.prep-acc summary h4{white-space:nowrap}
+.prep-acc summary .prep-sum{white-space:nowrap}
+
+/* calculadora: variação real do metabolismo */
+.calc-var{margin:0 0 8px;font-size:13.5px;line-height:1.45;color:#C9D6F0;padding:10px 12px;border-radius:12px;background:rgba(125,186,255,.1);border:1px solid rgba(125,186,255,.22)}
+.calc-var b{color:#fff}
+
+/* guia rápido: resultado sempre visível, com acolhimento e 2 caminhos */
+.gr-acol{font:600 italic 16px var(--f-t);color:var(--n900)!important;margin-bottom:8px!important}
+.gr-card{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:1px solid var(--borda, #DCE6F5);border-radius:16px;padding:10px 12px;box-shadow:var(--sombra-s);flex:1 1 320px}
+.gr-card .gr-av img{width:52px;height:52px;border-radius:12px;object-fit:cover;object-position:50% 15%;display:block}
+.gr-info{flex:1;min-width:140px}
+.gr-info b{display:block;font:700 15px var(--f-t);color:var(--n900)}
+.gr-info span{font-size:12.5px;color:var(--mudo)}
+.gr-bts{display:flex;gap:8px;flex-wrap:wrap}
+.gr-bts .btn{padding:9px 14px;font-size:13px}
+.gr-bts .bt-zap{width:16px;height:16px}
+
+/* prova social: cabeçalho + 3 cards */
+.prova{margin-top:0;padding:56px 0 8px}
+.prova-cab{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin-bottom:18px}
+.prova-cab h2{font-size:clamp(24px,2.6vw,32px);color:var(--n900);margin:0}
+.prova-selo{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:#fff;border:1px solid var(--borda, #DCE6F5);box-shadow:var(--sombra-s);font:600 13px var(--f-t);color:var(--n800)}
+.prova-selo i{font-style:normal;color:#F5B301;font-size:15px}
+.prova-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}
+.pc{background:#fff;border:1px solid var(--borda, #DCE6F5);border-radius:20px;padding:22px;box-shadow:var(--sombra-s);display:flex;flex-direction:column;gap:8px;transition:transform .25s,box-shadow .25s}
+.pc:hover{transform:translateY(-3px);box-shadow:var(--sombra-m)}
+.pc-ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#3B8BFF,var(--b700));color:#fff;font:800 24px var(--f-t)}
+.pc-ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.pc h3{font-size:17px;color:var(--n900);margin:4px 0 0}
+.pc p{font-size:14.5px;color:var(--mudo);margin:0;flex:1}
+.pc-tag{font:600 12.5px var(--f-t);color:var(--b600)}
+
+/* barra fixa no celular: indicador sempre verde */
+.bc-status b{font-weight:700;color:#13803D}
+.bc-status span{font-weight:600}
+@media (max-width:900px){
+  .bc-status i{background:#1FAF54!important;animation:pulsoVerde 2s infinite}
+  .prova{padding-top:40px}
+  .prova-cards{grid-template-columns:1fr;gap:10px}
+  .pc{padding:18px}
+  .gr-card{flex-basis:100%}
+  .gr-bts{width:100%}
+  .gr-bts{flex-direction:column}
+  .gr-bts .btn{width:100%;justify-content:center;white-space:nowrap}
+}
