@@ -50,3 +50,16 @@
   .gr-bts{flex-direction:column}
   .gr-bts .btn{width:100%;justify-content:center;white-space:nowrap}
 }
+
+/* guia voltado à clínica: só acolhimento, indicação e 2 botões */
+.gr-bts-cl{margin-top:4px}
+.gr-bts-cl .btn{padding:12px 20px;font-size:14.5px}
+.gr-bts-cl .bt-zap{width:18px;height:18px}
+
+/* sobre a clínica: pilares */
+.sc-pilares{list-style:none;margin:22px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sc-pilares li{position:relative;padding:14px 16px 14px 44px;border-radius:16px;background:#fff;border:1px solid var(--borda);box-shadow:var(--sombra-s)}
+.sc-pilares li::before{content:"";position:absolute;left:14px;top:16px;width:20px;height:20px;border-radius:50%;background:var(--b100) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231F5FD6' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/12px no-repeat}
+.sc-pilares b{display:block;font:700 15px var(--f-t);color:var(--n900)}
+.sc-pilares span{display:block;margin-top:3px;font-size:13.5px;line-height:1.45;color:var(--mudo)}
+@media (max-width:600px){.sc-pilares{grid-template-columns:1fr;gap:8px}}
