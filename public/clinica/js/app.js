@@ -38,11 +38,12 @@ $$(".js-prep").forEach(b => b.addEventListener("click", () => {
 
 // ---------- hero, equipe e rodapé ----------
 const legenda = p => p.titulo === "Nutricionista" ? "Nutricionista · " + p.areas[0] : p.titulo;
-$("#heroEquipe").innerHTML = PROFISSIONAIS.map((p, i) =>
+if ($("#heroEquipe")) $("#heroEquipe").innerHTML = PROFISSIONAIS.map((p, i) =>
   `<button class="h3d-card${i === 0 ? " frente" : ""}" style="--i:${i}" data-i="${i}" aria-label="${esc(p.nome)}, ${esc(legenda(p))}"><picture><source srcset="${p.foto}.webp" type="image/webp"><img src="${p.foto}.jpg" alt="${esc(p.nome)}, ${esc(p.titulo)}" width="640" height="800" ${i === 0 ? 'fetchpriority="high"' : ""} decoding="async" draggable="false"></picture><span class="h3d-tx"><b>${esc(p.nome)}</b><i>${esc(legenda(p))}</i></span></button>`).join("");
 
 // ---------- topo 3D: carrossel da equipe em volta da logo ----------
 (() => {
+  if (!$("#h3d")) return;
   const box = $("#h3d"), mundo = $("#h3dMundo"), anel = $("#heroEquipe"), cards = $$(".h3d-card", anel), N = cards.length, PASSO = 360 / N;
   const calma = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let pos = 0, arrasto = null, auto = null, ultimoToque = 0;
@@ -89,6 +90,17 @@ $("#heroEquipe").innerHTML = PROFISSIONAIS.map((p, i) =>
   }
   pintar(); iniciar();
   requestAnimationFrame(() => box.classList.add("pronto"));
+})();
+
+// ---------- topo: fachada em 3D (inclina com o mouse / com o toque) ----------
+(() => {
+  const cena = $("#fachCena"); if (!cena) return;
+  const calma = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  requestAnimationFrame(() => cena.classList.add("pronto"));
+  if (calma) return;
+  const mover = (x, y) => { cena.style.setProperty("--rx", (y * -9).toFixed(2) + "deg"); cena.style.setProperty("--ry", (x * 12).toFixed(2) + "deg"); cena.style.setProperty("--lx", (50 + x * 60).toFixed(1) + "%"); };
+  cena.addEventListener("pointermove", e => { const r = cena.getBoundingClientRect(); mover((e.clientX - r.left) / r.width - .5, (e.clientY - r.top) / r.height - .5); });
+  cena.addEventListener("pointerleave", () => mover(0, 0));
 })();
 
 $("#equipeGrid").innerHTML = PROFISSIONAIS.map(p => `
@@ -155,7 +167,7 @@ abas.forEach((t, i) => {
 });
 
 // ---------- agendamento ----------
-const st = { prof: null, serv: null, mes: null, dia: null, hora: null, dias: {}, demo: false, emprecard: false };
+const st = { prof: null, serv: null, mes: null, dia: null, hora: null, dias: {}, demo: false, emprecard: false, plano: false, paciente: false };
 const passos = $$(".agd-passos li");
 function etapa(n) {
   $$(".agd-et").forEach(e => e.hidden = Number(e.dataset.et) !== n);
@@ -214,6 +226,11 @@ document.addEventListener("click", e => {
   const s = e.target.closest("[data-serv]"); if (s) return escolherServ(s.dataset.serv);
   const v = e.target.closest("[data-ir]"); if (v) { if (v.dataset.ir === "1") { st.servPend = null; filtrarProfs(null); } return etapa(Number(v.dataset.ir)); }
   if (e.target.closest(".js-emp")) st.emprecard = true;
+  if (e.target.closest(".js-plano")) st.plano = true;
+  if (e.target.closest('[data-pac="retorno"]')) {
+    st.paciente = true;
+    return irAgenda({ ids: PROFISSIONAIS.map(p => p.id), serv: "retorno", obs: "Já sou paciente: retorno.", titulo: "Retorno: com quem é o seu acompanhamento?" });
+  }
 });
 
 const nomeMes = m => { const t = new Date(m + "-15T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" }); return t.charAt(0).toUpperCase() + t.slice(1); };
@@ -282,6 +299,8 @@ $("#horasGrid").addEventListener("click", e => {
   st.hora = b.dataset.hora;
   $("#agdResumo4").innerHTML = resumo(` · ${dataLonga(st.dia)}, ${st.hora}`);
   $("#agdForm [name=emprecard]").checked = st.emprecard;
+  $("#agdForm [name=plano]").checked = st.plano;
+  if (st.paciente) $("#agdForm [name=vinculo][value=paciente]").checked = true;
   const obs = $("#agdForm [name=observacoes]");
   if (st.obsPend && !obs.value.trim()) obs.value = st.obsPend;
   $("#formErro").textContent = "";
@@ -310,7 +329,7 @@ $("#agdForm").addEventListener("submit", async e => {
   const dados = {
     profissional: st.prof.id, servico: st.serv, data: st.dia, hora: st.hora,
     nome: f.nome.value.trim(), telefone: f.telefone.value, email: f.email.value.trim(),
-    observacoes: f.observacoes.value.trim(), primeira: f.primeira.checked, emprecard: f.emprecard.checked,
+    observacoes: f.observacoes.value.trim(), primeira: f.vinculo.value !== "paciente", paciente: f.vinculo.value === "paciente", emprecard: f.emprecard.checked, plano: f.plano.checked,
     consentimento: f.consentimento.checked, site: f.site.value
   };
   if (dados.nome.length < 3) return erro.textContent = "Informe seu nome completo.";
@@ -337,7 +356,7 @@ function sucesso(d, demo) {
   const msg = [
     `Olá, ${primeiroNome(p)}! Agendei pelo site da Clínica Corpus:`,
     ``, `*${s.nome}*`, `${quando.replace(/^./, c => c.toUpperCase())}`, `Nome: ${d.nome}`,
-    d.emprecard ? "Sou beneficiário(a) Emprecard." : "", d.primeira ? "É a minha primeira vez na clínica." : "",
+    d.emprecard ? "Sou beneficiário(a) Emprecard." : "", d.plano ? "Tenho plano de saúde (desconto de 50%)." : "", d.paciente ? "Já sou paciente da clínica." : "É a minha primeira vez na clínica.",
     ``, `Pode confirmar, por favor?`
   ].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
   $("#okZap").href = zap(zapNumero(p), msg);
@@ -352,7 +371,7 @@ function sucesso(d, demo) {
   passos.forEach(li => { li.classList.remove("on"); li.classList.add("feito"); });
   $("#agd").scrollIntoView({ behavior: "smooth", block: "start" });
 }
-$("#agdNovo").addEventListener("click", () => { $("#agdForm").reset(); st.emprecard = false; st.servPend = null; st.obsPend = ""; filtrarProfs(null); etapa(1); });
+$("#agdNovo").addEventListener("click", () => { $("#agdForm").reset(); st.emprecard = false; st.plano = false; st.paciente = false; st.servPend = null; st.obsPend = ""; filtrarProfs(null); etapa(1); });
 
 // ---------- contadores animados ----------
 function contar(el) {
@@ -412,6 +431,9 @@ const MSG_SEC = {
   equipe: () => "Olá! Vim pelo site da Clínica Corpus e quero saber com qual profissional devo agendar.",
   agendar: () => st.prof ? `Olá! Estou agendando pelo site da Clínica Corpus com ${st.prof.nome} e preciso de ajuda.` : "Olá! Estou agendando pelo site da Clínica Corpus e preciso de ajuda.",
   emprecard: () => "Olá! Sou beneficiário Emprecard e quero agendar na Clínica Corpus.",
+  pagamento: () => "Olá! Vim pelo site da Clínica Corpus e quero saber os valores e as formas de pagamento.",
+  paciente: () => "Olá! Já sou paciente da Clínica Corpus e preciso de ajuda.",
+  prova: () => "Olá! Fui atendido na Clínica Corpus e quero deixar um comentário.",
   duvidas: () => "Olá! Vim pelo site da Clínica Corpus e tenho uma dúvida antes de agendar.",
   contato: () => "Olá! Vim pelo site da Clínica Corpus e quero informações sobre como chegar."
 };
@@ -483,6 +505,34 @@ if (CLINICA.avaliacaoGoogle && CLINICA.avaliacaoGoogle.nota) {
 if ((CLINICA.depoimentos || []).length) {
   $("#provaCards").innerHTML = CLINICA.depoimentos.slice(0, 3).map(x => `<article class="pc pc-dep"><span class="pc-ic" aria-hidden="true">“</span><p>${esc(x.texto)}</p><span class="pc-tag">${esc(x.nome)}${x.contexto ? " · " + esc(x.contexto) : ""}</span></article>`).join("");
 }
+
+// ---------- formas de pagamento (só as confirmadas em clinica.js) ----------
+if ((CLINICA.pagamento || []).length) $("#pagFormas").innerHTML = CLINICA.pagamento.map(f => `<li>${esc(f)}</li>`).join("");
+
+// ---------- avaliações: link do Google, avaliações reais e comentários ----------
+if (CLINICA.googleAvaliar) $("#provaGoogle").href = CLINICA.googleAvaliar;
+const estrelas = n => "★★★★★".slice(0, Math.round(n)) + "☆☆☆☆☆".slice(0, 5 - Math.round(n));
+fetch("api/avaliacoes", { headers: { accept: "application/json" } })
+  .then(r => (r.headers.get("content-type") || "").includes("json") ? r.json() : null)
+  .then(g => {
+    if (!g || !g.ativo) return;
+    if (g.avaliar && !CLINICA.googleAvaliar) $("#provaGoogle").href = g.avaliar;
+    if (g.nota) $("#provaSelo").innerHTML = `<i aria-hidden="true">★</i> ${esc(String(g.nota).replace(".", ","))} no Google · ${g.total ? esc(g.total) + " avaliações de pacientes" : "avaliações de pacientes"} em Sete Lagoas`;
+    const revs = (g.reviews || []).filter(x => x.texto);
+    if (!revs.length) return;
+    $("#provaCards").innerHTML = revs.slice(0, 6).map(x => `<article class="pc pc-g"><span class="pc-ic" aria-hidden="true">G</span><span class="pc-estr" aria-label="${x.nota} de 5 estrelas">${estrelas(x.nota)}</span><p>“${esc(x.texto)}”</p><span class="pc-tag pc-autor">${x.foto ? `<img src="${esc(x.foto)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.autor)}</a>` : esc(x.autor)} · ${esc(x.quando || "Google")}</span></article>`).join("");
+  }).catch(() => {});
+
+$("#provaForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const f = e.target, nota = $("#provaNota"), texto = f.texto.value.trim();
+  if (texto.length < 10) { nota.textContent = "Escreva um comentário um pouco maior, por favor."; nota.classList.add("erro"); return; }
+  nota.classList.remove("erro");
+  const msg = [`*Comentário para o site da Clínica Corpus*`, ``, `“${texto}”`, ``, `Nome: ${f.nome.value.trim() || "(não informado)"}`, `Autorizo publicar no site: ${f.autoriza.checked ? "sim" : "não"}`].join("\n");
+  open(zap(CLINICA.whatsapp, msg), "_blank", "noopener");
+  nota.textContent = "Obrigado! Envie a mensagem no WhatsApp. Depois de lido pela clínica, o comentário pode aparecer aqui.";
+  f.reset();
+});
 
 // ---------- carrosséis no celular: setas e pontos ----------
 $$(".car-nav").forEach(nav => {

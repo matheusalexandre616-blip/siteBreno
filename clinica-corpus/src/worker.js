@@ -78,6 +78,35 @@ async function avisarProfissional(p, texto, env) {
   await fetch(u).catch(() => {});
 }
 
+// ---------- Avaliações do Google (Places API New) ----------
+// Secrets: GOOGLE_PLACES_KEY e GOOGLE_PLACE_ID. Sem eles, o site mostra só fatos da clínica.
+// A API devolve no máximo 5 avaliações (as mais relevantes); o resultado fica 6 horas em cache.
+async function getAvaliacoes(env) {
+  const key = env.GOOGLE_PLACES_KEY, id = env.GOOGLE_PLACE_ID;
+  if (!key || !id) return json({ ativo: false });
+  const cache = caches.default, ck = new Request("https://cache.clinica-corpus.local/avaliacoes/" + encodeURIComponent(id));
+  const hit = await cache.match(ck); if (hit) return hit;
+  try {
+    const r = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}?languageCode=pt-BR`, {
+      headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": "rating,userRatingCount,reviews,googleMapsUri,googleMapsLinks" }
+    });
+    if (!r.ok) throw new Error("places " + r.status + " " + await r.text());
+    const d = await r.json();
+    const out = {
+      ativo: true, nota: d.rating || null, total: d.userRatingCount || 0, uri: d.googleMapsUri || "",
+      avaliar: d.googleMapsLinks?.writeAReviewUri || "",
+      reviews: (d.reviews || []).map(x => ({
+        texto: (x.originalText?.text || x.text?.text || "").slice(0, 600), nota: x.rating || 0,
+        autor: x.authorAttribution?.displayName || "Paciente", link: x.authorAttribution?.uri || "",
+        foto: x.authorAttribution?.photoUri || "", quando: x.relativePublishTimeDescription || ""
+      }))
+    };
+    const resp = new Response(JSON.stringify(out), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=21600" } });
+    await cache.put(ck, resp.clone());
+    return resp;
+  } catch (e) { console.error(e); return json({ ativo: false, erro: "google" }); }
+}
+
 // ---------- Rotas ----------
 function validar(url) {
   const p = profPorId(url.searchParams.get("profissional"));
@@ -123,8 +152,8 @@ async function postAgendar(request, env, ctx) {
     const ini = instante(b.data, b.hora), fim = new Date(ini.getTime() + s.min * 60e3);
     const desc = [
       `Paciente: ${nome}`, `WhatsApp: ${tel}`, email && `E-mail: ${email}`,
-      `Serviço: ${s.nome}`, b.emprecard ? "Beneficiário Emprecard: sim" : "",
-      b.primeira ? "Primeira vez na clínica: sim" : "", obs && `Observações: ${obs}`,
+      `Serviço: ${s.nome}`, b.emprecard ? "Beneficiário Emprecard: sim" : "", b.plano ? "Plano de saúde: sim (desconto de 50%)" : "",
+      b.paciente ? "Já é paciente da clínica" : (b.primeira ? "Primeira vez na clínica: sim" : ""), obs && `Observações: ${obs}`,
       "", "Agendado pelo site da Clínica Corpus. Confirmar pelo WhatsApp."
     ].filter(Boolean).join("\n");
     await criarEvento(cal, {
@@ -151,6 +180,7 @@ export default {
     const rota = url.pathname.replace(/\/$/, "").replace(/^\/clinica(?=\/api\/)/, "");
     if (rota === "/api/mes" && request.method === "GET") return getMes(url, env);
     if (rota === "/api/agendar" && request.method === "POST") return postAgendar(request, env, ctx);
+    if (rota === "/api/avaliacoes" && request.method === "GET") return getAvaliacoes(env);
     if (rota.startsWith("/api/")) return json({ erro: "nao_encontrado" }, 404);
     return env.ASSETS.fetch(request);
   }

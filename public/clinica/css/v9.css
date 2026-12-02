@@ -63,3 +63,103 @@
 .sc-pilares b{display:block;font:700 15px var(--f-t);color:var(--n900)}
 .sc-pilares span{display:block;margin-top:3px;font-size:13.5px;line-height:1.45;color:var(--mudo)}
 @media (max-width:600px){.sc-pilares{grid-template-columns:1fr;gap:8px}}
+
+/* ===== topo: fachada da clínica em 3D ===== */
+.fach{margin:0;position:relative}
+.fach-cena{--rx:0deg;--ry:0deg;--lx:50%;position:relative;perspective:1400px;padding:34px 30px 40px;opacity:0;transform:translateY(24px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
+.fach-cena.pronto{opacity:1;transform:none}
+.fach-orb{position:absolute;inset:6% 4%;border-radius:50%;background:radial-gradient(closest-side,rgba(59,139,255,.55),rgba(59,139,255,0));filter:blur(30px);animation:fachPulso 6s ease-in-out infinite}
+@keyframes fachPulso{50%{transform:scale(1.08);opacity:.75}}
+.fach-cartao{position:relative;border-radius:28px;overflow:hidden;transform-style:preserve-3d;transform:rotateX(var(--rx)) rotateY(calc(var(--ry) - 6deg));transition:transform .5s var(--ease);box-shadow:0 50px 80px -40px rgba(0,0,0,.8),0 0 0 1px rgba(125,186,255,.35),0 0 60px -10px rgba(59,139,255,.55)}
+.fach-cartao img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;animation:fachZoom 18s ease-in-out infinite alternate}
+@keyframes fachZoom{from{transform:scale(1.02)}to{transform:scale(1.1) translate(-1.5%,1%)}}
+.fach-cartao::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,15,39,0) 55%,rgba(5,15,39,.55));pointer-events:none}
+.fach-luz{position:absolute;inset:0;z-index:1;background:radial-gradient(60% 45% at var(--lx) 0%,rgba(255,255,255,.28),transparent 70%);mix-blend-mode:soft-light;pointer-events:none}
+.fach-chip{position:absolute;z-index:3;display:flex;align-items:center;gap:10px;padding:11px 15px;border-radius:16px;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 18px 40px -16px rgba(5,15,39,.6);color:var(--n900);text-decoration:none;animation:fachFlut 6s ease-in-out infinite}
+.fach-chip b{display:block;font:800 14px var(--f-t);color:var(--n900);line-height:1.2}
+.fach-chip em{display:block;font:500 11.5px var(--f-t);font-style:normal;color:var(--mudo)}
+.fach-chip i{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;background:linear-gradient(135deg,#3B8BFF,var(--b700));color:#fff}
+.fach-chip i svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.fach-a{left:0;bottom:12px}
+.fach-a:hover{transform:translateY(-3px)}
+.fach-b{right:0;top:18px;flex-direction:column;align-items:flex-start;gap:0;animation-delay:-2s;background:linear-gradient(135deg,var(--b600),var(--b700));}
+.fach-b b,.fach-b em{color:#fff}.fach-b em{opacity:.85}
+.fach-c{right:-6px;bottom:96px;animation-delay:-4s}
+.fach-ponto{width:10px!important;height:10px!important;border-radius:50%!important;background:#1FAF54!important;animation:pulsoVerde 2s infinite}
+@keyframes fachFlut{50%{transform:translateY(-8px)}}
+.fach-leg{margin-top:6px;text-align:center;font:500 13px var(--f-t);color:#9FB0D3}
+@media (max-width:900px){
+  .fach{order:5;margin:4px 0 14px}
+  .fach-cena{padding:22px 10px 30px}
+  .fach-cartao{transform:rotateY(-4deg) rotateX(2deg);border-radius:22px}
+  .fach-chip{padding:9px 12px;border-radius:14px}
+  .fach-chip b{font-size:12.5px}.fach-chip em{font-size:10.5px}
+  .fach-chip i{width:28px;height:28px}
+  .fach-a{left:0;bottom:6px}.fach-b{right:2px;top:6px}.fach-c{right:0;bottom:70px}
+}
+@media (prefers-reduced-motion:reduce){.fach-cartao img,.fach-chip,.fach-orb{animation:none}}
+
+/* ===== calculadora: teste rápido ===== */
+.calc-rapido{margin:0 0 8px;font-size:13.5px;line-height:1.45;color:#E3EBFA;padding:10px 12px;border-radius:12px;background:rgba(31,175,84,.14);border:1px solid rgba(31,175,84,.35)}
+.calc-rapido b{color:#7EE2A8}
+
+/* ===== formas de pagamento ===== */
+.pag-grid{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:16px}
+.pag-card{position:relative;background:#fff;border:1px solid var(--borda);border-radius:22px;padding:26px;box-shadow:var(--sombra-s);display:flex;flex-direction:column;gap:10px}
+.pag-card>i{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#3B8BFF,var(--b700));color:#fff}
+.pag-card>i svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.pag-card h3{font-size:18px;color:var(--n900);margin:0}
+.pag-card p{color:var(--mudo);font-size:14.5px;margin:0;flex:1}
+.pag-dest{background:linear-gradient(135deg,var(--n800),var(--b700));border-color:rgba(125,186,255,.25);box-shadow:0 30px 60px -30px rgba(10,31,77,.55)}
+.pag-dest h3{color:#fff;font-size:20px}.pag-dest p{color:#C9D6F0}
+.pag-num{font:800 64px/1 var(--f-t);color:#fff;letter-spacing:-.02em;background:linear-gradient(135deg,#fff,#9CC8FF);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.pag-selo{position:absolute;top:18px;right:18px;padding:5px 11px;border-radius:999px;background:#1FAF54;color:#fff;font:700 11px var(--f-t);letter-spacing:.08em;text-transform:uppercase}
+.pag-dest .btn{align-self:flex-start}
+.pag-formas{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px;flex:1;align-content:flex-start}
+.pag-formas li{padding:6px 11px;border-radius:999px;background:var(--b100);color:var(--b700);font:600 12.5px var(--f-t)}
+@media (max-width:900px){.pag-grid{grid-template-columns:1fr;gap:12px}.pag-card{padding:22px}.pag-num{font-size:54px}}
+
+/* ===== já sou paciente ===== */
+.pac-box{display:grid;grid-template-columns:.9fr 1.4fr;gap:32px;align-items:center;background:linear-gradient(135deg,#fff 55%,var(--b100));border:1px solid var(--borda);border-radius:28px;padding:40px;box-shadow:var(--sombra-m)}
+.pac-tx h2{color:var(--n900);margin:6px 0 10px}
+.pac-tx p:last-child{color:var(--mudo)}
+.pac-acoes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pac-bt{display:flex;align-items:center;gap:12px;text-align:left;padding:14px 16px;border-radius:16px;background:#fff;border:1px solid var(--borda);box-shadow:var(--sombra-s);color:var(--n900);text-decoration:none;font:inherit;cursor:pointer;transition:transform .25s var(--ease),box-shadow .25s,border-color .2s}
+.pac-bt:hover{transform:translateY(-2px);box-shadow:var(--sombra-m);border-color:var(--b500)}
+.pac-bt>i{width:40px;height:40px;border-radius:12px;flex:none;display:grid;place-items:center;background:var(--b100);color:var(--b700)}
+.pac-bt>i svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.pac-bt b{display:block;font:700 14.5px var(--f-t)}
+.pac-bt span{display:block;font-size:12.5px;color:var(--mudo)}
+.pac-pri{grid-column:1/-1;background:linear-gradient(135deg,var(--b600),var(--b700));border-color:transparent;color:#fff}
+.pac-pri>i{background:rgba(255,255,255,.16);color:#fff}
+.pac-pri span{color:#DCE8FF}
+@media (max-width:900px){.pac-box{grid-template-columns:1fr;padding:24px 18px;gap:18px}.pac-acoes{grid-template-columns:1fr;gap:8px}}
+
+/* agenda: primeira vez × já sou paciente */
+.vinc{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border-radius:14px;background:var(--papel, #F3F6FB);border:1px solid var(--borda);margin-bottom:16px}
+.vinc label{position:relative;cursor:pointer}
+.vinc input{position:absolute;opacity:0;pointer-events:none}
+.vinc span{display:block;text-align:center;padding:10px 8px;border-radius:10px;font:600 13.5px var(--f-t);color:var(--mudo);transition:all .2s}
+.vinc input:checked+span{background:#fff;color:var(--b700);box-shadow:var(--sombra-s)}
+.vinc input:focus-visible+span{outline:2px solid var(--b500)}
+
+/* ===== prova social: avaliar e comentar ===== */
+.prova-acoes{display:grid;grid-template-columns:1fr 1.3fr;gap:14px;margin-bottom:14px}
+.pa-google,.pa-form{background:#fff;border:1px solid var(--borda);border-radius:20px;padding:20px 22px;box-shadow:var(--sombra-s)}
+.pa-google{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.pa-google b{font:700 17px var(--f-t);color:var(--n900)}
+.pa-google>span{font-size:14px;color:var(--mudo);margin-bottom:6px}
+.pa-google .btn span{color:#F5B301}
+.pa-form>label:first-child{display:block;font:700 15px var(--f-t);color:var(--n900)}
+.pa-form textarea,.pa-form input[name=nome]{width:100%;margin-top:8px;padding:12px 14px;border-radius:12px;border:1px solid var(--borda);background:var(--papel, #F3F6FB);font:inherit;font-size:15px;resize:vertical}
+.pa-linha{display:flex;gap:8px;margin:8px 0}
+.pa-linha input{margin-top:0!important;flex:1;min-width:0}
+.pa-linha .btn{white-space:nowrap}
+.pa-linha .bt-zap{width:17px;height:17px}
+.pa-nota{font-size:12.5px;color:var(--mudo);margin:6px 0 0}
+.pa-nota.erro{color:#C0392B}
+.pc-g .pc-ic{background:#fff;border:1px solid var(--borda);color:#F5B301;font-size:20px}
+.pc-estr{color:#F5B301;letter-spacing:2px;font-size:15px}
+.pc-autor{display:flex;align-items:center;gap:8px}
+.pc-autor img{width:26px;height:26px;border-radius:50%}
+@media (max-width:900px){.prova-acoes{grid-template-columns:1fr;gap:10px}.pa-linha{flex-direction:column}}
