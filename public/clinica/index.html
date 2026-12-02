@@ -58,8 +58,11 @@
 <main id="conteudo">
 
 <!-- ================= HERO ================= -->
-<section class="hero">
+<section class="hero hero-fundo">
   <div class="hero-bg" aria-hidden="true"></div>
+  <div class="hero-foto" id="heroFoto">
+    <picture><source media="(max-width: 700px)" srcset="img/fachada-fundo-cel.webp" type="image/webp"><source srcset="img/fachada-fundo.webp" type="image/webp"><img src="img/fachada-fundo.jpg" alt="Fachada da Clínica Corpus, na Rua Doutor Chassim, 395, Centro de Sete Lagoas" width="1920" height="1440" fetchpriority="high" decoding="async"></picture>
+  </div>
   <div class="wrap hero-in">
     <div class="hero-tx">
       <p class="selo" id="selo"><span class="ponto"></span><span id="seloTx">Clínica Corpus · Sete Lagoas, MG</span></p>
@@ -71,27 +74,13 @@
       </div>
       <p class="hero-selo"><span class="hs-estr" aria-hidden="true">★</span><span>Desde 2022</span><i aria-hidden="true"></i><span><b>50% de desconto</b> com plano de saúde</span><i aria-hidden="true"></i><span>Parceria Emprecard</span></p>
     </div>
-    <figure class="fach" id="fach">
-      <div class="fach-cena" id="fachCena">
-        <span class="fach-orb" aria-hidden="true"></span>
-        <span class="fach-chao" aria-hidden="true"></span>
-        <div class="fach-cartao">
-          <span class="fach-borda" aria-hidden="true"></span>
-          <picture><source srcset="img/fachada.webp" type="image/webp"><img src="img/fachada.jpg" alt="Fachada da Clínica Corpus, na Rua Doutor Chassim, 395, Centro de Sete Lagoas" width="1200" height="1200" fetchpriority="high" decoding="async" draggable="false"></picture>
-          <span class="fach-luz" aria-hidden="true"></span>
-          <span class="fach-brilho" aria-hidden="true"></span>
-          <span class="fach-vidro" aria-hidden="true"></span>
-        </div>
-        <div class="fach-pil">
-          <span><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21c-4.5-2.6-8-6-8-10.5A4.5 4.5 0 0 1 12 8a4.5 4.5 0 0 1 8 2.5C20 15 16.5 18.4 12 21Z"/></svg></i>Nutrição</span>
-          <b aria-hidden="true">+</b>
-          <span><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.5 3.5A6.5 6.5 0 0 0 4 10c0 2 .8 3.2 1.5 4.5.4.8.5 1.5.5 2.5v2h7v-2h2a2 2 0 0 0 2-2v-2l2-.5-1.5-3A6.5 6.5 0 0 0 9.5 3.5Z"/></svg></i>Psicanálise</span>
-          <b aria-hidden="true">+</b>
-          <span><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"/></svg></i>Exames na clínica</span>
-        </div>
-      </div>
-      <figcaption class="sr">Fachada da Clínica Corpus, no Centro de Sete Lagoas.</figcaption>
-    </figure>
+    <div class="fach-pil hero-pil">
+      <span><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21c-4.5-2.6-8-6-8-10.5A4.5 4.5 0 0 1 12 8a4.5 4.5 0 0 1 8 2.5C20 15 16.5 18.4 12 21Z"/></svg></i>Nutrição</span>
+      <b aria-hidden="true">+</b>
+      <span><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.5 3.5A6.5 6.5 0 0 0 4 10c0 2 .8 3.2 1.5 4.5.4.8.5 1.5.5 2.5v2h7v-2h2a2 2 0 0 0 2-2v-2l2-.5-1.5-3A6.5 6.5 0 0 0 9.5 3.5Z"/></svg></i>Psicanálise</span>
+      <b aria-hidden="true">+</b>
+      <span><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"/></svg></i>Exames na clínica</span>
+    </div>
   </div>
 </section>
 

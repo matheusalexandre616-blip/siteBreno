@@ -233,3 +233,23 @@
   .barra-cel .bt-zap{width:17px;height:17px}
 }
 @media (max-width:380px){.fach-pil span i{display:none}}
+
+/* ===== topo com a foto da fachada ao fundo ===== */
+.hero-foto{position:absolute;z-index:-1;top:0;bottom:0;left:38%;right:0;overflow:hidden;opacity:0;transition:opacity 1.2s var(--ease);-webkit-mask-image:linear-gradient(90deg,transparent,#000 26%);mask-image:linear-gradient(90deg,transparent,#000 26%)}
+.hero-foto.pronto{opacity:1}
+.hero-foto picture,.hero-foto img{display:block;width:100%;height:100%}
+.hero-foto img{object-fit:cover;object-position:0% 42%;transform:translateY(var(--hy,0)) scale(var(--hz,1.02));transform-origin:30% 40%;filter:saturate(1.05) contrast(1.04);animation:heroFotoEntra 2.4s var(--ease) both}
+@keyframes heroFotoEntra{from{transform:scale(1.1)}}
+/* camada azul da paleta: escurece a borda e as partes de baixo, deixa o letreiro aparecer */
+.hero-foto::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,15,39,.55) 0%,rgba(5,15,39,.05) 22%,rgba(5,15,39,.1) 55%,rgba(5,15,39,.85) 100%),linear-gradient(90deg,rgba(5,15,39,.6),rgba(10,31,77,.15) 45%,rgba(10,31,77,.25)),radial-gradient(80% 60% at 40% 35%,transparent 40%,rgba(5,15,39,.35))}
+.hero-fundo .hero-bg{opacity:.9}
+.hero-fundo .hero-in{min-height:min(640px,70vh)}
+.hero-pil{position:relative;left:auto;bottom:auto;transform:none;justify-self:end;align-self:end;margin-bottom:6px}
+@media (max-width:900px){
+  .hero-foto{left:0;bottom:auto;height:min(108vw,470px);-webkit-mask-image:linear-gradient(180deg,#000 62%,transparent);mask-image:linear-gradient(180deg,#000 62%,transparent)}
+  .hero-foto img{object-position:8% 50%}
+  .hero-foto::after{background:linear-gradient(180deg,rgba(5,15,39,.5) 0%,rgba(5,15,39,0) 30%,rgba(5,15,39,.15) 60%,rgba(5,15,39,.9) 100%)}
+  .hero-fundo .hero-in{min-height:0}
+  .hero-pil{order:0;align-self:center;justify-self:auto;margin:min(56vw,250px) 0 6px}
+}
+@media (prefers-reduced-motion:reduce){.hero-foto img{animation:none}}

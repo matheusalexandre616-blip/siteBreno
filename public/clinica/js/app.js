@@ -92,6 +92,16 @@ if ($("#heroEquipe")) $("#heroEquipe").innerHTML = PROFISSIONAIS.map((p, i) =>
   requestAnimationFrame(() => box.classList.add("pronto"));
 })();
 
+// ---------- topo: foto da fachada ao fundo (aproximação suave ao rolar) ----------
+(() => {
+  const f = $("#heroFoto"); if (!f) return;
+  requestAnimationFrame(() => f.classList.add("pronto"));
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  let pend = false;
+  const rolar = () => { pend = false; const y = Math.min(scrollY, innerHeight); f.style.setProperty("--hy", (y * .25).toFixed(1) + "px"); f.style.setProperty("--hz", (1 + y / innerHeight * .06).toFixed(3)); };
+  addEventListener("scroll", () => { if (!pend) { pend = true; requestAnimationFrame(rolar); } }, { passive: true });
+})();
+
 // ---------- topo: fachada em 3D (inclina com o mouse / com o toque) ----------
 (() => {
   const cena = $("#fachCena"); if (!cena) return;
