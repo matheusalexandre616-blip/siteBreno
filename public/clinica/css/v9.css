@@ -215,7 +215,7 @@
 .pa-det .pa-form{margin-top:10px}
 #irStatus.aberto{color:#13803D;font-weight:700}
 @media (max-width:900px){
-  .hero .hero-bts{display:flex;margin:22px 0 16px;gap:10px}
+  .hero .hero-bts{display:none}
   .hero-selo{order:6;margin-top:0;font-size:12.5px}
   .fach{order:7;margin-top:18px}
   .fach-pil{bottom:14px;padding:8px 10px;gap:5px}
