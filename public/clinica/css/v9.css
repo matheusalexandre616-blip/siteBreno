@@ -410,3 +410,9 @@ html{scroll-behavior:smooth;scroll-padding-top:84px}
 @media (max-width:1100px){.rod-in{grid-template-columns:1fr 1fr}}
 @media (max-width:620px){.rod-in{grid-template-columns:1fr 1fr;gap:30px}.rod-marca,.rod-eq{grid-column:1/-1}}
 .calc-sec .sobre-cl{background:none}
+
+/* exames: agendar direto */
+.prep .ex-agd{margin-top:10px;width:100%;justify-content:center}
+.prep .btn-zap-out{width:100%;justify-content:center}
+/* foco visível em todos os controles */
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid #7DBAFF;outline-offset:3px;border-radius:10px}
