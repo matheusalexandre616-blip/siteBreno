@@ -439,29 +439,7 @@ html{scroll-behavior:smooth;scroll-padding-top:84px}
   .topo.rolou:has(.menu.aberto) .menu-bt span,.topo:has(.menu.aberto) .menu-bt span{background:#fff}
   .topo:has(.menu.aberto){background:rgba(6,22,58,.97)!important;border-bottom-color:rgba(255,255,255,.08)}
   .topo:has(.menu.aberto) .marca{--lgc:#fff;--lgc2:#fff}
-  /* topo: fachada inteira de fundo */
   :root{--hr-cel-bege:#E2C59A}
-  .hero.hero-ref{min-height:clamp(640px,100svh,850px);display:flex;flex-direction:column;background:#05122E}
-  .hr-foto{top:0;left:0;right:0;bottom:auto;height:min(128vw,620px)}
-  .hr-foto img{object-position:24% 40%}
-  .hr-foto::after{background:linear-gradient(180deg,rgba(3,12,32,.6) 0%,rgba(3,12,32,.05) 18%,rgba(4,22,44,.05) 40%,rgba(5,26,50,.7) 62%,rgba(5,20,46,.95) 82%,#05122E 100%)}
-  .hr-arcos{width:80vw;opacity:.3;stroke:var(--hr-cel-bege)}
-  .hr-in{flex:1;justify-content:flex-end;padding-top:calc(min(78vw,380px) + env(safe-area-inset-top));padding-bottom:26px;gap:26px}
-  .hr-tag{background:rgba(3,12,32,.35);border-color:rgba(226,197,154,.7);color:#fff;font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;padding:8px 16px}
-  .hero.hero-ref h1{font-size:clamp(30px,9.6vw,42px);line-height:1.1;letter-spacing:-.025em;margin:16px 0 14px}
-  .hero.hero-ref h1 em{background:none;-webkit-text-fill-color:var(--hr-cel-bege);color:var(--hr-cel-bege);margin-top:2px}
-  .hr-sub{font-size:clamp(15px,4.2vw,17px);line-height:1.55;color:rgba(255,255,255,.88)}
-  .hr-bts{flex-direction:column;gap:12px;margin-top:24px}
-  .hr-bt{width:100%;justify-content:center;min-height:54px;font-size:15.5px}
-  .hr-bt1{background:linear-gradient(180deg,#EED7B4,#C9A673);color:#14212B;box-shadow:0 16px 30px -16px rgba(226,197,154,.8)}
-  .hr-bt2{display:inline-flex}
-  .hr-faixa{grid-template-columns:1fr 1fr;gap:10px;padding:0;background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none}
-  .hr-faixa li{flex-direction:column;align-items:flex-start;gap:10px;padding:14px!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:16px;background:rgba(255,255,255,.05)}
-  .hr-faixa li:last-child{grid-column:1/-1;flex-direction:row;align-items:center}
-  .hr-faixa svg{width:28px;height:28px;stroke:var(--hr-cel-bege)}
-  .hr-faixa b{display:block;font-size:14.5px}
-  .hr-faixa b::after{content:none}
-  .hr-faixa span{font-size:13px}
   /* WhatsApp redondo + barra só com Agendar */
   .zap-flut{display:flex!important;width:58px;height:58px;padding:0!important;justify-content:center;border-radius:50%;right:16px;bottom:calc(16px + env(safe-area-inset-bottom))}
   .zap-flut span{display:none}
@@ -475,12 +453,6 @@ html{scroll-behavior:smooth;scroll-padding-top:84px}
   .esp-bt,.pac-bt,.ap,.as,.horas-grid button{min-height:48px}
   .rod{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
 }
-@media (max-width:374px){
-  .hr-in{padding-top:calc(min(74vw,250px) + env(safe-area-inset-top))}
-  .hr-faixa{grid-template-columns:1fr}
-  .hr-faixa li{flex-direction:row;align-items:center}
-  .hr-bt{font-size:14.5px;padding:0 18px}
-}
 @media (max-width:767px){.hr-bt{white-space:normal;text-align:center;padding:10px 20px;line-height:1.3}}
 @media (max-width:767px){
   .btn{white-space:normal;text-align:center;line-height:1.25}
@@ -490,7 +462,6 @@ html{scroll-behavior:smooth;scroll-padding-top:84px}
   .calc-campos input{width:100%}
 }
 @media (max-width:767px){
-  .hero-ref::before{background:#05122E}
   .zap-flut{opacity:0;transform:scale(.6) translateY(20px);pointer-events:none;transition:opacity .3s var(--ease),transform .3s var(--ease)!important}
   .zap-flut.depois-topo{opacity:1;transform:none;pointer-events:auto}
 }
