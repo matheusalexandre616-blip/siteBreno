@@ -196,7 +196,7 @@ export async function sair(portal) {
 export async function exigirSessao(papel, portal) {
   try {
     const eu = await api("/auth/eu");
-    if (eu.papel !== papel) { location.replace(destinoDe(eu.papel)); return null; }
+    if (eu.papel !== papel) { location.replace(`/clinica/${portal}/login/`); return null; } // nunca leva para a área de outro perfil
     if (eu.trocarSenha) { await trocaObrigatoria(portal); return null; }
     return eu;
   } catch { location.replace(`/clinica/${portal}/login/?sessao=1`); return null; }

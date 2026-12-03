@@ -54,18 +54,26 @@ function form(campos, rotulo, aoEnviar) {
 // --------------------------------------------------------------- telas
 const TELAS = {
   async raiz() {
-    try { const eu = await api("/auth/eu"); location.replace(destinoDe(eu.papel)); }
+    try { const eu = await api("/auth/eu"); location.replace(eu.papel === PAPEL ? destinoDe(eu.papel) : `/clinica/${portal}/login/`); }
     catch { location.replace(`/clinica/${portal}/login/`); }
   },
 
   async login() {
-    api("/auth/eu").then(eu => location.replace(destinoDe(eu.papel))).catch(() => {});
+    // sessão de OUTRA área aberta neste navegador: não redireciona para lá; avisa e troca ao entrar
+    let outraSessao = null;
+    api("/auth/eu").then(eu => {
+      if (eu.papel === PAPEL) return location.replace(destinoDe(eu.papel));
+      outraSessao = eu;
+      const nomes = { patient: "Área do Paciente", professional: "Área do Profissional", admin: "Administração" };
+      msg(aviso, `Este navegador está conectado na ${nomes[eu.papel]}${eu.nome ? " como " + eu.nome : ""}. Ao entrar aqui, aquela sessão será encerrada.`, "info");
+    }).catch(() => {});
     let escolhido = null;
     const prof = portal === "profissional";
     const email = h("input", { type: prof ? "text" : "email", name: "email", autocomplete: "username", inputmode: "email", autocapitalize: "none", spellcheck: "false", required: true, maxlength: 200 });
     const { f, aviso } = form([campo(prof ? "Usuário ou e-mail" : "E-mail", email), campo("Senha", senhaInput("senha")),
       h("div", { class: "ac-links" }, h("a", { href: `/clinica/${portal}/esqueci/` }, "Esqueci minha senha"))], "Entrar", async d => {
       if (!d.email || !d.senha) throw new Error(prof ? "Preencha usuário e senha." : "Preencha e-mail e senha.");
+      if (outraSessao) { await api("/auth/logout", { metodo: "POST", dados: {} }).catch(() => {}); outraSessao = null; }
       const eu = await api("/auth/login", { metodo: "POST", dados: { portal, email: d.email, senha: d.senha } });
       location.replace(destinoDe(eu.papel));
     });
