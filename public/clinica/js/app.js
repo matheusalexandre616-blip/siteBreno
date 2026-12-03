@@ -200,10 +200,16 @@ function etapa(n) {
   $$(".agd-et").forEach(e => e.hidden = Number(e.dataset.et) !== n);
   marcarPasso({ 1: 1, 2: 2, 3: 3, 4: 5, 5: 6 }[n]);
 }
-const rolarAgenda = () => $("#agendar").scrollIntoView({ behavior: "smooth", block: "start" });
+// A agenda abre já no quadro de escolha, com todos os profissionais à vista.
+const rolarAgenda = () => $("#agd").scrollIntoView({ behavior: "smooth", block: "start" });
+document.addEventListener("click", e => {
+  const a = e.target.closest('a[href="#agendar"]');
+  if (!a) return;
+  e.preventDefault(); rolarAgenda();
+});
 
 $("#agdProfs").innerHTML = PROFISSIONAIS.map(p =>
-  `<button class="ap" data-prof="${p.id}"><span class="ap-foto">${recorte(p)}</span><div><b>${esc(p.nome)}</b><span>${esc(p.titulo)} · ${esc(p.areas.slice(0, 2).join(", "))}</span></div></button>`).join("");
+  `<button class="ap" data-prof="${p.id}"><span class="ap-foto">${recorte(p)}</span><div><b>${esc(p.nome)}</b><span>${esc(p.titulo)} · ${esc(p.areas.slice(0, 2).join(", "))}</span><em class="ap-cta">Ver horários <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></em></div></button>`).join("");
 
 function filtrarProfs(serv, ids = null, titulo = "") {
   $$("#agdProfs .ap").forEach(b => b.hidden = (ids && !ids.includes(b.dataset.prof)) || (Boolean(serv) && !ids && !prof(b.dataset.prof).servicos.includes(serv)));
@@ -419,7 +425,7 @@ function aoRolar2() {
   const r = agdSec.getBoundingClientRect();
   const naAgenda = r.top < innerHeight * .6 && r.bottom > innerHeight * .3;
   if (barra) barra.classList.toggle("on", scrollY > heroEl.offsetHeight * .7 && !naAgenda);
-  const zf = document.querySelector(".zap-flut"); if (zf) zf.classList.toggle("depois-topo", scrollY > heroEl.offsetHeight * .7);
+  const zf = document.querySelector(".zap-flut"); if (zf) zf.classList.toggle("depois-topo", scrollY > heroEl.offsetHeight * .7 && !naAgenda);
 }
 addEventListener("scroll", aoRolar2, { passive: true }); aoRolar2();
 

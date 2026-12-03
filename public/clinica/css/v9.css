@@ -508,3 +508,42 @@ html{scroll-behavior:smooth;scroll-padding-top:84px}
   .hr-faixa li{padding:2px 3px!important}
   .hr-faixa svg{width:28px;height:28px}
 }
+
+/* agenda: escolha de profissional mais clara */
+.ap{position:relative;display:flex;flex-direction:column}
+.ap div{display:flex;flex-direction:column;flex:1}
+.ap .ap-cta{margin-top:auto;padding-top:10px;display:inline-flex;align-items:center;gap:6px;font:600 13px var(--f-t);font-style:normal;color:var(--b600)}
+.ap .ap-cta svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+.ap:hover .ap-cta svg,.ap:focus-visible .ap-cta svg{transform:translateX(3px)}
+.ap:hover{border-color:var(--b500);box-shadow:0 18px 36px -20px rgba(31,95,214,.55)}
+@media (max-width:900px){
+  .agd-profs{grid-template-columns:1fr!important;gap:10px!important}
+  .ap{display:grid;grid-template-columns:72px 1fr;align-items:center;border-radius:18px;padding:0;min-height:0}
+  .ap:hover{transform:none}
+  .ap-foto{width:72px;height:84px;aspect-ratio:auto;border-radius:0}
+  .ap-foto picture{height:92%}
+  .ap div{padding:10px 44px 10px 14px!important;justify-content:center}
+  .ap b{font-size:15.5px!important}
+  .ap span{font-size:12.5px!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .ap .ap-cta{position:absolute;right:12px;top:50%;transform:translateY(-50%);padding:0;width:32px;height:32px;justify-content:center;border-radius:50%;background:var(--b100,#E6F0FF);font-size:0;gap:0}
+  .ap .ap-cta svg{width:17px;height:17px}
+  .ap:active{border-color:var(--b500);background:#F5F9FF}
+}
+.agd-todos[hidden]{display:none!important}
+@media (max-width:900px){
+  .agd-passos li.on{white-space:nowrap}
+  .agd-passos li.on span{display:inline}
+}
+@media (max-width:767px){
+  .agd{padding:18px 14px 16px!important}
+  .agd-t{font-size:18px!important;margin-bottom:14px!important}
+  .agd-passos{margin-bottom:16px}
+}
+@media (max-width:374px){
+  .ap{grid-template-columns:60px 1fr}
+  .ap-foto{width:60px;height:74px}
+  .ap div{padding:8px 40px 8px 12px!important}
+  .ap b{font-size:14.5px!important}
+  .ap span{-webkit-line-clamp:1}
+}
+#agd{scroll-margin-top:16px}
