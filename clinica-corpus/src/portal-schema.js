@@ -1,0 +1,188 @@
+// Corpus Connect · estrutura do banco (SQLite dentro do Durable Object PortalDB)
+// Autenticação (users, sessions, auth_tokens) fica separada dos dados cadastrais e clínicos.
+// Integridade referencial ligada (PRAGMA foreign_keys) e índices para as consultas do sistema.
+
+export const SCHEMA = `
+CREATE TABLE IF NOT EXISTS access_roles(
+  role TEXT PRIMARY KEY CHECK(role IN ('patient','professional','admin')),
+  description TEXT NOT NULL,
+  permissions TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS users(
+  id TEXT PRIMARY KEY,
+  role TEXT NOT NULL REFERENCES access_roles(role),
+  email TEXT UNIQUE,
+  password_hash TEXT,
+  status TEXT NOT NULL CHECK(status IN ('pending_verification','pending_approval','active','suspended','invited','no_access')),
+  email_verified_at TEXT,
+  failed_logins INTEGER NOT NULL DEFAULT 0,
+  locked_until INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  last_login_at TEXT);
+
+CREATE TABLE IF NOT EXISTS sessions(
+  token_hash TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created INTEGER NOT NULL, seen INTEGER NOT NULL);
+
+CREATE TABLE IF NOT EXISTS auth_tokens(
+  token_hash TEXT PRIMARY KEY,
+  user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+  purpose TEXT NOT NULL CHECK(purpose IN ('verify_email','reset_password','invite')),
+  expires INTEGER NOT NULL, used_at TEXT, created_by TEXT, created_at TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS patient_profiles(
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  full_name TEXT NOT NULL, phone TEXT, birth_date TEXT, sex TEXT, cpf TEXT, address TEXT,
+  is_minor INTEGER NOT NULL DEFAULT 0,
+  guardian_name TEXT, guardian_cpf TEXT, guardian_relationship TEXT, guardian_phone TEXT,
+  created_by TEXT, deletion_requested_at TEXT);
+
+-- Informações de saúde informadas pelo próprio paciente (separadas do cadastro)
+CREATE TABLE IF NOT EXISTS patient_health(
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  objective TEXT, allergies TEXT, medications TEXT, conditions TEXT, emergency_contact TEXT, updated_at TEXT);
+
+CREATE TABLE IF NOT EXISTS professional_profiles(
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  slug TEXT UNIQUE NOT NULL, full_name TEXT NOT NULL, specialty TEXT NOT NULL,
+  discipline TEXT NOT NULL CHECK(discipline IN ('nutricao','psicanalise','outra')),
+  registry TEXT, photo TEXT, areas TEXT, institutional_email TEXT,
+  permissions TEXT NOT NULL DEFAULT '[]');
+
+CREATE TABLE IF NOT EXISTS appointments(
+  id TEXT PRIMARY KEY,
+  patient_id TEXT REFERENCES users(id),
+  professional_id TEXT NOT NULL REFERENCES users(id),
+  guest_name TEXT, guest_phone TEXT, guest_email TEXT,
+  date TEXT NOT NULL, time TEXT NOT NULL, duration_min INTEGER NOT NULL, service TEXT NOT NULL,
+  status TEXT NOT NULL CHECK(status IN ('agendada','confirmada','realizada','cancelada','reagendamento_solicitado')),
+  notes TEXT, source TEXT NOT NULL, created_by TEXT, created_at TEXT NOT NULL, updated_at TEXT);
+
+CREATE TABLE IF NOT EXISTS encounters(
+  id TEXT PRIMARY KEY,
+  patient_id TEXT NOT NULL REFERENCES users(id),
+  professional_id TEXT NOT NULL REFERENCES users(id),
+  appointment_id TEXT REFERENCES appointments(id),
+  date TEXT NOT NULL, time TEXT, service TEXT NOT NULL,
+  status TEXT NOT NULL CHECK(status IN ('rascunho','finalizado')),
+  released_to_patient INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL, finalized_at TEXT);
+
+CREATE TABLE IF NOT EXISTS clinical_records(
+  id TEXT PRIMARY KEY,
+  encounter_id TEXT UNIQUE NOT NULL REFERENCES encounters(id),
+  template TEXT NOT NULL CHECK(template IN ('nutricao','psicanalise')),
+  data TEXT NOT NULL,            -- campos do formulário (JSON)
+  patient_summary TEXT,          -- orientações liberadas ao paciente
+  confidential INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS clinical_record_addenda(
+  id TEXT PRIMARY KEY,
+  record_id TEXT NOT NULL REFERENCES clinical_records(id),
+  author_id TEXT NOT NULL REFERENCES users(id),
+  text TEXT NOT NULL, created_at TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS measurements(
+  id TEXT PRIMARY KEY,
+  patient_id TEXT NOT NULL REFERENCES users(id),
+  encounter_id TEXT NOT NULL REFERENCES encounters(id),
+  professional_id TEXT NOT NULL REFERENCES users(id),
+  date TEXT NOT NULL, weight REAL, height REAL, body_fat REAL, lean_mass REAL, waist REAL, hip REAL);
+
+CREATE TABLE IF NOT EXISTS documents(
+  id TEXT PRIMARY KEY,
+  patient_id TEXT NOT NULL REFERENCES users(id),
+  uploaded_by TEXT NOT NULL REFERENCES users(id),
+  encounter_id TEXT REFERENCES encounters(id),
+  title TEXT NOT NULL, filename TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL,
+  visibility TEXT NOT NULL CHECK(visibility IN ('privado','paciente')),
+  created_at TEXT NOT NULL, removed_at TEXT);
+
+CREATE TABLE IF NOT EXISTS document_chunks(
+  document_id TEXT NOT NULL REFERENCES documents(id),
+  idx INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY(document_id, idx));
+
+CREATE TABLE IF NOT EXISTS download_links(
+  token_hash TEXT PRIMARY KEY, document_id TEXT NOT NULL REFERENCES documents(id),
+  user_id TEXT NOT NULL REFERENCES users(id), expires INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0);
+
+CREATE TABLE IF NOT EXISTS patient_professional_relationships(
+  patient_id TEXT NOT NULL REFERENCES users(id),
+  professional_id TEXT NOT NULL REFERENCES users(id),
+  status TEXT NOT NULL DEFAULT 'ativo' CHECK(status IN ('ativo','encerrado')),
+  since TEXT NOT NULL, PRIMARY KEY(patient_id, professional_id));
+
+-- Compartilhamento formal de um atendimento entre profissionais (justificativa + autorização)
+CREATE TABLE IF NOT EXISTS record_shares(
+  id TEXT PRIMARY KEY,
+  encounter_id TEXT NOT NULL REFERENCES encounters(id),
+  from_professional TEXT NOT NULL REFERENCES users(id),
+  to_professional TEXT NOT NULL REFERENCES users(id),
+  justification TEXT NOT NULL, patient_authorized INTEGER NOT NULL,
+  created_at TEXT NOT NULL, revoked_at TEXT);
+
+CREATE TABLE IF NOT EXISTS notifications(
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL, body TEXT, section TEXT, read_at TEXT, created_at TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS consents(
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type TEXT NOT NULL, version TEXT NOT NULL, granted_by TEXT, granted_at TEXT NOT NULL, revoked_at TEXT, details TEXT);
+
+CREATE TABLE IF NOT EXISTS audit_logs(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL, actor_id TEXT, actor_role TEXT, action TEXT NOT NULL,
+  resource_type TEXT, resource_id TEXT, patient_id TEXT, outcome TEXT NOT NULL DEFAULT 'ok', ip_hash TEXT);
+
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS rate_limits(key TEXT PRIMARY KEY, n INTEGER NOT NULL, window INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS admin_setup(id INTEGER PRIMARY KEY CHECK(id = 1), used_at TEXT NOT NULL);
+
+CREATE INDEX IF NOT EXISTS ix_users_role ON users(role, status);
+CREATE INDEX IF NOT EXISTS ix_sessions_user ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS ix_tokens_user ON auth_tokens(user_id, purpose);
+CREATE INDEX IF NOT EXISTS ix_pp_phone ON patient_profiles(phone);
+CREATE INDEX IF NOT EXISTS ix_pp_cpf ON patient_profiles(cpf);
+CREATE INDEX IF NOT EXISTS ix_pp_name ON patient_profiles(full_name);
+CREATE INDEX IF NOT EXISTS ix_appt_prof ON appointments(professional_id, date);
+CREATE INDEX IF NOT EXISTS ix_appt_pat ON appointments(patient_id, date);
+CREATE INDEX IF NOT EXISTS ix_appt_date ON appointments(date, status);
+CREATE INDEX IF NOT EXISTS ix_enc_prof ON encounters(professional_id, patient_id, date);
+CREATE INDEX IF NOT EXISTS ix_enc_pat ON encounters(patient_id, date);
+CREATE INDEX IF NOT EXISTS ix_add_rec ON clinical_record_addenda(record_id);
+CREATE INDEX IF NOT EXISTS ix_meas_pat ON measurements(patient_id, date);
+CREATE INDEX IF NOT EXISTS ix_doc_pat ON documents(patient_id);
+CREATE INDEX IF NOT EXISTS ix_rel_prof ON patient_professional_relationships(professional_id, status);
+CREATE INDEX IF NOT EXISTS ix_share_to ON record_shares(to_professional, encounter_id);
+CREATE INDEX IF NOT EXISTS ix_notif_user ON notifications(user_id, read_at);
+CREATE INDEX IF NOT EXISTS ix_audit_at ON audit_logs(at);
+CREATE INDEX IF NOT EXISTS ix_audit_patient ON audit_logs(patient_id);
+CREATE INDEX IF NOT EXISTS ix_audit_actor ON audit_logs(actor_id)
+`;
+
+// Papéis e permissões (negado por padrão: só o que está listado é permitido)
+export const ROLES = {
+  patient: {
+    description: "Paciente: acessa apenas a própria conta",
+    permissions: ["perfil.proprio", "consultas.proprias", "historico.liberado", "documentos.liberados", "privacidade.proprio"]
+  },
+  professional: {
+    description: "Profissional: agenda própria e prontuários dos pacientes que atendeu",
+    permissions: ["agenda.propria", "pacientes.vinculados", "prontuario.proprio", "atendimento.registrar", "documentos.enviar"]
+  },
+  admin: {
+    description: "Administração: cadastros, contas, agenda, indicadores e auditoria. Sem acesso a conteúdo clínico.",
+    permissions: ["usuarios.gerir", "profissionais.gerir", "agenda.gerir", "indicadores.ver", "auditoria.ver", "config.gerir"]
+  }
+};
+
+// Permissões extras que o admin liga/desliga por profissional
+export const PERMISSOES_PROF = {
+  "documentos.enviar": "Enviar documentos aos pacientes",
+  "agenda.editar": "Criar e alterar consultas na própria agenda",
+  "compartilhar.registros": "Compartilhar atendimentos com outro profissional (com justificativa)",
+  "pacientes.cadastrar": "Cadastrar pacientes atendidos presencialmente"
+};
+export const PERMISSOES_PADRAO = Object.keys(PERMISSOES_PROF);

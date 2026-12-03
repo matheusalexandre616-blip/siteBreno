@@ -556,3 +556,6 @@ html{scroll-behavior:smooth;scroll-padding-top:84px}
   .ig-flut{right:20px;bottom:calc(86px + env(safe-area-inset-bottom));width:50px;height:50px;z-index:46;opacity:0;transform:scale(.6) translateY(20px);pointer-events:none}
   .ig-flut.depois-topo{opacity:1;transform:none;pointer-events:auto}
 }
+.pac-portal{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:18px}
+.pac-portal-sec{font-weight:600;color:var(--b700);text-decoration:underline;text-underline-offset:3px}
+.pac-tx h2+p{color:var(--mudo)}

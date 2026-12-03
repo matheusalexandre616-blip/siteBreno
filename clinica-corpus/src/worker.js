@@ -12,6 +12,10 @@
 
 import { CLINICA, SERVICOS, PROFISSIONAIS, REGRAS_AGENDA } from "../../public/clinica/js/clinica.js";
 import { mesDisponivel, candidatos, semConflito, instante, diasDoMes } from "../../public/clinica/js/slots.js";
+import { portalStub } from "./portal.js";
+
+// Agenda interna do Corpus Connect (banco). Sem o binding PORTAL (Worker antigo), segue só com o Google.
+const agendaInterna = env => env.PORTAL ? portalStub(env) : null;
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
@@ -126,7 +130,9 @@ async function getMes(url, env) {
     try { busy = await ocupados(agendaDe(v.p, env), dias[0], dias[dias.length - 1], env); }
     catch (e) { console.error(e); return json({ erro: "agenda_indisponivel" }, 502); }
   }
-  return json({ mes, dias: mesDisponivel(v.p, v.s, mes, busy), demo: !googleOk(v.p, env) });
+  const db = agendaInterna(env);
+  if (db) { try { busy = busy.concat(await db.ocupados(v.p.id, dias[0], dias[dias.length - 1])); } catch (e) { console.error("agenda_interna", e?.name); } }
+  return json({ mes, dias: mesDisponivel(v.p, v.s, mes, busy), demo: !googleOk(v.p, env) && !agendaInterna(env) });
 }
 
 async function postAgendar(request, env, ctx) {
@@ -143,12 +149,22 @@ async function postAgendar(request, env, ctx) {
   if (b.site) return json({ ok: true }); // armadilha anti-robô
 
   if (!candidatos(p, b.servico, b.data).includes(b.hora)) return json({ erro: "horario_indisponivel" }, 409);
-  if (!googleOk(p, env)) return json({ ok: true, demo: true });
+
+  // 1) grava na agenda interna do Corpus Connect (vê conflitos com a agenda dos profissionais e
+  //    liga ao paciente se ele estiver logado na Área do Paciente)
+  const db = agendaInterna(env);
+  let interno = null;
+  if (db) {
+    try { interno = await db.agendamentoDoSite(request.headers.get("cookie") || "", { profissional: p.id, servico: b.servico, data: b.data, hora: b.hora, nome, telefone: tel, email, obs }); }
+    catch (e) { console.error("agenda_interna", e?.name); return json({ erro: "agenda_indisponivel" }, 502); }
+    if (interno?.erro) return json({ erro: interno.erro }, interno.erro === "horario_indisponivel" ? 409 : 400);
+  }
+  if (!googleOk(p, env)) return json({ ok: true, demo: !db });
 
   const cal = agendaDe(p, env);
   try {
     const busy = await ocupados(cal, b.data, b.data, env);
-    if (!semConflito(b.data, [b.hora], s.min, busy).length) return json({ erro: "horario_indisponivel" }, 409);
+    if (!semConflito(b.data, [b.hora], s.min, busy).length) { if (interno?.id) await db.cancelarDoSite(interno.id); return json({ erro: "horario_indisponivel" }, 409); }
     const ini = instante(b.data, b.hora), fim = new Date(ini.getTime() + s.min * 60e3);
     const desc = [
       `Paciente: ${nome}`, `WhatsApp: ${tel}`, email && `E-mail: ${email}`,
@@ -169,6 +185,7 @@ async function postAgendar(request, env, ctx) {
     return json({ ok: true });
   } catch (e) {
     console.error(e);
+    if (interno?.id) await db.cancelarDoSite(interno.id).catch(() => {});
     return json({ erro: "agenda_indisponivel" }, 502);
   }
 }
