@@ -1,0 +1,309 @@
+// Corpus Connect · testes de ponta a ponta (API real + banco real, em ambiente LOCAL)
+//
+// 1) crie .dev.vars na raiz do repositório com:
+//      PORTAL_DEV=1
+//      ADMIN_SETUP_HASH=<hash do código de teste>   (node -e "import('./clinica-corpus/src/portal-cripto.js').then(async m=>console.log(await m.hashSenha('CC-TESTE-LOCAL-0000')))")
+// 2) npx wrangler dev --port 8787        (banco local vazio: apague .wrangler/state para recomeçar)
+// 3) node --test clinica-corpus/testes/
+//
+// Todos os dados são fictícios. Nunca rode contra o site publicado.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+const BASE = process.env.BASE || "http://127.0.0.1:8787";
+const API = BASE + "/clinica/api/portal";
+if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(BASE)) throw new Error("Testes só rodam em ambiente local.");
+
+const R = Math.random().toString(36).slice(2, 8);
+const sess = {};
+async function call(quem, caminho, { metodo = "GET", dados, headers = {}, corpo, semCsrf = false } = {}) {
+  const h = { ...headers };
+  if (sess[quem]) h.cookie = sess[quem];
+  if (metodo !== "GET" && !semCsrf) h["x-corpus"] = "1";
+  if (dados !== undefined) h["content-type"] = "application/json";
+  const r = await fetch(caminho.startsWith("http") ? caminho : API + caminho, { method: metodo, headers: h, body: dados !== undefined ? JSON.stringify(dados) : corpo, redirect: "manual" });
+  const sc = r.headers.get("set-cookie");
+  if (sc) { const m = sc.match(/__Host-corpus_s=([^;]*)/); if (m) sess[quem] = m[1] ? `__Host-corpus_s=${m[1]}` : undefined; }
+  const tipo = r.headers.get("content-type") || "";
+  const body = tipo.includes("json") ? await r.json() : await r.arrayBuffer();
+  return { status: r.status, body, headers: r.headers };
+}
+const tokenDe = link => link.split("#t=")[1];
+const proximoDiaUtil = (desde = 3) => { let d = new Date(Date.now() + desde * 864e5); while ([0, 6].includes(d.getUTCDay())) d = new Date(d.getTime() + 864e5); return d.toISOString().slice(0, 10); };
+const ontem = new Date(Date.now() - 864e5 - 3 * 3600e3).toISOString().slice(0, 10);
+const CPF_RESP = "52998224725"; // CPF fictício válido (exemplo público)
+const pdf = new TextEncoder().encode("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
+
+const ctx = {};
+
+test("01 · admin inicial só com o código de uso único", async () => {
+  let r = await call("x", "/auth/admin-inicial", { metodo: "POST", dados: { codigo: "ERRADO", nome: "Admin Teste", email: `admin${R}@teste.invalid`, senha: "SenhaAdmin1234" } });
+  assert.equal(r.status, 400);
+  r = await call("x", "/auth/admin-inicial", { metodo: "POST", dados: { codigo: "CC-TESTE-LOCAL-0000", nome: "Admin Teste", email: `admin${R}@teste.invalid`, senha: "SenhaAdmin1234" } });
+  assert.ok([201, 403].includes(r.status), JSON.stringify(r.body));
+  ctx.adminEmail = r.status === 201 ? `admin${R}@teste.invalid` : null;
+  r = await call("x", "/auth/admin-inicial", { metodo: "POST", dados: { codigo: "CC-TESTE-LOCAL-0000", nome: "Outro", email: `outro${R}@teste.invalid`, senha: "SenhaAdmin1234" } });
+  assert.equal(r.status, 403, "segunda conta inicial deve ser recusada");
+});
+
+test("02 · login administrativo e convite dos profissionais", async () => {
+  if (!ctx.adminEmail) return assert.fail("rode com banco local limpo (apague .wrangler/state)");
+  let r = await call("admin", "/auth/login", { metodo: "POST", dados: { portal: "admin", email: ctx.adminEmail, senha: "SenhaAdmin1234" } });
+  assert.equal(r.status, 200); assert.equal(r.body.papel, "admin");
+  r = await call("admin", "/admin/profissionais");
+  assert.equal(r.body.profissionais.length, 4);
+  ctx.profs = Object.fromEntries(r.body.profissionais.map(p => [p.slug, p]));
+  assert.equal(ctx.profs.breno.registro, "CRN-9 27422");
+  assert.equal(ctx.profs.valeria.registro, "", "não inventar registro");
+  for (const s of ["breno", "valeria", "viviane"]) {
+    r = await call("admin", `/admin/profissionais/${ctx.profs[s].id}/convite`, { metodo: "POST", dados: {} });
+    assert.equal(r.status, 400, "sem e-mail não gera convite");
+    r = await call("admin", `/admin/profissionais/${ctx.profs[s].id}`, { metodo: "PUT", dados: { email: `${s}${R}@corpus.invalid` } });
+    assert.equal(r.status, 200);
+    r = await call("admin", `/admin/profissionais/${ctx.profs[s].id}/convite`, { metodo: "POST", dados: {} });
+    assert.equal(r.status, 200); assert.match(r.body.link, /\/clinica\/profissional\/primeiro-acesso\/#t=/);
+    const tok = tokenDe(r.body.link);
+    const info = await call("x", "/auth/token", { metodo: "POST", dados: { token: tok } });
+    assert.equal(info.body.papel, "professional");
+    r = await call("x", "/auth/definir-senha", { metodo: "POST", dados: { token: tok, senha: "curta1" } });
+    assert.equal(r.status, 400);
+    r = await call("x", "/auth/definir-senha", { metodo: "POST", dados: { token: tok, senha: `Senha${s}2026x` } });
+    assert.equal(r.status, 200);
+    r = await call("x", "/auth/definir-senha", { metodo: "POST", dados: { token: tok, senha: `Senha${s}2026y` } });
+    assert.equal(r.status, 400, "convite é de uso único");
+  }
+});
+
+test("03 · login de profissional", async () => {
+  for (const s of ["breno", "valeria", "viviane"]) {
+    const r = await call(s, "/auth/login", { metodo: "POST", dados: { portal: "profissional", email: `${s}${R}@corpus.invalid`, senha: `Senha${s}2026x` } });
+    assert.equal(r.status, 200); assert.equal(r.body.profissional.slug, s);
+  }
+  const r = await call("y", "/auth/login", { metodo: "POST", dados: { portal: "paciente", email: `breno${R}@corpus.invalid`, senha: "Senhabreno2026x" } });
+  assert.equal(r.status, 401, "conta de profissional não entra no portal do paciente");
+});
+
+test("04 · cadastro de paciente, aprovação e verificação de e-mail", async () => {
+  const base = { nome: "Paciente Teste Alfa", telefone: "31990000001", nascimento: "1990-05-10", senha: "senhaPac1", aceite: true };
+  let r = await call("x", "/auth/cadastro", { metodo: "POST", dados: { ...base, email: `alfa${R}@teste.invalid`, aceite: false } });
+  assert.equal(r.status, 400, "exige aceite dos termos");
+  r = await call("x", "/auth/cadastro", { metodo: "POST", dados: { ...base, email: `alfa${R}@teste.invalid`, senha: "123" } });
+  assert.equal(r.status, 400, "senha fraca");
+  r = await call("x", "/auth/cadastro", { metodo: "POST", dados: { ...base, email: `alfa${R}@teste.invalid` } });
+  assert.equal(r.status, 201); assert.ok(r.body._dev_token);
+  ctx.tokVerif = r.body._dev_token;
+  r = await call("x", "/auth/cadastro", { metodo: "POST", dados: { ...base, email: `alfa${R}@teste.invalid` } });
+  assert.equal(r.status, 409, "e-mail duplicado");
+  r = await call("alfa", "/auth/login", { metodo: "POST", dados: { portal: "paciente", email: `alfa${R}@teste.invalid`, senha: "senhaPac1" } });
+  assert.equal(r.status, 403, "cadastro pendente não entra");
+  r = await call("x", "/auth/verificar", { metodo: "POST", dados: { token: ctx.tokVerif } });
+  assert.equal(r.status, 200); assert.equal(r.body.status, "active");
+  r = await call("x", "/auth/verificar", { metodo: "POST", dados: { token: ctx.tokVerif } });
+  assert.equal(r.status, 400, "token de verificação é de uso único");
+  // segundo paciente aprovado pelo admin
+  r = await call("x", "/auth/cadastro", { metodo: "POST", dados: { ...base, nome: "Paciente Teste Beta", telefone: "31990000002", email: `beta${R}@teste.invalid` } });
+  assert.equal(r.status, 201);
+  r = await call("admin", "/admin/pacientes?status=pendente");
+  const beta = r.body.pacientes.find(p => p.email === `beta${R}@teste.invalid`);
+  assert.ok(beta); assert.equal(beta.alergias, undefined, "admin não recebe dados de saúde");
+  r = await call("admin", `/admin/pacientes/${beta.id}/status`, { metodo: "POST", dados: { acao: "aprovar" } });
+  assert.equal(r.status, 200);
+  for (const [k, e] of [["alfa", "alfa"], ["beta", "beta"]]) {
+    r = await call(k, "/auth/login", { metodo: "POST", dados: { portal: "paciente", email: `${e}${R}@teste.invalid`, senha: "senhaPac1" } });
+    assert.equal(r.status, 200);
+  }
+  ctx.alfa = (await call("alfa", "/auth/eu")).body.id;
+  ctx.beta = (await call("beta", "/auth/eu")).body.id;
+});
+
+test("05 · menor de idade exige responsável legal", async () => {
+  const d = { nome: "Criança Teste Gama", telefone: "31990000003", nascimento: "2016-03-01", senha: "senhaPac1", aceite: true, email: `gama${R}@teste.invalid` };
+  let r = await call("x", "/auth/cadastro", { metodo: "POST", dados: d });
+  assert.equal(r.status, 400);
+  r = await call("x", "/auth/cadastro", { metodo: "POST", dados: { ...d, responsavel: { nome: "Responsável Teste", cpf: CPF_RESP, parentesco: "Mãe", telefone: "31990000004" } } });
+  assert.equal(r.status, 400, "exige aceite do responsável");
+  r = await call("x", "/auth/cadastro", { metodo: "POST", dados: { ...d, aceiteResponsavel: true, responsavel: { nome: "Responsável Teste", cpf: CPF_RESP, parentesco: "Mãe", telefone: "31990000004" } } });
+  assert.equal(r.status, 201);
+});
+
+test("06 · recuperação de senha", async () => {
+  let r = await call("x", "/auth/esqueci", { metodo: "POST", dados: { portal: "paciente", email: `naoexiste${R}@teste.invalid` } });
+  assert.equal(r.status, 200); assert.equal(r.body._dev_token, undefined, "mesma resposta para e-mail inexistente");
+  r = await call("x", "/auth/esqueci", { metodo: "POST", dados: { portal: "paciente", email: `alfa${R}@teste.invalid` } });
+  assert.ok(r.body._dev_token);
+  r = await call("x", "/auth/definir-senha", { metodo: "POST", dados: { token: r.body._dev_token, senha: "novaSenha2" } });
+  assert.equal(r.status, 200);
+  r = await call("alfa", "/auth/eu");
+  assert.equal(r.status, 401, "redefinir a senha encerra as sessões abertas");
+  r = await call("alfa", "/auth/login", { metodo: "POST", dados: { portal: "paciente", email: `alfa${R}@teste.invalid`, senha: "novaSenha2" } });
+  assert.equal(r.status, 200);
+});
+
+test("07 · criação de agendamento", async () => {
+  ctx.dia = proximoDiaUtil(3);
+  let r = await call("alfa", `/paciente/horarios?profissional=breno&servico=consulta&data=${ctx.dia}`);
+  assert.equal(r.status, 200); assert.ok(r.body.horarios.length > 0);
+  ctx.hora = r.body.horarios[0];
+  r = await call("alfa", "/paciente/consultas", { metodo: "POST", dados: { profissional: "breno", servico: "consulta", data: ctx.dia, hora: ctx.hora } });
+  assert.equal(r.status, 200); ctx.consultaAlfa = r.body.id;
+  r = await call("beta", "/paciente/consultas", { metodo: "POST", dados: { profissional: "breno", servico: "consulta", data: ctx.dia, hora: ctx.hora } });
+  assert.equal(r.status, 409, "horário ocupado");
+  r = await call("beta", `/paciente/consultas/${ctx.consultaAlfa}/cancelar`, { metodo: "POST", dados: {} });
+  assert.equal(r.status, 404, "paciente não mexe na consulta de outro");
+  // agendamento pelo site com o paciente logado vai para a conta dele
+  r = await call("beta", BASE + "/clinica/api/agendar", { metodo: "POST", dados: { profissional: "valeria", servico: "consulta", data: proximoDiaUtil(4), hora: "09:00", nome: "Paciente Teste Beta", telefone: "31990000002", consentimento: true } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await call("beta", "/paciente/consultas");
+  assert.ok(r.body.consultas.some(c => c.profissional === "Valéria Dornelas"));
+  r = await call("breno", `/prof/agenda?de=${ctx.dia}&ate=${ctx.dia}`);
+  assert.ok(r.body.consultas.some(c => c.id === ctx.consultaAlfa));
+  r = await call("valeria", `/prof/agenda/${ctx.consultaAlfa}/status`, { metodo: "POST", dados: { status: "cancelada" } });
+  assert.equal(r.status, 403, "profissional não altera agenda de outro");
+});
+
+test("08 · registro de atendimento, finalização e adendo", async () => {
+  let r = await call("breno", "/prof/atendimentos", { metodo: "POST", dados: { paciente_id: ctx.alfa, data: ontem, hora: "10:00", servico: "consulta", consulta_id: ctx.consultaAlfa } });
+  assert.equal(r.status, 200); ctx.encAlfa = r.body.id;
+  r = await call("breno", `/prof/atendimentos/${ctx.encAlfa}`, { metodo: "PUT", dados: { dados: { motivo: "Teste de motivo", peso: "72,5", altura: 165, conduta: "Conduta teste" }, resumoPaciente: "Beber 2 L de água por dia.", liberar: true } });
+  assert.equal(r.status, 200);
+  r = await call("breno", `/prof/atendimentos/${ctx.encAlfa}`, { metodo: "PUT", dados: { dados: { peso: "abc" } } });
+  assert.equal(r.status, 400, "valida campos numéricos");
+  r = await call("breno", `/prof/atendimentos/${ctx.encAlfa}/finalizar`, { metodo: "POST", dados: {} });
+  assert.equal(r.status, 200);
+  r = await call("breno", `/prof/atendimentos/${ctx.encAlfa}`, { metodo: "PUT", dados: { dados: { motivo: "sobrescrever" } } });
+  assert.equal(r.status, 409, "registro finalizado não é sobrescrito");
+  r = await call("breno", `/prof/atendimentos/${ctx.encAlfa}/adendo`, { metodo: "POST", dados: { texto: "Correção: peso aferido com roupa." } });
+  assert.equal(r.status, 200);
+  r = await call("breno", `/prof/atendimentos/${ctx.encAlfa}`);
+  assert.equal(r.body.atendimento.dados.motivo, "Teste de motivo"); assert.equal(r.body.atendimento.adendos.length, 1);
+  r = await call("breno", "/prof/pacientes");
+  assert.ok(r.body.pacientes.some(p => p.id === ctx.alfa), "paciente aparece após atendimento");
+  assert.ok(!r.body.pacientes.some(p => p.id === ctx.beta), "paciente sem atendimento não aparece");
+  r = await call("breno", "/prof/painel");
+  assert.equal(r.body.indicadores.pacientesAtendidos, 1);
+});
+
+test("09 · histórico do paciente", async () => {
+  let r = await call("alfa", "/paciente/historico");
+  assert.equal(r.status, 200); assert.equal(r.body.historico.length, 1);
+  const h = r.body.historico[0];
+  assert.equal(h.orientacoes, "Beber 2 L de água por dia."); assert.equal(h.medidas.peso, 72.5);
+  assert.equal(JSON.stringify(r.body).includes("Conduta teste"), false, "paciente não vê anotações internas");
+  r = await call("beta", "/paciente/historico");
+  assert.equal(r.body.historico.length, 0);
+  r = await call("alfa", "/paciente/consultas");
+  assert.equal(r.body.consultas.find(c => c.id === ctx.consultaAlfa).status, "realizada");
+});
+
+test("10 · upload de documentos e links temporários", async () => {
+  const up = (quem, mime, corpo, extra = {}) => call(quem, "/prof/documentos", { metodo: "POST", corpo, headers: { "content-type": mime, "x-paciente": ctx.alfa, "x-titulo": encodeURIComponent("Plano alimentar"), "x-visibilidade": "paciente", ...extra } });
+  let r = await up("breno", "application/pdf", new TextEncoder().encode("<script>alert(1)</script>"));
+  assert.equal(r.status, 415, "conteúdo falso é recusado");
+  r = await up("breno", "text/html", pdf);
+  assert.equal(r.status, 415, "tipo não permitido");
+  r = await up("valeria", "application/pdf", pdf);
+  assert.equal(r.status, 403, "sem vínculo não envia");
+  r = await up("breno", "application/pdf", pdf);
+  assert.equal(r.status, 200); ctx.doc = r.body.id;
+  r = await call("alfa", "/paciente/documentos");
+  assert.equal(r.body.documentos.length, 1);
+  r = await call("alfa", `/documentos/${ctx.doc}/link`, { metodo: "POST", dados: {} });
+  assert.equal(r.status, 200);
+  const link = BASE + r.body.url;
+  let d = await call("beta", link);
+  assert.equal(d.status, 410, "link de outro usuário não abre");
+  d = await call("alfa", link);
+  assert.equal(d.status, 200); assert.equal(new TextDecoder().decode(d.body).slice(0, 5), "%PDF-");
+  assert.match(d.headers.get("content-security-policy") || "", /sandbox/);
+  d = await call("alfa", link);
+  assert.equal(d.status, 410, "link é de uso único");
+  for (const q of ["beta", "valeria", "admin"]) {
+    r = await call(q, `/documentos/${ctx.doc}/link`, { metodo: "POST", dados: {} });
+    assert.equal(r.status, 403, `${q} não acessa o documento`);
+  }
+});
+
+test("11 · controle de permissões (papéis e permissões individuais)", async () => {
+  let r = await call("alfa", "/prof/pacientes"); assert.equal(r.status, 403);
+  r = await call("alfa", "/admin/painel"); assert.equal(r.status, 403);
+  r = await call("breno", "/admin/pacientes"); assert.equal(r.status, 403);
+  r = await call("breno", `/admin/profissionais/${ctx.profs.breno.id}/permissoes`, { metodo: "POST", dados: { permissoes: ["documentos.enviar"] } });
+  assert.equal(r.status, 403, "profissional não altera as próprias permissões");
+  r = await call("admin", `/prof/pacientes/${ctx.alfa}`); assert.equal(r.status, 403, "admin não abre prontuário");
+  r = await call("admin", `/prof/atendimentos/${ctx.encAlfa}`); assert.equal(r.status, 403);
+  r = await call("admin", `/admin/profissionais/${ctx.profs.valeria.id}/permissoes`, { metodo: "POST", dados: { permissoes: ["agenda.editar"] } });
+  assert.equal(r.status, 200);
+  r = await call("valeria", "/prof/pacientes", { metodo: "POST", dados: { nome: "Paciente Presencial Teste", telefone: "31990000009", nascimento: "1985-01-01", autorizado: true } });
+  assert.equal(r.status, 403, "permissão retirada pelo admin é respeitada no servidor");
+  await call("admin", `/admin/profissionais/${ctx.profs.valeria.id}/permissoes`, { metodo: "POST", dados: { permissoes: ["documentos.enviar", "agenda.editar", "compartilhar.registros", "pacientes.cadastrar"] } });
+  // CSRF
+  r = await call("alfa", "/paciente/exclusao", { metodo: "POST", dados: {}, semCsrf: true }); assert.equal(r.status, 403);
+  r = await call("alfa", "/paciente/exclusao", { metodo: "POST", dados: {}, headers: { origin: "https://site-malicioso.example" } }); assert.equal(r.status, 403);
+});
+
+test("12 · bloqueio de acesso entre profissionais", async () => {
+  let r = await call("valeria", `/prof/pacientes/${ctx.alfa}`); assert.equal(r.status, 403);
+  r = await call("valeria", `/prof/atendimentos/${ctx.encAlfa}`); assert.equal(r.status, 403);
+  r = await call("viviane", `/prof/atendimentos/${ctx.encAlfa}/adendo`, { metodo: "POST", dados: { texto: "tentativa indevida" } }); assert.equal(r.status, 403);
+  r = await call("valeria", "/prof/pacientes"); assert.ok(!r.body.pacientes.some(p => p.id === ctx.alfa));
+  // compartilhamento formal com justificativa
+  r = await call("breno", `/prof/atendimentos/${ctx.encAlfa}/compartilhar`, { metodo: "POST", dados: { para: ctx.profs.valeria.id, justificativa: "curta", autorizado: true } });
+  assert.equal(r.status, 400);
+  r = await call("breno", `/prof/atendimentos/${ctx.encAlfa}/compartilhar`, { metodo: "POST", dados: { para: ctx.profs.valeria.id, justificativa: "Acompanhamento conjunto da gestação autorizado pela paciente.", autorizado: true } });
+  assert.equal(r.status, 200);
+  r = await call("valeria", `/prof/atendimentos/${ctx.encAlfa}`); assert.equal(r.status, 200, "compartilhado: leitura permitida");
+  r = await call("valeria", `/prof/atendimentos/${ctx.encAlfa}`, { metodo: "PUT", dados: { dados: {} } }); assert.equal(r.status, 403, "compartilhado não dá escrita");
+  r = await call("breno", `/prof/atendimentos/${ctx.encAlfa}`);
+  const sid = r.body.atendimento.compartilhamentos[0].id;
+  await call("breno", `/prof/atendimentos/${ctx.encAlfa}/revogar`, { metodo: "POST", dados: { compartilhamento: sid } });
+  r = await call("valeria", `/prof/atendimentos/${ctx.encAlfa}`); assert.equal(r.status, 403, "revogado: acesso cortado");
+  // psicanálise: confidencial e não compartilhável
+  r = await call("viviane", "/prof/pacientes/buscar", { metodo: "POST", dados: { termo: `beta${R}@teste.invalid` } });
+  assert.equal(r.body.resultados.length, 1); assert.equal(r.body.resultados[0].telefone, undefined);
+  r = await call("viviane", "/prof/atendimentos", { metodo: "POST", dados: { paciente_id: ctx.beta, data: ontem, servico: "psicanalise" } });
+  assert.equal(r.status, 403, "sem confirmar identidade não vincula");
+  r = await call("viviane", "/prof/atendimentos", { metodo: "POST", dados: { paciente_id: ctx.beta, data: ontem, servico: "psicanalise", identidadeConfirmada: true } });
+  assert.equal(r.status, 200); const encV = r.body.id;
+  await call("viviane", `/prof/atendimentos/${encV}`, { metodo: "PUT", dados: { dados: { registro: "Registro confidencial de teste." } } });
+  await call("viviane", `/prof/atendimentos/${encV}/finalizar`, { metodo: "POST", dados: {} });
+  r = await call("viviane", `/prof/atendimentos/${encV}/compartilhar`, { metodo: "POST", dados: { para: ctx.profs.breno.id, justificativa: "Tentativa de compartilhar sessão.", autorizado: true } });
+  assert.equal(r.status, 403);
+  r = await call("breno", `/prof/atendimentos/${encV}`); assert.equal(r.status, 403);
+  r = await call("beta", "/paciente/historico");
+  assert.equal(JSON.stringify(r.body).includes("confidencial de teste"), false);
+});
+
+test("13 · bloqueio de acesso entre pacientes", async () => {
+  let r = await call("beta", `/prof/pacientes/${ctx.alfa}`); assert.equal(r.status, 403);
+  r = await call("beta", `/admin/pacientes/${ctx.alfa}`); assert.equal(r.status, 403);
+  r = await call("beta", "/paciente/perfil"); assert.notEqual(r.body.perfil.email, `alfa${R}@teste.invalid`);
+  r = await call("beta", `/paciente/perfil?id=${ctx.alfa}`); assert.equal(r.body.perfil.nome, "Paciente Teste Beta", "id na URL é ignorado");
+  r = await call("beta", `/documentos/${ctx.doc}/link`, { metodo: "POST", dados: {} }); assert.equal(r.status, 403);
+});
+
+test("14 · auditoria", async () => {
+  const r = await call("admin", "/admin/auditoria");
+  assert.equal(r.status, 200);
+  const acoes = new Set(r.body.registros.map(x => x.acao));
+  for (const a of ["login", "login_falhou", "atendimento_criado", "atendimento_finalizado", "adendo_registrado", "prontuario_acesso_negado", "documento_baixado", "permissoes_alteradas", "registro_compartilhado", "sobrescrita_bloqueada"])
+    assert.ok(acoes.has(a), "falta na auditoria: " + a);
+  const tudo = JSON.stringify(r.body);
+  for (const segredo of ["senhaPac1", "novaSenha2", "SenhaAdmin1234", "Beber 2 L", "Conduta teste"]) assert.equal(tudo.includes(segredo), false, "auditoria não guarda senha nem conteúdo clínico");
+  const ac = await call("alfa", "/paciente/acessos");
+  assert.ok(ac.body.acessos.some(a => a.quem === "Breno Freitas"), "paciente vê quem acessou");
+});
+
+test("15 · logout, bloqueio por tentativas e suspensão", async () => {
+  let r = await call("beta", "/auth/logout", { metodo: "POST", dados: {} });
+  assert.equal(r.status, 200);
+  r = await call("beta", "/auth/eu"); assert.equal(r.status, 401);
+  for (let i = 0; i < 5; i++) await call("y", "/auth/login", { metodo: "POST", dados: { portal: "paciente", email: `beta${R}@teste.invalid`, senha: "errada" + i } });
+  r = await call("y", "/auth/login", { metodo: "POST", dados: { portal: "paciente", email: `beta${R}@teste.invalid`, senha: "senhaPac1" } });
+  assert.equal(r.status, 429, "conta bloqueada após 5 erros");
+  r = await call("admin", `/admin/pacientes/${ctx.alfa}/status`, { metodo: "POST", dados: { acao: "suspender" } });
+  assert.equal(r.status, 200);
+  r = await call("alfa", "/auth/eu"); assert.equal(r.status, 401, "suspensão derruba a sessão");
+  r = await call("alfa", "/auth/login", { metodo: "POST", dados: { portal: "paciente", email: `alfa${R}@teste.invalid`, senha: "novaSenha2" } });
+  assert.equal(r.status, 403);
+  r = await call("x", "/auth/eu", { headers: { cookie: "__Host-corpus_s=" + "A".repeat(43) } }); assert.equal(r.status, 401, "token forjado não vale");
+});
