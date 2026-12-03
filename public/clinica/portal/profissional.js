@@ -41,7 +41,7 @@ async function abrir(id, el, args) {
 // ================================================================== VISÃO GERAL
 async function inicio(el) {
   const d = await api("/prof/painel");
-  const hr = new Date().getHours(), saud = hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite";
+  const hr = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" })) % 24, saud = hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite";
   const ind = d.indicadores;
   shell.contadores("atendimentos", ind.pendentes);
   el.replaceChildren(
