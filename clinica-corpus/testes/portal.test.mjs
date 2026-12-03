@@ -60,6 +60,9 @@ test("02 · login administrativo e convite dos profissionais", async () => {
     assert.equal(r.status, 400, "sem e-mail não gera convite");
     r = await call("admin", `/admin/profissionais/${ctx.profs[s].id}`, { metodo: "PUT", dados: { email: `${s}${R}@corpus.invalid` } });
     assert.equal(r.status, 200);
+    const depois = (await call("admin", "/admin/profissionais")).body.profissionais.find(p => p.slug === s);
+    assert.equal(depois.registro, ctx.profs[s].registro, "editar só o e-mail não apaga o registro");
+    assert.equal(depois.foto, ctx.profs[s].foto, "editar só o e-mail não apaga a foto");
     r = await call("admin", `/admin/profissionais/${ctx.profs[s].id}/convite`, { metodo: "POST", dados: {} });
     assert.equal(r.status, 200); assert.match(r.body.link, /\/clinica\/profissional\/primeiro-acesso\/#t=/);
     const tok = tokenDe(r.body.link);

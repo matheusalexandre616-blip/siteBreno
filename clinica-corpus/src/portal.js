@@ -496,10 +496,13 @@ export class PortalDB extends DurableObject {
     const partes = this.q("SELECT data FROM document_chunks WHERE document_id=? ORDER BY idx", doc.id).map(r => new Uint8Array(r.data));
     const tudo = new Uint8Array(doc.size); let o = 0; for (const p of partes) { tudo.set(p, o); o += p.length; }
     this.audit(u, "documento_baixado", { tipo: "document", id: doc.id, paciente: doc.patient_id });
+    // PDF vai como download (o leitor de PDF do navegador não abre em modo isolado); imagens abrem isoladas
+    const pdf = doc.mime === "application/pdf";
+    const nome = (doc.title.normalize("NFD").replace(/[^\w .-]/g, "").trim().slice(0, 60) || "documento") + "." + DOC_TIPOS[doc.mime];
     return new Response(tudo, { headers: {
       "content-type": doc.mime, "content-length": String(doc.size), "cache-control": "no-store", "x-content-type-options": "nosniff",
       "content-security-policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox", "referrer-policy": "no-referrer",
-      "content-disposition": `inline; filename="documento.${DOC_TIPOS[doc.mime]}"`
+      "content-disposition": `${pdf ? "attachment" : "inline"}; filename="${nome}"`
     } });
   }
   docsPublicos(lista) { return lista.map(d => ({ id: d.id, titulo: d.title, tipo: DOC_TIPOS[d.mime], tamanho: d.size, data: d.created_at, visibilidade: d.visibility, atendimento: d.encounter_id, enviadoPor: this.prof(d.uploaded_by)?.nome || "" })); }
@@ -1015,12 +1018,13 @@ export class PortalDB extends DurableObject {
     if (mpr) {
       const p = this.prof(mpr[1]); if (!p) falha("nao_encontrado", 404);
       if (met === "PUT" && !mpr[2]) {
-        const email = txt(b.email, 200).toLowerCase();
+        // campo ausente = manter o valor atual (evita apagar registro, foto ou e-mail sem querer)
+        const email = b.email === undefined ? p.email : txt(b.email, 200).toLowerCase();
         if (email && !emailOk(email)) falha("dados_invalidos", 400, "E-mail inválido.");
         if (email && this.um("SELECT 1 FROM users WHERE email=? AND id<>?", email, p.id)) falha("email_usado", 409, "E-mail já usado por outra conta.");
         if (b.foto && !FOTOS.includes(b.foto)) falha("dados_invalidos");
         const nome = txt(b.nome, 100) || p.nome, esp = txt(b.especialidade, 80) || p.especialidade;
-        this.run("UPDATE professional_profiles SET full_name=?, specialty=?, registry=?, photo=?, institutional_email=?, areas=? WHERE user_id=?", nome, esp, txt(b.registro, 40) || null, b.foto || p.foto, email || null,
+        this.run("UPDATE professional_profiles SET full_name=?, specialty=?, registry=?, photo=?, institutional_email=?, areas=? WHERE user_id=?", nome, esp, b.registro === undefined ? (p.registro || null) : (txt(b.registro, 40) || null), b.foto === undefined ? p.foto : (b.foto || null), email || null,
           JSON.stringify((Array.isArray(b.areas) ? b.areas : p.areas).map(a => txt(a, 60)).filter(Boolean).slice(0, 10)), p.id);
         if (email && email !== p.email) { this.run("UPDATE users SET email=? WHERE id=?", email, p.id); this.run("DELETE FROM sessions WHERE user_id=?", p.id); }
         this.audit(u, "profissional_editado", { tipo: "user", id: p.id });
