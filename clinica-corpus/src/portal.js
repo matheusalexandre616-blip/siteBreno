@@ -140,6 +140,11 @@ export class PortalDB extends DurableObject {
       }
       this.sql.exec("INSERT INTO settings VALUES(?, 'true')", "provisorio_" + PROVISORIO.versao);
     }
+    // Pedido da clínica (2026-12-03): cadastros pelo site não esperam aprovação; libera os que estavam pendentes, uma vez
+    if (!this.um("SELECT 1 FROM settings WHERE key='autoaprovacao_v1'")) {
+      if (!this.cfg("aprovacao_manual", false)) this.sql.exec("UPDATE users SET status='active' WHERE role='patient' AND status='pending_approval' AND password_hash IS NOT NULL");
+      this.sql.exec("INSERT INTO settings VALUES('autoaprovacao_v1', 'true')");
+    }
   }
 
   // --------------------------------------------------------------- base
@@ -315,7 +320,7 @@ export class PortalDB extends DurableObject {
 
   // --------------------------------------------------------------- autenticação
   async login(b, ip) {
-    this.limite("login:" + ip, 20, 15 * 60e3);
+    this.limite("login:" + ip, 30, 15 * 60e3);
     const papel = { paciente: "patient", profissional: "professional", admin: "admin" }[b.portal];
     const email = txt(b.email, 200).toLowerCase();
     const usuario = semAcento(email).replace(/[^a-z]/g, "");
@@ -389,8 +394,10 @@ export class PortalDB extends DurableObject {
     if (!senhaOk(b.senha)) falha("senha_fraca");
     if (this.um("SELECT 1 FROM users WHERE email=?", d.email)) falha("email_usado", 409);
     if (d.cpf && this.um("SELECT 1 FROM patient_profiles WHERE cpf=?", d.cpf)) falha("dados_invalidos", 409, "Já existe cadastro com este CPF. Fale com a clínica.");
-    const id = uid(), comEmail = emailAtivo(this.env);
-    const status = comEmail ? "pending_verification" : "pending_approval";
+    const id = uid(), comEmail = emailAtivo(this.env), manual = this.cfg("aprovacao_manual", false);
+    // Cadastro liberado na hora (pedido da clínica). Com envio de e-mail ativo, confirma o e-mail antes;
+    // a administração pode ligar a aprovação manual em Configurações.
+    const status = comEmail ? "pending_verification" : manual ? "pending_approval" : "active";
     this.run("INSERT INTO users(id,role,email,password_hash,status,created_at) VALUES(?,?,?,?,?,?)", id, "patient", d.email, await hashSenha(b.senha), status, agora());
     this.gravarPaciente(id, d, "proprio");
     this.consentir(id, id, d.menor);
@@ -399,8 +406,9 @@ export class PortalDB extends DurableObject {
     const tok = await this.emitirToken(id, "verify_email", 48);
     if (comEmail) r.emailEnviado = await enviarEmail(this.env, { para: d.email, assunto: "Confirme seu cadastro · Clínica Corpus", titulo: "Confirme o seu e-mail",
       texto: `Olá, ${d.nome.split(" ")[0]}! Toque no botão para confirmar o seu cadastro na Área do Paciente da Clínica Corpus.`, botao: "Confirmar e-mail", link: this.link(origem, "/clinica/paciente/verificar/", tok) });
-    else for (const a of this.admins()) this.notificar(a.id, "Novo cadastro aguardando aprovação", d.nome, "pacientes");
+    else for (const a of this.admins()) this.notificar(a.id, status === "active" ? "Novo paciente cadastrado" : "Novo cadastro aguardando aprovação", d.nome, "pacientes");
     if (this.dev(origem)) r._dev_token = tok;
+    if (status === "active") { this.audit({ id, role: "patient" }, "login"); return json(r, 201, { "set-cookie": await this.abrirSessao({ id }) }); } // já entra logado
     return json(r, 201);
   }
 

@@ -559,3 +559,7 @@ html{scroll-behavior:smooth;scroll-padding-top:84px}
 .pac-portal{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:18px}
 .pac-portal-sec{font-weight:600;color:var(--b700);text-decoration:underline;text-underline-offset:3px}
 .pac-tx h2+p{color:var(--mudo)}
+.menu-area{display:inline-flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap}
+@media (min-width:1081px){.topo .menu a{white-space:nowrap}.menu-area{border:1.5px solid currentColor;border-radius:999px;padding:6px 12px}.topo.topo-tr .menu a.menu-area::after{display:none}}
+@media (min-width:1081px) and (max-width:1499px){.topo .menu a[href="#paciente"]{display:none}}
+.menu-area svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
