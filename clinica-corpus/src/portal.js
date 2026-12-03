@@ -22,6 +22,7 @@ import { MODELOS } from "../../public/clinica/portal/modelos.js";
 import { SCHEMA, ROLES, PERMISSOES_PROF, PERMISSOES_PADRAO } from "./portal-schema.js";
 import { hashSenha } from "./portal-cripto.js";
 import { ADMIN_SETUP } from "./portal-seed.js";
+import { PROVISORIO } from "./portal-provisorio.js";
 import { emailAtivo, enviarEmail } from "./portal-email.js";
 
 export const TERMO_VERSAO = "2026-12-03";
@@ -125,6 +126,20 @@ export class PortalDB extends DurableObject {
       this.sql.exec("INSERT INTO professional_profiles(user_id,slug,full_name,specialty,discipline,registry,photo,areas,permissions) VALUES(?,?,?,?,?,?,?,?,?)",
         id, p.id, p.nome, p.titulo, /psican/i.test(p.titulo) ? "psicanalise" : "nutricao", p.registro || null, p.foto, JSON.stringify(p.areas || []), JSON.stringify(PERMISSOES_PADRAO));
     }
+    // Migração: usuário de login (profissionais) e troca de senha obrigatória
+    const cols = this.q("PRAGMA table_info(users)").map(c => c.name);
+    if (!cols.includes("username")) this.sql.exec("ALTER TABLE users ADD COLUMN username TEXT");
+    if (!cols.includes("must_change")) this.sql.exec("ALTER TABLE users ADD COLUMN must_change INTEGER NOT NULL DEFAULT 0");
+    this.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_username ON users(username)");
+    for (const r of this.q("SELECT user_id, slug FROM professional_profiles")) this.sql.exec("UPDATE users SET username=? WHERE id=? AND username IS NULL", r.slug, r.user_id);
+    // Senha provisória pedida pela clínica: aplicada uma vez, só a quem não tem senha, com troca obrigatória
+    if (PROVISORIO && !this.um("SELECT 1 FROM settings WHERE key=?", "provisorio_" + PROVISORIO.versao)) {
+      for (const [slug, hash] of Object.entries(PROVISORIO.hashes)) {
+        const u = this.um("SELECT u.id FROM users u JOIN professional_profiles p ON p.user_id=u.id WHERE p.slug=? AND u.password_hash IS NULL AND u.status='invited'", slug);
+        if (u) this.sql.exec("UPDATE users SET password_hash=?, status='active', must_change=1 WHERE id=?", hash, u.id);
+      }
+      this.sql.exec("INSERT INTO settings VALUES(?, 'true')", "provisorio_" + PROVISORIO.versao);
+    }
   }
 
   // --------------------------------------------------------------- base
@@ -219,7 +234,7 @@ export class PortalDB extends DurableObject {
     return t;
   }
   eu(u) {
-    const base = { id: u.id, papel: u.role, email: u.email };
+    const base = { id: u.id, papel: u.role, email: u.email, usuario: u.username || null, trocarSenha: Boolean(u.must_change) };
     if (u.role === "professional") { const p = this.prof(u.id); return { ...base, profissional: p, nome: p.nome }; }
     if (u.role === "patient") { const p = this.um("SELECT full_name, is_minor, guardian_name FROM patient_profiles WHERE user_id=?", u.id); return { ...base, nome: p?.full_name || "", menor: Boolean(p?.is_minor), responsavel: p?.guardian_name || "" }; }
     return { ...base, nome: this.cfg("admin_nome:" + u.id, "Administração") };
@@ -285,6 +300,7 @@ export class PortalDB extends DurableObject {
     if (!u) falha("nao_autenticado", 401);
     if (rota === "/auth/eu" && met === "GET") return json(this.eu(u));
     if (rota === "/auth/senha" && met === "POST") return this.trocarSenha(u, b);
+    if (u.must_change) falha("troca_obrigatoria", 403, "Troque a senha provisória para continuar.");
     if (rota === "/notificacoes" && met === "GET")
       return json({ notificacoes: this.q("SELECT id, title titulo, body texto, section secao, read_at lida, created_at em FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 50", u.id) });
     if (rota === "/notificacoes/lidas" && met === "POST") { this.run("UPDATE notifications SET read_at=? WHERE user_id=? AND read_at IS NULL", agora(), u.id); return json({ ok: true }); }
@@ -302,7 +318,9 @@ export class PortalDB extends DurableObject {
     this.limite("login:" + ip, 20, 15 * 60e3);
     const papel = { paciente: "patient", profissional: "professional", admin: "admin" }[b.portal];
     const email = txt(b.email, 200).toLowerCase();
-    const u = papel && emailOk(email) ? this.um("SELECT * FROM users WHERE email=? AND role=?", email, papel) : null;
+    const usuario = semAcento(email).replace(/[^a-z]/g, "");
+    const u = !papel ? null : emailOk(email) ? this.um("SELECT * FROM users WHERE email=? AND role=?", email, papel)
+      : papel === "professional" && usuario.length >= 2 ? this.um("SELECT * FROM users WHERE username=? AND role=?", usuario, papel) : null;
     if (u && u.locked_until > Date.now()) { await confereSenha(b.senha, null); this.audit(u, "login_bloqueado", { resultado: "negado" }); falha("bloqueado", 429); }
     const ok = await confereSenha(b.senha, u?.password_hash);
     if (!u || !ok) {
@@ -325,7 +343,7 @@ export class PortalDB extends DurableObject {
     const min = u.role === "patient" ? 8 : u.role === "admin" ? 12 : 10;
     if (!senhaOk(b.nova, min)) falha("senha_fraca", 400, `A senha precisa ter pelo menos ${min} caracteres, com letras e números.`);
     if (b.nova === b.atual) falha("senha_fraca", 400, "A nova senha precisa ser diferente da atual.");
-    this.run("UPDATE users SET password_hash=? WHERE id=?", await hashSenha(b.nova), u.id);
+    this.run("UPDATE users SET password_hash=?, must_change=0 WHERE id=?", await hashSenha(b.nova), u.id);
     this.run("DELETE FROM sessions WHERE user_id=? AND token_hash<>?", u.id, u._sessao);
     this.audit(u, "senha_alterada");
     return json({ ok: true });
@@ -444,7 +462,7 @@ export class PortalDB extends DurableObject {
     }
     this.run("UPDATE auth_tokens SET used_at=? WHERE token_hash=?", agora(), t.token_hash);
     this.run(`UPDATE users SET email=?, password_hash=?, status=CASE WHEN status IN ('invited','no_access','pending_verification') THEN 'active' ELSE status END,
-      email_verified_at=COALESCE(email_verified_at, ?), failed_logins=0, locked_until=0 WHERE id=?`, email, await hashSenha(b.senha), agora(), u.id);
+      email_verified_at=COALESCE(email_verified_at, ?), failed_logins=0, locked_until=0, must_change=0 WHERE id=?`, email, await hashSenha(b.senha), agora(), u.id);
     this.run("DELETE FROM sessions WHERE user_id=?", u.id);
     this.audit(u, t.purpose === "invite" ? "primeiro_acesso_concluido" : "senha_redefinida", { tipo: "user", id: u.id, paciente: u.role === "patient" ? u.id : null });
     return json({ ok: true, papel: u.role, status: this.um("SELECT status FROM users WHERE id=?", u.id).status });

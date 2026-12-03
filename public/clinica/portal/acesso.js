@@ -61,17 +61,18 @@ const TELAS = {
   async login() {
     api("/auth/eu").then(eu => location.replace(destinoDe(eu.papel))).catch(() => {});
     let escolhido = null;
-    const email = h("input", { type: "email", name: "email", autocomplete: "username", inputmode: "email", required: true, maxlength: 200 });
-    const { f, aviso } = form([campo("E-mail", email), campo("Senha", senhaInput("senha")),
+    const prof = portal === "profissional";
+    const email = h("input", { type: prof ? "text" : "email", name: "email", autocomplete: "username", inputmode: "email", autocapitalize: "none", spellcheck: "false", required: true, maxlength: 200 });
+    const { f, aviso } = form([campo(prof ? "Usuário ou e-mail" : "E-mail", email), campo("Senha", senhaInput("senha")),
       h("div", { class: "ac-links" }, h("a", { href: `/clinica/${portal}/esqueci/` }, "Esqueci minha senha"))], "Entrar", async d => {
-      if (!d.email || !d.senha) throw new Error("Preencha e-mail e senha.");
+      if (!d.email || !d.senha) throw new Error(prof ? "Preencha usuário e senha." : "Preencha e-mail e senha.");
       const eu = await api("/auth/login", { metodo: "POST", dados: { portal, email: d.email, senha: d.senha } });
       location.replace(destinoDe(eu.papel));
     });
     if (params.get("sessao")) msg(aviso, "Por segurança, sua sessão foi encerrada. Entre novamente.", "info");
     const titulos = {
       paciente: ["Bem-vindo à sua área do paciente.", "Suas informações e seus atendimentos em um só lugar."],
-      profissional: ["Área do profissional", "Escolha a sua foto e entre com o seu e-mail institucional."],
+      profissional: ["Área do profissional", "Toque na sua foto e digite a sua senha."],
       admin: ["Administração", "Acesso restrito à gestão da Clínica Corpus."]
     }[portal];
     const partes = [h("h2", {}, titulos[0]), h("p", { class: "sub" }, titulos[1])];
@@ -84,7 +85,7 @@ const TELAS = {
           const b = h("button", { type: "button", class: "eq-op", "aria-pressed": "false", onclick: () => {
             escolhido = p; grade.querySelectorAll(".eq-op").forEach(x => x.setAttribute("aria-pressed", x === b));
             sel.hidden = false; sel.replaceChildren(h("img", { src: foto(p.foto), alt: "" }), h("div", {}, h("b", {}, p.nome), h("span", {}, [p.especialidade, p.registro].filter(Boolean).join(" · "))));
-            email.focus();
+            email.value = p.slug; f.querySelector("input[name=senha]")?.focus();
           } }, p.foto ? h("img", { src: foto(p.foto), alt: "", width: 58, height: 58 }) : h("span", { class: "av" }, p.nome[0]), h("b", {}, p.nome.split(" ")[0]), h("span", {}, p.especialidade));
           grade.append(b);
         }
@@ -92,7 +93,7 @@ const TELAS = {
     }
     partes.push(f);
     if (portal === "paciente") partes.push(h("div", { class: "ac-sep" }, "Ainda não tem conta?"), h("a", { class: "bt bt-lin bt-bloco", href: "/clinica/paciente/cadastro/" }, "Criar minha conta"));
-    if (portal === "profissional") partes.push(h("p", { class: "msg msg-info" }, ic("info"), h("span", {}, "Primeiro acesso? A administração da clínica envia um convite para você criar a sua senha.")));
+    if (portal === "profissional") partes.push(h("p", { class: "msg msg-info" }, ic("info"), h("span", {}, "Primeiro acesso? Use a senha provisória que a clínica passou. O sistema vai pedir para você criar a sua senha pessoal.")));
     moldura(partes);
   },
 
