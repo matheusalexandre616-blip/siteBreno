@@ -98,19 +98,23 @@ test("04 · cadastro de paciente, aprovação e verificação de e-mail", async 
   r = await call("x", "/auth/cadastro", { metodo: "POST", dados: { ...base, email: `alfa${R}@teste.invalid` } });
   assert.equal(r.status, 409, "e-mail duplicado");
   r = await call("alfa", "/auth/login", { metodo: "POST", dados: { portal: "paciente", email: `alfa${R}@teste.invalid`, senha: "senhaPac1" } });
-  assert.equal(r.status, 403, "cadastro pendente não entra");
+  assert.equal(r.status, 200, "sem e-mail configurado, o cadastro já entra liberado");
   r = await call("x", "/auth/verificar", { metodo: "POST", dados: { token: ctx.tokVerif } });
   assert.equal(r.status, 200); assert.equal(r.body.status, "active");
   r = await call("x", "/auth/verificar", { metodo: "POST", dados: { token: ctx.tokVerif } });
   assert.equal(r.status, 400, "token de verificação é de uso único");
-  // segundo paciente aprovado pelo admin
+  // segundo paciente com aprovação manual ligada pela administração
+  r = await call("admin", "/admin/config", { metodo: "PUT", dados: { aprovacaoManual: true } }); assert.equal(r.status, 200);
   r = await call("x", "/auth/cadastro", { metodo: "POST", dados: { ...base, nome: "Paciente Teste Beta", telefone: "31990000002", email: `beta${R}@teste.invalid` } });
   assert.equal(r.status, 201);
   r = await call("admin", "/admin/pacientes?status=pendente");
   const beta = r.body.pacientes.find(p => p.email === `beta${R}@teste.invalid`);
   assert.ok(beta); assert.equal(beta.alergias, undefined, "admin não recebe dados de saúde");
+  r = await call("beta", "/auth/login", { metodo: "POST", dados: { portal: "paciente", email: `beta${R}@teste.invalid`, senha: "senhaPac1" } });
+  assert.equal(r.status, 403, "com aprovação manual, cadastro pendente não entra");
   r = await call("admin", `/admin/pacientes/${beta.id}/status`, { metodo: "POST", dados: { acao: "aprovar" } });
   assert.equal(r.status, 200);
+  r = await call("admin", "/admin/config", { metodo: "PUT", dados: { aprovacaoManual: false } }); assert.equal(r.status, 200);
   for (const [k, e] of [["alfa", "alfa"], ["beta", "beta"]]) {
     r = await call(k, "/auth/login", { metodo: "POST", dados: { portal: "paciente", email: `${e}${R}@teste.invalid`, senha: "senhaPac1" } });
     assert.equal(r.status, 200);
@@ -308,7 +312,7 @@ test("15 · logout, bloqueio por tentativas e suspensão", async () => {
   r = await call("alfa", "/auth/eu"); assert.equal(r.status, 401, "suspensão derruba a sessão");
   r = await call("alfa", "/auth/login", { metodo: "POST", dados: { portal: "paciente", email: `alfa${R}@teste.invalid`, senha: "novaSenha2" } });
   assert.equal(r.status, 403);
-  r = await call("x", "/auth/eu", { headers: { cookie: "__Host-corpus_s=" + "A".repeat(43) } }); assert.equal(r.status, 401, "token forjado não vale");
+  r = await call("forjado", "/auth/eu", { headers: { cookie: "__Host-corpus_s=" + "A".repeat(43) } }); assert.equal(r.status, 401, "token forjado não vale");
 });
 
 test("16 · senha provisória do profissional: login pelo nome e troca obrigatória", async () => {

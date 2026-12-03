@@ -43,7 +43,7 @@ async function inicio(el) {
   const alertas = [
     i.aguardandoAprovacao ? h("a", { class: "item", href: "#pacientes", onclick: () => { FPA.status = "pendente"; } }, ic("alerta"), h("div", { class: "corpo" }, h("b", {}, `${i.aguardandoAprovacao} cadastro(s) aguardando aprovação`), h("span", { class: "meta" }, "Confira os dados e aprove ou recuse.")), ic("setad")) : null,
     i.pedidosExclusao ? h("a", { class: "item", href: "#pacientes", onclick: () => { FPA.status = "exclusao"; } }, ic("alerta"), h("div", { class: "corpo" }, h("b", {}, `${i.pedidosExclusao} pedido(s) de exclusão de dados`), h("span", { class: "meta" }, "Responda dentro do prazo legal (LGPD).")), ic("setad")) : null,
-    !d.email ? h("div", { class: "item" }, ic("info"), h("div", { class: "corpo" }, h("b", {}, "Envio de e-mail desligado"), h("span", { class: "meta" }, "Sem e-mail, novos cadastros aguardam a sua aprovação e links de senha são gerados por aqui."))) : null
+    !d.email ? h("div", { class: "item" }, ic("info"), h("div", { class: "corpo" }, h("b", {}, "Envio de e-mail desligado"), h("span", { class: "meta" }, "Sem e-mail, os links de nova senha são gerados por aqui. Novos cadastros entram liberados (a não ser que a aprovação manual esteja ligada em Configurações)."))) : null
   ].filter(Boolean);
   el.replaceChildren(
     cabecalho("Painel da clínica", "Indicadores de operação. O conteúdo dos prontuários não aparece aqui."),
@@ -275,8 +275,8 @@ async function config(el) {
   el.replaceChildren(cabecalho("Configurações", "Regras de acesso e equipe administrativa."),
     h("div", { class: "grade g-2" },
       card("Cadastro de pacientes", "users", h("div", {},
-        h("label", { class: "check" }, aprov, h("span", {}, "Aprovar manualmente todo novo cadastro feito pelo site")),
-        h("p", { class: "rot" }, c.email ? "Envio de e-mail ativo: o paciente confirma o e-mail antes de entrar." : "Envio de e-mail desligado: todo cadastro pelo site espera a sua aprovação, mesmo com a opção acima desmarcada."),
+        h("label", { class: "check" }, aprov, h("span", {}, "Aprovar manualmente todo novo cadastro feito pelo site (desligado: o paciente entra na hora)")),
+        h("p", { class: "rot" }, c.email ? "Envio de e-mail ativo: o paciente confirma o e-mail antes de entrar." : "Com a opção desmarcada, o paciente que se cadastra já entra na Área do Paciente na hora."),
         h("p", { class: "rot" }, `Versão dos termos aceitos no cadastro: ${c.termo}`))),
       card("Sessões e segurança", "cadeado", h("dl", { class: "reg-campos" },
         h("div", {}, h("dt", {}, "Paciente inativo"), h("dd", {}, `Sai sozinho após ${c.sessao.pacienteMin} minutos`)),

@@ -146,7 +146,8 @@ const TELAS = {
       const r = await api("/auth/cadastro", { metodo: "POST", dados: { nome: d.nome, nascimento: d.nascimento, telefone: soDigitos(d.telefone), cpf: soDigitos(d.cpf), email: d.email, senha: d.senha, aceite: true, site: d.site,
         aceiteResponsavel: menor, responsavel: menor ? { nome: d.resp_nome, cpf: soDigitos(d.resp_cpf), parentesco: d.resp_parentesco, telefone: soDigitos(d.resp_tel) } : undefined } });
       if (r.status === "pending_verification") sucesso("Confirme o seu e-mail", `Enviamos um link de confirmação para ${d.email}. Abra o e-mail e toque em "Confirmar e-mail" para ativar a sua conta.`, "Ir para o login", "/clinica/paciente/login/");
-      else sucesso("Cadastro recebido!", "A equipe da Clínica Corpus vai conferir os seus dados e liberar o acesso. Você recebe a confirmação pelo WhatsApp. Depois, é só entrar com o seu e-mail e senha.", "Ir para o login", "/clinica/paciente/login/");
+      else if (r.status === "active") { sucesso("Conta criada!", "Bem-vindo(a) à Área do Paciente da Clínica Corpus. Estamos abrindo a sua área…", "Entrar na minha área", "/clinica/paciente/dashboard/"); setTimeout(() => location.replace("/clinica/paciente/dashboard/"), 1500); }
+      else sucesso("Cadastro recebido!", "A equipe da Clínica Corpus vai conferir os seus dados e liberar o acesso. Depois, é só entrar com o seu e-mail e senha.", "Ir para o login", "/clinica/paciente/login/");
     });
     f.addEventListener("input", () => { passo[1].className = f.elements.email.value ? "on" : ""; passo[2].className = f.elements.aceite.checked ? "on" : ""; });
     moldura([h("h2", {}, "Criar minha conta"), h("p", { class: "sub" }, "Só o essencial agora. Informações de saúde você completa depois, com calma, na sua área."), f,
