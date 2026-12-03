@@ -64,7 +64,7 @@ test("02 · login administrativo e convite dos profissionais", async () => {
     assert.equal(depois.registro, ctx.profs[s].registro, "editar só o e-mail não apaga o registro");
     assert.equal(depois.foto, ctx.profs[s].foto, "editar só o e-mail não apaga a foto");
     r = await call("admin", `/admin/profissionais/${ctx.profs[s].id}/convite`, { metodo: "POST", dados: {} });
-    assert.equal(r.status, 200); assert.match(r.body.link, /\/clinica\/profissional\/primeiro-acesso\/#t=/);
+    assert.equal(r.status, 200); assert.match(r.body.link, /\/clinica\/profissional\/(primeiro-acesso|redefinir)\/#t=/);
     const tok = tokenDe(r.body.link);
     const info = await call("x", "/auth/token", { metodo: "POST", dados: { token: tok } });
     assert.equal(info.body.papel, "professional");
@@ -309,4 +309,20 @@ test("15 · logout, bloqueio por tentativas e suspensão", async () => {
   r = await call("alfa", "/auth/login", { metodo: "POST", dados: { portal: "paciente", email: `alfa${R}@teste.invalid`, senha: "novaSenha2" } });
   assert.equal(r.status, 403);
   r = await call("x", "/auth/eu", { headers: { cookie: "__Host-corpus_s=" + "A".repeat(43) } }); assert.equal(r.status, 401, "token forjado não vale");
+});
+
+test("16 · senha provisória do profissional: login pelo nome e troca obrigatória", async () => {
+  let r = await call("rob", "/auth/login", { metodo: "POST", dados: { portal: "profissional", email: "roberta", senha: "123456" } });
+  assert.equal(r.status, 200); assert.equal(r.body.trocarSenha, true);
+  r = await call("rob", "/prof/painel"); assert.equal(r.status, 403, "nada funciona antes de trocar a senha");
+  r = await call("rob", "/prof/pacientes"); assert.equal(r.status, 403);
+  r = await call("rob", "/auth/senha", { metodo: "POST", dados: { atual: "123456", nova: "123456" } }); assert.equal(r.status, 400);
+  r = await call("rob", "/auth/senha", { metodo: "POST", dados: { atual: "123456", nova: "RobertaNova2026" } }); assert.equal(r.status, 200);
+  r = await call("rob", "/prof/painel"); assert.equal(r.status, 200);
+  r = await call("y", "/auth/login", { metodo: "POST", dados: { portal: "profissional", email: "roberta", senha: "123456" } });
+  assert.equal(r.status, 401, "senha provisória deixa de valer");
+  r = await call("y", "/auth/login", { metodo: "POST", dados: { portal: "paciente", email: "roberta", senha: "RobertaNova2026" } });
+  assert.equal(r.status, 401, "login pelo nome só no portal do profissional");
+  r = await call("y", "/auth/login", { metodo: "POST", dados: { portal: "profissional", email: "breno", senha: "123456" } });
+  assert.equal(r.status, 401, "quem já criou a senha pelo convite não recebe a provisória");
 });

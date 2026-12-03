@@ -197,6 +197,7 @@ export async function exigirSessao(papel, portal) {
   try {
     const eu = await api("/auth/eu");
     if (eu.papel !== papel) { location.replace(destinoDe(eu.papel)); return null; }
+    if (eu.trocarSenha) { await trocaObrigatoria(portal); return null; }
     return eu;
   } catch { location.replace(`/clinica/${portal}/login/?sessao=1`); return null; }
 }
@@ -309,5 +310,23 @@ export async function trocarSenha() {
     if (d.nova !== d.rep) return msg(aviso, "As senhas novas não são iguais.");
     try { await enviando(f.querySelector("[type=submit]"), () => api("/auth/senha", { metodo: "POST", dados: { atual: d.atual, nova: d.nova } })); m.fechar(); toast("Senha alterada."); }
     catch (err) { msg(aviso, err.message); }
+  });
+}
+
+// senha provisória: a pessoa só usa o sistema depois de criar a senha pessoal
+function trocaObrigatoria(portal) {
+  return new Promise(() => {
+    document.getElementById("app").replaceChildren(h("div", { class: "carregando-tela" }, h("img", { src: "/clinica/img/logo-corpus.svg", alt: "Clínica Corpus" })));
+    const aviso = h("div");
+    const f = h("form", {}, aviso, campo("Senha provisória", senhaInput("atual")), campo("Nova senha pessoal", senhaInput("nova", "new-password", true), "Pelo menos 10 caracteres, com letras e números. Não use a senha provisória."),
+      campo("Repita a nova senha", h("input", { type: "password", name: "rep", autocomplete: "new-password", required: true })),
+      h("div", { class: "modal-acoes" }, h("button", { type: "button", class: "bt bt-ghost", onclick: () => sair(portal) }, "Sair"), h("button", { class: "bt bt-pri", type: "submit" }, "Salvar e entrar")));
+    modal("Crie a sua senha pessoal", "Por segurança, a senha provisória precisa ser trocada antes de usar o sistema.", f, { fechavel: false });
+    f.addEventListener("submit", async e => {
+      e.preventDefault(); const d = valores(f);
+      if (d.nova !== d.rep) return msg(aviso, "As senhas novas não são iguais.");
+      try { await enviando(f.querySelector("[type=submit]"), () => api("/auth/senha", { metodo: "POST", dados: { atual: d.atual, nova: d.nova } })); location.reload(); }
+      catch (err) { if (err.status === 401 && err.codigo === "nao_autenticado") return location.replace(`/clinica/${portal}/login/?sessao=1`); msg(aviso, err.message); }
+    });
   });
 }
