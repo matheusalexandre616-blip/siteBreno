@@ -254,9 +254,9 @@ document.addEventListener("click", e => {
   const v = e.target.closest("[data-ir]"); if (v) { if (v.dataset.ir === "1") { st.servPend = null; filtrarProfs(null); } return etapa(Number(v.dataset.ir)); }
   if (e.target.closest(".js-emp")) st.emprecard = true;
   if (e.target.closest(".js-plano")) st.plano = true;
-  if (e.target.closest('[data-pac="retorno"]')) {
+  if (e.target.closest('[data-pac="consulta"]')) {
     st.paciente = true;
-    return irAgenda({ ids: PROFISSIONAIS.map(p => p.id), serv: "retorno", obs: "Já sou paciente: retorno.", titulo: "Retorno: com quem é o seu acompanhamento?" });
+    return irAgenda({ ids: PROFISSIONAIS.map(p => p.id), serv: "consulta", obs: "Já sou paciente: nova consulta.", titulo: "Nova consulta: com quem você quer agendar?" });
   }
 });
 
@@ -419,6 +419,7 @@ function aoRolar2() {
   const r = agdSec.getBoundingClientRect();
   const naAgenda = r.top < innerHeight * .6 && r.bottom > innerHeight * .3;
   if (barra) barra.classList.toggle("on", scrollY > heroEl.offsetHeight * .7 && !naAgenda);
+  const zf = document.querySelector(".zap-flut"); if (zf) zf.classList.toggle("depois-topo", scrollY > heroEl.offsetHeight * .7);
 }
 addEventListener("scroll", aoRolar2, { passive: true }); aoRolar2();
 
