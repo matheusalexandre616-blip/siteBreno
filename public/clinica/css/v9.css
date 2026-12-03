@@ -547,3 +547,12 @@ html{scroll-behavior:smooth;scroll-padding-top:84px}
   .ap span{-webkit-line-clamp:1}
 }
 #agd{scroll-margin-top:16px}
+
+/* Instagram fixo, empilhado acima do WhatsApp */
+.ig-flut{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:40;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;color:#fff;background:radial-gradient(circle at 30% 107%,#FDF497 0%,#FDF497 5%,#FD5949 45%,#D6249F 60%,#285AEB 90%);box-shadow:0 12px 26px -8px rgba(214,36,159,.6);transition:transform .25s var(--ease),box-shadow .25s,opacity .3s var(--ease)}
+.ig-flut:hover{transform:translateY(-2px);box-shadow:0 16px 32px -8px rgba(214,36,159,.75)}
+.ig-flut svg{width:26px;height:26px}
+@media (max-width:767px){
+  .ig-flut{right:20px;bottom:calc(86px + env(safe-area-inset-bottom));width:50px;height:50px;z-index:46;opacity:0;transform:scale(.6) translateY(20px);pointer-events:none}
+  .ig-flut.depois-topo{opacity:1;transform:none;pointer-events:auto}
+}

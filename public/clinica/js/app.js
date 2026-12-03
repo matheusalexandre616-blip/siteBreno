@@ -425,7 +425,7 @@ function aoRolar2() {
   const r = agdSec.getBoundingClientRect();
   const naAgenda = r.top < innerHeight * .6 && r.bottom > innerHeight * .3;
   if (barra) barra.classList.toggle("on", scrollY > heroEl.offsetHeight * .7 && !naAgenda);
-  const zf = document.querySelector(".zap-flut"); if (zf) zf.classList.toggle("depois-topo", scrollY > heroEl.offsetHeight * .7 && !naAgenda);
+  $$(".zap-flut, .ig-flut").forEach(el => el.classList.toggle("depois-topo", scrollY > heroEl.offsetHeight * .7 && !naAgenda));
 }
 addEventListener("scroll", aoRolar2, { passive: true }); aoRolar2();
 
