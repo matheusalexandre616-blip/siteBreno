@@ -23,7 +23,7 @@ const sessao = e => { if (e.status === 401) { location.replace("/clinica/admin/l
 
 (async () => {
   EU = await exigirSessao("admin", "admin"); if (!EU) return;
-  shell = montarShell({ ambiente: "admin", portal: "admin", eu: EU, itens: ITENS, celular: ["inicio", "pacientes", "profissionais", "agenda", "config"], tag: "Administração", aoNavegar: abrir });
+  shell = montarShell({ ambiente: "admin", portal: "admin", eu: EU, itens: ITENS, celular: ["inicio", "pacientes", "agenda", "profissionais"], tag: "Administração", aoNavegar: abrir });
 })();
 
 async function abrir(id, el, args) {

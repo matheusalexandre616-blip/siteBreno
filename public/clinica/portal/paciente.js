@@ -1,5 +1,6 @@
 // CORPUS CONNECT · Portal do paciente (simples, acolhedor e intuitivo)
-import { api, h, ic, foto, primeiro, dataBR, dataHoraBR, dataExtenso, mesCurto, telBR, hoje, somaDias, tamanho, numBR, etqStatus, toast, msg, enviando, modal, confirmar,
+import { CATEGORIAS_DOC } from "/clinica/portal/modelos.js";
+import { API, api, h, ic, foto, iniciais, primeiro, dataBR, dataHoraBR, dataExtenso, mesCurto, telBR, hoje, somaDias, tamanho, numBR, etqStatus, toast, msg, enviando, modal, confirmar,
   campo, senhaInput, valores, soDigitos, mascaraTel, mascaraCpf, cpfValido, vazio, grafico, exigirSessao, montarShell, cabecalho, card, abrirDocumento, protegido, trocarSenha } from "/clinica/portal/nucleo.js";
 
 const ZAP = "https://wa.me/5531971694311?text=" + encodeURIComponent("Olá! Sou paciente da Clínica Corpus e preciso de ajuda.");
@@ -27,7 +28,7 @@ const P = fn => protegido("paciente", fn);
 
 (async () => {
   EU = await exigirSessao("patient", "paciente"); if (!EU) return;
-  shell = montarShell({ ambiente: "pac", portal: "paciente", eu: EU, itens: ITENS, celular: ["inicio", "consultas", "historico", "documentos", "perfil"], tag: "Área do Paciente", aoNavegar: abrir });
+  shell = montarShell({ ambiente: "pac", portal: "paciente", eu: EU, itens: ITENS, celular: ["inicio", "consultas", "historico", "documentos"], tag: "Área do Paciente", aoNavegar: abrir });
 })();
 
 async function abrir(id, el) {
@@ -36,38 +37,90 @@ async function abrir(id, el) {
 }
 
 // ------------------------------------------------------------------ início
+const ATIVAS = ["agendada", "confirmada", "reagendamento_solicitado"];
+const fotoEu = p => p.foto ? h("img", { class: "hero-foto", src: `${API}/paciente/foto?v=${encodeURIComponent(p.foto)}`, alt: "" }) : h("span", { class: "hero-foto av av-bege" }, iniciais(p.nome));
 async function inicio(el) {
-  PAINEL = await api("/paciente/painel");
-  const d = PAINEL, p = d.perfil;
-  const prox = d.proxima;
-  const infos = h("div", { class: "grade g-4 mb" },
-    h("div", { class: "card info-card" }, h("div", { class: "ic" }, ic("calok")), h("span", { class: "rot" }, "Próxima consulta"),
-      prox ? [h("b", {}, `${dataBR(prox.data)} às ${prox.hora}`), h("span", {}, `${prox.servico} · ${prox.profissional}`), etqStatus(prox.status)] : [h("b", {}, "Nenhuma agendada"), h("a", { href: "#consultas" }, "Agendar agora")]),
-    h("div", { class: "card info-card" }, h("div", { class: "ic" }, ic("hist")), h("span", { class: "rot" }, "Último atendimento"),
-      d.ultimo ? [h("b", {}, dataBR(d.ultimo.data)), h("span", {}, `${d.ultimo.servico} · ${d.ultimo.profissional}`)] : [h("b", {}, "Ainda não há"), h("span", {}, "Aparece aqui depois da primeira consulta.")]),
-    h("div", { class: "card info-card" }, h("div", { class: "ic" }, ic("equipe")), h("span", { class: "rot" }, "Profissional responsável"),
-      d.responsavel ? h("div", { class: "prof" }, d.responsavel.foto ? h("img", { src: foto(d.responsavel.foto), alt: "" }) : null, h("div", {}, h("b", {}, d.responsavel.nome), h("span", {}, [d.responsavel.especialidade, d.responsavel.registro].filter(Boolean).join(" · "))))
-        : [h("b", {}, "A definir"), h("span", {}, "Definido no seu primeiro agendamento.")]),
-    h("div", { class: "card info-card" }, h("div", { class: "ic" }, ic("docs")), h("span", { class: "rot" }, "Documentos disponíveis"),
-      h("b", {}, String(d.documentos)), h("a", { href: "#documentos" }, d.documentos ? "Ver documentos" : "Nenhum por enquanto")));
-
-  const hist = await api("/paciente/historico");
-  const orient = hist.historico.filter(x => x.orientacoes).slice(0, 3);
+  const [painel, hist, cons, notif] = await Promise.all([api("/paciente/painel"), api("/paciente/historico"), api("/paciente/consultas"), api("/notificacoes").catch(() => ({ notificacoes: [] }))]);
+  PAINEL = painel;
+  const d = PAINEL, p = d.perfil, prox = d.proxima;
+  const hr = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" })) % 24, saud = hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite";
+  // próxima consulta em destaque
+  const destaque = prox ? h("section", { class: "card prox-consulta" },
+      h("div", { class: "pc-topo" }, h("span", { class: "rot" }, "Sua próxima consulta"), etqStatus(prox.status)),
+      h("div", { class: "pc-corpo" },
+        h("div", { class: "pc-data" }, h("small", {}, mesCurto(prox.data)), h("b", {}, prox.data.slice(8)), h("span", {}, prox.hora)),
+        h("div", { class: "pc-prof" }, prox.foto ? h("img", { src: foto(prox.foto), alt: "" }) : null,
+          h("div", {}, h("b", {}, prox.profissional), h("span", {}, prox.especialidade), h("span", { class: "meta" }, `${prox.servico} · ${dataExtenso(prox.data)}`)))),
+      h("div", { class: "acoes" }, h("button", { class: "bt bt-pri", onclick: () => verConsulta(prox) }, ic("olho"), "Visualizar consulta"),
+        h("a", { class: "bt bt-lin", href: ZAP, target: "_blank", rel: "noopener" }, ic("zap"), "Falar com a clínica")))
+    : h("section", { class: "card prox-consulta vazia" }, h("span", { class: "rot" }, "Sua próxima consulta"),
+      vazio("cal", "Nenhuma consulta marcada", "Escolha o profissional, o dia e o horário em poucos toques.", h("button", { class: "bt bt-pri", onclick: () => agendar() }, ic("mais"), "Agendar consulta")));
+  // atalhos
+  const atalho = (icone, rot, sub, acao) => h(typeof acao === "string" ? "a" : "button", { class: "atalho", href: typeof acao === "string" ? acao : null, onclick: typeof acao === "function" ? acao : null, type: typeof acao === "function" ? "button" : null },
+    h("span", { class: "ic" }, ic(icone)), h("b", {}, rot), h("small", {}, sub));
+  const atalhos = h("div", { class: "atalhos mb" },
+    atalho("calok", d.ultimo ? "Agendar retorno" : "Agendar consulta", "Escolha dia e horário", () => agendar()),
+    atalho("docs", "Meus documentos", d.documentos ? `${d.documentos} disponível(is)` : "Exames e orientações", "#documentos"),
+    atalho("hist", "Meu histórico", hist.historico.length ? `${hist.historico.length} atendimento(s)` : "Seus atendimentos", "#historico"),
+    atalho("equipe", "Meus profissionais", "Quem cuida de você", "#profissionais"));
+  // linha do tempo: consultas e atendimentos, do mais recente ao mais antigo
+  const eventos = [
+    ...cons.consultas.filter(c => c.status !== "realizada").map(c => ({ data: c.data, hora: c.hora, tipo: ATIVAS.includes(c.status) && c.data >= hoje() ? "futuro" : c.status === "cancelada" ? "cancelado" : "consulta",
+      titulo: c.servico, sub: c.profissional, etq: etqStatus(c.status), acao: () => verConsulta(c) })),
+    ...hist.historico.map(x => ({ data: x.data, hora: x.hora || "", tipo: "realizado", titulo: x.servico, sub: x.profissional, etq: h("span", { class: "etq etq-cinza" }, "Realizado"), href: "#historico" }))
+  ].sort((x, y) => (y.data + y.hora).localeCompare(x.data + x.hora)).slice(0, 6);
+  const linhaTempo = eventos.length ? h("ol", { class: "tl" }, eventos.map(e => h("li", { class: "tl-" + e.tipo },
+    h(e.href ? "a" : "button", { class: "tl-item", href: e.href || null, type: e.href ? null : "button", onclick: e.acao || null },
+      h("span", { class: "tl-data" }, dataBR(e.data).slice(0, 5)), h("span", { class: "tl-tx" }, h("b", {}, e.titulo), h("small", {}, [e.sub, e.hora].filter(Boolean).join(" · "))), e.etq))))
+    : vazio("hist", "Sua jornada começa aqui", "Consultas e atendimentos aparecem nesta linha do tempo.");
+  const orient = hist.historico.filter(x => x.orientacoes).slice(0, 2);
+  const avisos = notif.notificacoes.slice(0, 3);
   el.replaceChildren(
     h("section", { class: "hero-pac" },
-      h("p", { class: "tag" }, "Área exclusiva"),
-      h("h2", {}, `Olá, ${primeiro(p.nome)}`),
-      h("p", {}, "Bem-vindo à sua área exclusiva da Clínica Corpus."),
-      p.menor && p.responsavel ? h("p", {}, `Conta acompanhada por ${p.responsavel.nome} (${p.responsavel.parentesco}).`) : null,
-      h("div", { class: "acoes" }, h("button", { class: "bt bt-pri", onclick: () => agendar() }, ic("mais"), "Agendar consulta"), h("a", { class: "bt bt-lin", href: ZAP, target: "_blank", rel: "noopener" }, ic("zap"), "Falar com a clínica"))),
-    infos,
-    h("div", { class: "grade g-21" },
-      card("Orientações recentes", "chat", orient.length ? h("ul", { class: "lista" }, orient.map(o => h("li", { class: "item" }, o.foto ? h("img", { class: "ft", src: foto(o.foto), alt: "" }) : null,
-        h("div", { class: "corpo" }, h("b", {}, o.profissional), h("span", { class: "meta" }, `${dataBR(o.data)} · ${o.servico}`), h("p", { class: "pre" }, o.orientacoes)))))
-        : vazio("chat", "Sem orientações ainda", "Quando o seu profissional liberar orientações de um atendimento, elas aparecem aqui."), h("a", { href: "#historico", class: "bt bt-ghost bt-sm" }, "Ver histórico")),
-      card("Minha evolução", "grafico", grafico(hist.medidas) || vazio("grafico", "Sem medidas ainda", "Peso e composição corporal registrados nas consultas formam o seu gráfico aqui."))));
-  el.querySelectorAll(".pre").forEach(x => { x.style.whiteSpace = "pre-wrap"; x.style.marginTop = "6px"; });
+      h("div", { class: "hero-l" }, fotoEu(p),
+        h("div", {}, h("p", { class: "tag" }, "Área do Paciente"), h("h2", {}, `${saud}, ${primeiro(p.nome)}`),
+          h("p", {}, prox ? `Sua próxima consulta é ${prox.data === hoje() ? "hoje" : "em " + dataBR(prox.data)} às ${prox.hora}.` : "Bem-vindo à sua área exclusiva da Clínica Corpus."),
+          p.menor && p.responsavel ? h("p", {}, `Conta acompanhada por ${p.responsavel.nome} (${p.responsavel.parentesco}).`) : null)),
+      p.foto ? null : h("a", { class: "bt bt-vidro bt-sm", href: "#perfil" }, ic("user"), "Adicionar foto")),
+    h("div", { class: "grade g-21 mb alinha-topo" }, destaque,
+      card("Avisos", "sino", avisos.length ? h("ul", { class: "lista" }, avisos.map(n => h("li", {}, h("a", { class: "item" + (n.lida ? "" : " branco"), href: n.secao ? "#" + n.secao : "#notificacoes" },
+        h("div", { class: "corpo" }, h("b", {}, n.titulo), n.texto ? h("span", { class: "meta" }, n.texto) : null), n.lida ? null : h("span", { class: "etq" }, "Nova")))))
+        : vazio("sino", "Nenhum aviso", "Confirmações, documentos e novidades aparecem aqui."), h("a", { href: "#notificacoes", class: "bt bt-ghost bt-sm" }, "Ver todos"))),
+    atalhos,
+    h("div", { class: "grade g-21 alinha-topo" + (hist.medidas.length > 1 ? " mb" : "") },
+      card("Minha linha do tempo", "hist", linhaTempo, h("a", { href: "#consultas", class: "bt bt-ghost bt-sm" }, "Consultas")),
+        card("Orientações recentes", "chat", orient.length ? h("ul", { class: "lista" }, orient.map(o => h("li", { class: "item" }, o.foto ? h("img", { class: "ft", src: foto(o.foto), alt: "" }) : null,
+          h("div", { class: "corpo" }, h("b", {}, o.profissional), h("span", { class: "meta" }, `${dataBR(o.data)} · ${o.servico}`), h("p", { class: "pre" }, o.orientacoes)))))
+          : vazio("chat", "Sem orientações ainda", "Quando o seu profissional liberar orientações de um atendimento, elas aparecem aqui."), h("a", { href: "#historico", class: "bt bt-ghost bt-sm" }, "Histórico"))),
+    hist.medidas.length > 1 ? card("Minha evolução", "grafico", grafico(hist.medidas)) : null);
 }
+
+// detalhes de uma consulta (com ações quando ainda está ativa)
+function verConsulta(c) {
+  const ativa = ATIVAS.includes(c.status) && c.data >= hoje();
+  const m = modal(c.servico, `${dataExtenso(c.data)}, às ${c.hora} · ${c.duracao} minutos`, h("div", {},
+    h("div", { class: "item mb" }, c.foto ? h("img", { class: "ft", src: foto(c.foto), alt: "" }) : null, h("div", { class: "corpo" }, h("b", {}, c.profissional), h("span", { class: "meta" }, c.especialidade)), etqStatus(c.status)),
+    h("dl", { class: "reg-campos" },
+      h("div", {}, h("dt", {}, "Local"), h("dd", {}, "Clínica Corpus · Rua Doutor Chassim, 395, Centro, Sete Lagoas/MG")),
+      h("div", {}, h("dt", {}, "Pagamento"), h("dd", {}, "Dinheiro, Pix, cartão de crédito ou débito. Plano de saúde tem 50% de desconto.")),
+      c.notas ? h("div", {}, h("dt", {}, "Observações"), h("dd", {}, c.notas)) : null),
+    h("div", { class: "modal-acoes" },
+      ativa && c.status !== "reagendamento_solicitado" ? h("button", { class: "bt bt-lin", onclick: () => { m.fechar(); mudarConsulta(c, "reagendar"); } }, "Pedir reagendamento") : null,
+      ativa ? h("button", { class: "bt bt-perigo", onclick: () => { m.fechar(); mudarConsulta(c, "cancelar"); } }, "Cancelar consulta") : null,
+      h("a", { class: "bt bt-pri", href: ZAP, target: "_blank", rel: "noopener" }, ic("zap"), "WhatsApp da clínica"))));
+}
+const mudarConsulta = (c, acao) => P(async () => {
+  const motivo = h("input", { maxlength: 200, placeholder: "Opcional" });
+  const ok = await new Promise(res => {
+    const m = modal(acao === "cancelar" ? "Cancelar consulta?" : "Pedir reagendamento?", `${c.servico} com ${c.profissional}, ${dataBR(c.data)} às ${c.hora}.`,
+      h("div", {}, campo("Motivo", motivo), h("div", { class: "modal-acoes" }, h("button", { class: "bt bt-lin", onclick: () => { m.fechar(); res(false); } }, "Voltar"),
+        h("button", { class: "bt " + (acao === "cancelar" ? "bt-perigo" : "bt-pri"), onclick: () => { m.fechar(); res(true); } }, acao === "cancelar" ? "Cancelar consulta" : "Pedir reagendamento"))));
+  });
+  if (!ok) return;
+  await api(`/paciente/consultas/${c.id}/${acao}`, { metodo: "POST", dados: { motivo: motivo.value } });
+  toast(acao === "cancelar" ? "Consulta cancelada." : "Pedido enviado. A clínica fala com você para combinar o novo horário.");
+  shell.ir();
+})();
 
 // ------------------------------------------------------------------ consultas
 async function consultas(el) {
@@ -77,26 +130,14 @@ async function consultas(el) {
   const linha = (c, acoes) => h("li", { class: "item branco" },
     h("div", { class: "dia" }, h("small", {}, mesCurto(c.data)), h("b", {}, c.data.slice(8))),
     h("div", { class: "corpo" }, h("b", {}, `${c.servico} · ${c.hora}`), h("span", { class: "meta" }, h("span", {}, c.profissional), h("span", {}, c.especialidade), h("span", {}, `${c.duracao} min`))),
-    h("div", { class: "dir" }, etqStatus(c.status), acoes ? [
-      c.status !== "reagendamento_solicitado" ? h("button", { class: "bt bt-lin bt-xs", onclick: P(() => mudar(c, "reagendar")) }, "Pedir reagendamento") : null,
-      h("button", { class: "bt bt-perigo bt-xs", onclick: P(() => mudar(c, "cancelar")) }, "Cancelar")] : null));
+    h("div", { class: "dir" }, etqStatus(c.status), h("button", { class: "bt bt-lin bt-xs", onclick: () => verConsulta(c) }, ic("olho"), "Detalhes"), acoes ? [
+      c.status !== "reagendamento_solicitado" ? h("button", { class: "bt bt-lin bt-xs", onclick: () => mudarConsulta(c, "reagendar") }, "Reagendar") : null,
+      h("button", { class: "bt bt-perigo bt-xs", onclick: () => mudarConsulta(c, "cancelar") }, "Cancelar")] : null));
   el.replaceChildren(
     cabecalho("Minhas consultas", "Acompanhe, agende e peça reagendamento.", h("button", { class: "bt bt-pri", onclick: () => agendar() }, ic("mais"), "Agendar consulta")),
     card("Próximas", "calok", futuras.length ? h("ul", { class: "lista" }, futuras.map(c => linha(c, true))) : vazio("cal", "Nenhuma consulta marcada", "Escolha o profissional e o melhor horário para você.", h("button", { class: "bt bt-sec bt-sm", onclick: () => agendar() }, "Agendar consulta"))),
     h("div", { class: "mb" }),
     card("Anteriores", "hist", passadas.length ? h("ul", { class: "lista" }, passadas.map(c => linha(c, false))) : vazio("hist", "Sem consultas anteriores")));
-  async function mudar(c, acao) {
-    const motivo = h("input", { maxlength: 200, placeholder: "Opcional" });
-    const ok = await new Promise(res => {
-      const m = modal(acao === "cancelar" ? "Cancelar consulta?" : "Pedir reagendamento?", `${c.servico} com ${c.profissional}, ${dataBR(c.data)} às ${c.hora}.`,
-        h("div", {}, campo("Motivo", motivo), h("div", { class: "modal-acoes" }, h("button", { class: "bt bt-lin", onclick: () => { m.fechar(); res(false); } }, "Voltar"),
-          h("button", { class: "bt " + (acao === "cancelar" ? "bt-perigo" : "bt-pri"), onclick: () => { m.fechar(); res(true); } }, acao === "cancelar" ? "Cancelar consulta" : "Pedir reagendamento"))));
-    });
-    if (!ok) return;
-    await api(`/paciente/consultas/${c.id}/${acao}`, { metodo: "POST", dados: { motivo: motivo.value } });
-    toast(acao === "cancelar" ? "Consulta cancelada." : "Pedido enviado. A clínica fala com você para combinar o novo horário.");
-    shell.ir();
-  }
 }
 
 // agendamento em 3 passos: profissional e serviço → dia → horário
@@ -161,13 +202,24 @@ async function historico(el) {
 }
 
 // ------------------------------------------------------------------ documentos
+let CAT = "";
 async function documentos(el) {
   const { documentos: docs } = await api("/paciente/documentos");
-  el.replaceChildren(cabecalho("Meus documentos", "Planos, orientações e exames liberados pela clínica. Os links de abertura valem por 1 minuto."),
-    card(null, null, docs.length ? h("ul", { class: "lista" }, docs.map(d => h("li", { class: "item branco" },
-      h("div", { class: "dia" }, ic("doc")), h("div", { class: "corpo" }, h("b", {}, d.titulo), h("span", { class: "meta" }, h("span", {}, dataBR(d.data)), h("span", {}, d.enviadoPor), h("span", {}, `${d.tipo.toUpperCase()} · ${tamanho(d.tamanho)}`))),
-      h("div", { class: "dir" }, h("button", { class: "bt bt-pri bt-sm", onclick: () => abrirDocumento(d.id) }, ic("baixar"), d.tipo === "pdf" ? "Baixar" : "Abrir")))))
-      : vazio("docs", "Nenhum documento ainda", "Quando um profissional liberar um plano alimentar, orientação ou exame, ele aparece aqui.")));
+  const area = h("div");
+  const pinta = () => {
+    const f = docs.filter(d => !CAT || d.categoria === CAT);
+    area.replaceChildren(f.length ? h("ul", { class: "lista" }, f.map(d => h("li", { class: "item branco" },
+      h("div", { class: "dia" }, ic("doc")), h("div", { class: "corpo" }, h("b", {}, d.titulo), h("span", { class: "meta" }, h("span", { class: "etq etq-bege sem-ponto" }, CATEGORIAS_DOC[d.categoria] || "Documentos"),
+        h("span", {}, dataBR(d.data)), h("span", {}, d.enviadoPor), h("span", {}, `${d.tipo.toUpperCase()} · ${tamanho(d.tamanho)}`))),
+      h("div", { class: "dir" }, h("button", { class: "bt bt-pri bt-sm", onclick: () => abrirDocumento(d.id) }, ic(d.tipo === "pdf" ? "baixar" : "olho"), d.tipo === "pdf" ? "Baixar" : "Visualizar")))))
+      : vazio("docs", docs.length ? "Nada nesta categoria" : "Nenhum documento ainda", docs.length ? "Escolha outra categoria." : "Quando um profissional liberar um plano alimentar, orientação ou exame, ele aparece aqui."));
+  };
+  const cats = h("div", { class: "chips", role: "group", "aria-label": "Categorias" }, [["", "Todos"], ...Object.entries(CATEGORIAS_DOC)].map(([k, r]) =>
+    h("button", { type: "button", class: "chip", "aria-pressed": String(CAT === k), onclick: e => { CAT = k; cats.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", "false")); e.currentTarget.setAttribute("aria-pressed", "true"); pinta(); } },
+      r, h("small", {}, String(k ? docs.filter(d => d.categoria === k).length : docs.length)))));
+  el.replaceChildren(cabecalho("Meus documentos", "Exames, avaliações e orientações liberados pela clínica. Os links de abertura valem por 1 minuto e cada acesso é registrado."),
+    card(null, null, h("div", {}, cats, area)));
+  pinta();
 }
 
 // ------------------------------------------------------------------ profissionais
@@ -213,7 +265,30 @@ async function perfil(el) {
     try { await enviando(f.querySelector("[type=submit]"), () => api("/paciente/perfil", { metodo: "PUT", dados: { ...v, telefone: soDigitos(v.telefone), cpf: soDigitos(v.cpf) } })); msg(aviso, "Dados salvos.", "ok"); toast("Dados salvos."); }
     catch (err) { if (err.status === 401) throw err; msg(aviso, err.message); }
   }));
-  el.replaceChildren(cabecalho("Meu perfil", `Paciente desde ${dataBR(p.desde)}.`, h("a", { class: "bt bt-lin", href: "#privacidade" }, ic("escudo"), "Privacidade e segurança")), card(null, null, f));
+  // foto de perfil: redimensionada no aparelho (máx. 320 px) antes de enviar; só você e quem atende você veem
+  const entradaFoto = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp", hidden: true });
+  const fotoBox = h("div", { class: "foto-box" }, fotoEu(p),
+    h("div", {}, h("b", {}, p.nome), h("span", { class: "meta" }, "A foto aparece para você e para os profissionais que atendem você."),
+      h("div", { class: "acoes" }, h("button", { type: "button", class: "bt bt-sec bt-sm", onclick: () => entradaFoto.click() }, ic("subir"), p.foto ? "Trocar foto" : "Adicionar foto"),
+        p.foto ? h("button", { type: "button", class: "bt bt-ghost bt-sm", onclick: P(async () => { if (!await confirmar("Remover foto?", "Voltam a aparecer as suas iniciais.", "Remover", true)) return; await api("/paciente/foto/remover", { metodo: "POST", dados: {} }); toast("Foto removida."); location.reload(); }) }, "Remover") : null)), entradaFoto);
+  entradaFoto.addEventListener("change", P(async () => {
+    const arq = entradaFoto.files[0]; if (!arq) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(arq.type)) return toast("Escolha uma imagem JPG, PNG ou WEBP.", true);
+    if (arq.size > 15 * 1048576) return toast("Imagem muito grande (máx. 15 MB).", true);
+    const blob = await reduzirImagem(arq, 320);
+    await api("/paciente/foto", { metodo: "PUT", corpo: blob, headers: { "content-type": blob.type } });
+    toast("Foto atualizada."); location.reload();
+  }));
+  el.replaceChildren(cabecalho("Meu perfil", `Paciente desde ${dataBR(p.desde)}.`, h("a", { class: "bt bt-lin", href: "#privacidade" }, ic("escudo"), "Privacidade e segurança")), h("section", { class: "card mb" }, fotoBox), card(null, null, f));
+}
+async function reduzirImagem(arq, lado) {
+  const bmp = await createImageBitmap(arq).catch(() => null);
+  if (!bmp) throw Object.assign(new Error("Não foi possível ler a imagem."), { status: 400 });
+  const lad = Math.min(bmp.width, bmp.height), tam = Math.min(lado, lad), cv = document.createElement("canvas"); cv.width = cv.height = tam; // recorte quadrado central
+  cv.getContext("2d").drawImage(bmp, (bmp.width - lad) / 2, (bmp.height - lad) / 2, lad, lad, 0, 0, tam, tam);
+  const b = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.86));
+  if (!b || b.size > 400 * 1024) throw Object.assign(new Error("Não foi possível preparar a foto. Tente outra imagem."), { status: 400 });
+  return b;
 }
 
 // ------------------------------------------------------------------ notificações

@@ -221,14 +221,31 @@ export function montarShell({ ambiente, portal, eu, itens, celular, tag, aoNaveg
     h("a", { class: "marca", href: "#inicio" }, h("img", { src: ambiente === "pac" ? "/clinica/img/logo-corpus.svg" : "/clinica/img/logo-corpus-branca.svg", alt: "Clínica Corpus" })),
     h("div", { class: "nav-t", style: null }, tag), nav,
     h("div", { class: "lado-pe" }, h("button", { class: "bt bt-ghost", onclick: () => sair(portal) }, ic("sair"), "Sair")));
+  // menu inferior do celular: atalhos principais + "Mais" com todas as seções (nada fica inacessível no celular)
+  const restantes = itens.filter(x => x.id && !celular.includes(x.id));
+  const btMais = h("button", { type: "button", class: "mais-cel", "aria-haspopup": "dialog", "aria-expanded": "false", onclick: () => abrirMais() }, ic("menu"), h("span", {}, "Mais"), h("span", { class: "cont", hidden: true }));
   const menuCel = h("nav", { class: "menu-cel", "aria-label": "Menu" }, celular.map(id => {
     const it = itens.find(x => x.id === id); return h("a", { href: "#" + id, dados: { sec: id } }, ic(it.icone), h("span", {}, it.curto || it.rotulo), h("span", { class: "cont", hidden: true }));
-  }));
+  }), restantes.length ? btMais : null);
+  function abrirMais() {
+    document.querySelector(".folha-mais")?.remove();
+    const fechar = () => { folha.remove(); btMais.setAttribute("aria-expanded", "false"); document.removeEventListener("keydown", tecla); };
+    const tecla = e => { if (e.key === "Escape") fechar(); };
+    const folha = h("div", { class: "folha-mais", role: "dialog", "aria-modal": "true", "aria-label": "Todas as seções", onmousedown: e => { if (e.target === folha) fechar(); } },
+      h("div", { class: "folha-c" }, h("div", { class: "folha-puxa", "aria-hidden": "true" }),
+        h("div", { class: "folha-eu" }, euAvatar(), h("div", {}, h("b", {}, p ? p.nome : eu.nome), h("small", {}, tag))),
+        h("div", { class: "folha-grade" }, itens.filter(x => x.id).map(it => h("a", { href: "#" + it.id, dados: { sec: it.id }, onclick: fechar, "aria-current": it.id === atual ? "page" : "false" }, ic(it.icone), h("span", {}, it.rotulo)))),
+        h("button", { class: "bt bt-lin bt-bloco", onclick: () => sair(portal) }, ic("sair"), "Sair da conta")));
+    document.body.append(folha); btMais.setAttribute("aria-expanded", "true"); document.addEventListener("keydown", tecla);
+    folha.querySelector("a")?.focus();
+  }
   const titulo = h("h1", {}), dataEl = h("div", { class: "data" }, dataExtenso(hoje()));
   const contSino = h("span", { class: "ponto", hidden: true });
   const sino = h("button", { class: "bt bt-lin bt-icone sino", "aria-label": "Notificações", onclick: () => abrirNotificacoes() }, ic("sino"), contSino);
   const p = eu.profissional;
-  const euEl = h("div", { class: "eu" }, p ? h("img", { src: foto(p.foto), alt: "" }) : h("span", { class: "av" + (ambiente === "pac" ? " av-bege" : "") }, iniciais(eu.nome)),
+  function euAvatar() { return p ? h("img", { src: foto(p.foto), alt: "" }) : eu.foto ? h("img", { src: `${API}/paciente/foto?v=${encodeURIComponent(eu.foto)}`, alt: "" }) : h("span", { class: "av" + (ambiente === "pac" ? " av-bege" : "") }, iniciais(eu.nome)); }
+  const temPerfil = itens.some(x => x.id === "perfil");
+  const euEl = h(temPerfil ? "a" : "div", { class: "eu", href: temPerfil ? "#perfil" : null, title: temPerfil ? "Abrir meu perfil" : null }, euAvatar(),
     h("div", {}, h("b", {}, p ? p.nome : eu.nome), h("small", {}, p ? [p.especialidade, p.registro].filter(Boolean).join(" · ") : tag)));
   const sairCel = h("button", { class: "bt bt-lin bt-icone", "aria-label": "Sair", onclick: () => sair(portal), style: null }, ic("sair"));
   sairCel.classList.add("sair-cel");
@@ -249,7 +266,7 @@ export function montarShell({ ambiente, portal, eu, itens, celular, tag, aoNaveg
     atual = it.id;
     conteudo.replaceChildren(h("div", { class: "carregando-tela", style: null }, h("div", { class: "giro" })));
     conteudo.firstChild.style.minHeight = "40vh";
-    try { await aoNavegar(it.id, conteudo, location.hash.slice(1).split("/").slice(1)); }
+    try { await aoNavegar(it.id, conteudo, location.hash.slice(1).split("/").slice(1)); conteudo.classList.remove("entra"); void conteudo.offsetWidth; conteudo.classList.add("entra"); }
     catch (e) {
       if (e.status === 401) return location.replace(`/clinica/${portal}/login/?sessao=1`);
       conteudo.replaceChildren(vazio("alerta", "Não foi possível carregar", e.message, h("button", { class: "bt bt-sec bt-sm", onclick: ir }, "Tentar de novo")));
@@ -281,7 +298,13 @@ export function montarShell({ ambiente, portal, eu, itens, celular, tag, aoNaveg
   }
   contarNotificacoes(); setInterval(contarNotificacoes, 120e3);
   ir();
-  return { ir, contadores: (id, n) => document.querySelectorAll(`[data-sec="${id}"] .cont`).forEach(c => { c.hidden = !n; c.textContent = n; }), get atual() { return atual; }, abrirNotificacoes };
+  const contagens = {};
+  const contadores = (id, n) => {
+    contagens[id] = n;
+    document.querySelectorAll(`[data-sec="${id}"] .cont`).forEach(c => { c.hidden = !n; c.textContent = n; });
+    const extra = restantes.reduce((t, it) => t + (contagens[it.id] || 0), 0), c = btMais.querySelector(".cont"); c.hidden = !extra; c.textContent = extra;
+  };
+  return { ir, contadores, get atual() { return atual; }, abrirNotificacoes };
 }
 
 export function cabecalho(titulo, sub, ...acoes) { return h("div", { class: "cab" }, h("div", {}, h("h2", {}, titulo), sub ? h("p", {}, sub) : null), acoes.length ? h("div", { class: "acoes" }, acoes) : null); }

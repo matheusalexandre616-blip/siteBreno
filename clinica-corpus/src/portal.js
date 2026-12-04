@@ -18,7 +18,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { PROFISSIONAIS, SERVICOS } from "../../public/clinica/js/clinica.js";
 import { candidatos, instante } from "../../public/clinica/js/slots.js";
-import { MODELOS } from "../../public/clinica/portal/modelos.js";
+import { MODELOS, CATEGORIAS_DOC } from "../../public/clinica/portal/modelos.js";
 import { SCHEMA, ROLES, PERMISSOES_PROF, PERMISSOES_PADRAO } from "./portal-schema.js";
 import { hashSenha } from "./portal-cripto.js";
 import { ADMIN_SETUP } from "./portal-seed.js";
@@ -31,6 +31,7 @@ const IDLE = { patient: 60 * 60e3, professional: 30 * 60e3, admin: 30 * 60e3 };
 const ABS_MS = 12 * 60 * 60e3;
 const CHUNK = 1024 * 1024;
 const DOC_MAX = 8 * 1024 * 1024;
+const FOTO_MAX = 400 * 1024;
 const DOC_TIPOS = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const FOTOS = ["img/breno", "img/valeria", "img/roberta", "img/viviane"];
 
@@ -132,6 +133,8 @@ export class PortalDB extends DurableObject {
     if (!cols.includes("must_change")) this.sql.exec("ALTER TABLE users ADD COLUMN must_change INTEGER NOT NULL DEFAULT 0");
     this.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_username ON users(username)");
     for (const r of this.q("SELECT user_id, slug FROM professional_profiles")) this.sql.exec("UPDATE users SET username=? WHERE id=? AND username IS NULL", r.slug, r.user_id);
+    // Migração: categoria dos documentos (Exames, Avaliações, Documentos, Orientações, Arquivos da clínica)
+    if (!this.q("PRAGMA table_info(documents)").some(c => c.name === "category")) this.sql.exec("ALTER TABLE documents ADD COLUMN category TEXT NOT NULL DEFAULT 'documentos'");
     // Senha provisória pedida pela clínica: aplicada uma vez, só a quem não tem senha, com troca obrigatória
     if (PROVISORIO && !this.um("SELECT 1 FROM settings WHERE key=?", "provisorio_" + PROVISORIO.versao)) {
       for (const [slug, hash] of Object.entries(PROVISORIO.hashes)) {
@@ -241,7 +244,7 @@ export class PortalDB extends DurableObject {
   eu(u) {
     const base = { id: u.id, papel: u.role, email: u.email, usuario: u.username || null, trocarSenha: Boolean(u.must_change) };
     if (u.role === "professional") { const p = this.prof(u.id); return { ...base, profissional: p, nome: p.nome }; }
-    if (u.role === "patient") { const p = this.um("SELECT full_name, is_minor, guardian_name FROM patient_profiles WHERE user_id=?", u.id); return { ...base, nome: p?.full_name || "", menor: Boolean(p?.is_minor), responsavel: p?.guardian_name || "" }; }
+    if (u.role === "patient") { const p = this.um("SELECT full_name, is_minor, guardian_name FROM patient_profiles WHERE user_id=?", u.id); return { ...base, nome: p?.full_name || "", menor: Boolean(p?.is_minor), responsavel: p?.guardian_name || "", foto: this.temFoto(u.id) }; }
     return { ...base, nome: this.cfg("admin_nome:" + u.id, "Administração") };
   }
   link(origem, caminho, tok) { return `${origem}${caminho}#t=${tok}`; }
@@ -273,7 +276,7 @@ export class PortalDB extends DurableObject {
       const o = request.headers.get("origin");
       if (request.headers.get("x-corpus") !== "1" || (o && o !== origem)) falha("proibido", 403);
     }
-    const ehUpload = met === "POST" && rota === "/prof/documentos";
+    const ehUpload = (met === "POST" && rota === "/prof/documentos") || (met === "PUT" && rota === "/paciente/foto");
     let b = {};
     if (!ehUpload && (met === "POST" || met === "PUT")) {
       const t = await request.text();
@@ -311,6 +314,11 @@ export class PortalDB extends DurableObject {
     if (rota === "/notificacoes/lidas" && met === "POST") { this.run("UPDATE notifications SET read_at=? WHERE user_id=? AND read_at IS NULL", agora(), u.id); return json({ ok: true }); }
     if (rota.startsWith("/documentos/") && met === "POST") return this.linkDocumento(u, rota);
 
+    // fotos de paciente (imagem, não JSON)
+    if (rota === "/paciente/foto" && met === "GET" && u.role === "patient") return this.fotoPaciente(u.id);
+    const mFoto = rota.match(/^\/prof\/pacientes\/([^/]+)\/foto$/);
+    if (mFoto && met === "GET" && u.role === "professional") { this.acessoPaciente(u, mFoto[1]); return this.fotoPaciente(mFoto[1]); }
+    if (rota === "/paciente/foto" && met === "PUT" && u.role === "patient") return json(await this.salvarFoto(u, request));
     if (rota.startsWith("/paciente/")) { if (u.role !== "patient") return this.negado(u, rota); return json(await this.paciente(u, rota, met, b, url)); }
     if (rota.startsWith("/prof/")) { if (u.role !== "professional") return this.negado(u, rota); return json(await this.profissional(u, rota, met, b, url, request, origem)); }
     if (rota.startsWith("/admin/")) { if (u.role !== "admin") return this.negado(u, rota); return json(await this.admin(u, rota, met, b, url, origem)); }
@@ -531,7 +539,30 @@ export class PortalDB extends DurableObject {
       "content-disposition": `${pdf ? "attachment" : "inline"}; filename="${nome}"`
     } });
   }
-  docsPublicos(lista) { return lista.map(d => ({ id: d.id, titulo: d.title, tipo: DOC_TIPOS[d.mime], tamanho: d.size, data: d.created_at, visibilidade: d.visibility, atendimento: d.encounter_id, enviadoPor: this.prof(d.uploaded_by)?.nome || "" })); }
+  docsPublicos(lista) { return lista.map(d => ({ id: d.id, titulo: d.title, tipo: DOC_TIPOS[d.mime], tamanho: d.size, data: d.created_at, visibilidade: d.visibility, atendimento: d.encounter_id,
+    categoria: CATEGORIAS_DOC[d.category] ? d.category : "documentos", enviadoPor: this.prof(d.uploaded_by)?.nome || "" })); }
+  // foto do paciente: só o próprio paciente e profissionais com acesso a ele (checado antes de chamar)
+  fotoPaciente(pid) {
+    const f = this.um("SELECT mime, data FROM patient_photos WHERE user_id=?", pid);
+    if (!f) return new Response("", { status: 404, headers: { "cache-control": "no-store" } });
+    return new Response(new Uint8Array(f.data), { headers: { "content-type": f.mime, "cache-control": "private, max-age=300", "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; sandbox", "cross-origin-resource-policy": "same-origin" } });
+  }
+  async salvarFoto(u, request) {
+    this.limite("foto:" + u.id, 20, 60 * 60e3);
+    const mime = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) falha("dados_invalidos", 415, "Envie uma imagem JPG, PNG ou WEBP.");
+    if (Number(request.headers.get("content-length") || 0) > FOTO_MAX) falha("dados_invalidos", 413, "Imagem grande demais.");
+    const buf = new Uint8Array(await request.arrayBuffer());
+    if (!buf.length || buf.length > FOTO_MAX) falha("dados_invalidos", 413, "Imagem vazia ou grande demais.");
+    const s = [...buf.slice(0, 12)], asc = (i, j) => String.fromCharCode(...s.slice(i, j));
+    const ok = { "image/jpeg": s[0] === 0xFF && s[1] === 0xD8 && s[2] === 0xFF, "image/png": s[0] === 0x89 && asc(1, 4) === "PNG", "image/webp": asc(0, 4) === "RIFF" && asc(8, 12) === "WEBP" }[mime];
+    if (!ok) { this.audit(u, "foto_rejeitada", { paciente: u.id, resultado: "negado" }); falha("dados_invalidos", 415, "O arquivo não é uma imagem válida."); }
+    this.run("INSERT OR REPLACE INTO patient_photos VALUES(?,?,?,?)", u.id, mime, buf, agora());
+    this.audit(u, "foto_atualizada", { tipo: "patient_photo", id: u.id, paciente: u.id });
+    return { ok: true, foto: this.temFoto(u.id) };
+  }
+  temFoto(pid) { return this.um("SELECT updated_at FROM patient_photos WHERE user_id=?", pid)?.updated_at || null; }
 
   // ============================================================== PACIENTE
   async paciente(u, rota, met, b, url) {
@@ -541,7 +572,7 @@ export class PortalDB extends DurableObject {
       return { nome: p.full_name, email: u.email, telefone: p.phone, nascimento: p.birth_date, sexo: p.sex || "", cpf: p.cpf || "", endereco: p.address || "",
         menor: Boolean(p.is_minor), responsavel: p.is_minor ? { nome: p.guardian_name, parentesco: p.guardian_relationship, telefone: p.guardian_phone } : null,
         objetivo: s.objective || "", alergias: s.allergies || "", medicamentos: s.medications || "", condicoes: s.conditions || "", contato_emergencia: s.emergency_contact || "",
-        desde: u.created_at, exclusao_solicitada_em: p.deletion_requested_at || "" };
+        desde: u.created_at, exclusao_solicitada_em: p.deletion_requested_at || "", foto: this.temFoto(id) };
     };
     const consultaPub = a => { const p = this.prof(a.professional_id); return { id: a.id, data: a.date, hora: a.time, duracao: a.duration_min, servico: SERVICOS[a.service]?.nome || a.service, status: a.status, profissional: p?.nome, especialidade: p?.especialidade, foto: p?.foto, notas: a.notes || "" }; };
     const meusProfs = () => this.q("SELECT DISTINCT professional_id FROM (SELECT professional_id FROM patient_professional_relationships WHERE patient_id=? UNION SELECT professional_id FROM appointments WHERE patient_id=? AND status<>'cancelada')", id, id)
@@ -561,6 +592,11 @@ export class PortalDB extends DurableObject {
           .filter(p => p.agendaOnline).map(p => ({ slug: p.slug, nome: p.nome, especialidade: p.especialidade, foto: p.foto, servicos: p.servicos.map(s => ({ id: s, nome: SERVICOS[s].nome, min: SERVICOS[s].min })) })) };
     }
     if (rota === "/paciente/perfil" && met === "GET") return { perfil: perfil() };
+    if (rota === "/paciente/foto/remover" && met === "POST") {
+      this.run("DELETE FROM patient_photos WHERE user_id=?", id);
+      this.audit(u, "foto_removida", { tipo: "patient_photo", id, paciente: id });
+      return { ok: true };
+    }
     if (rota === "/paciente/perfil" && met === "PUT") {
       const atual = perfil();
       const tel = txt(b.telefone, 30).replace(/\D/g, ""), cpf = txt(b.cpf, 20).replace(/\D/g, "");
@@ -686,12 +722,12 @@ export class PortalDB extends DurableObject {
     const pacientePub = pid => {
       const p = this.um("SELECT * FROM patient_profiles WHERE user_id=?", pid), usr = this.um("SELECT status, email FROM users WHERE id=?", pid);
       return { id: pid, nome: p.full_name, nascimento: p.birth_date, telefone: p.phone, sexo: p.sex || "", email: usr.email || "", temAcesso: usr.status === "active", semConta: usr.status === "no_access",
-        menor: Boolean(p.is_minor), responsavel: p.is_minor ? { nome: p.guardian_name, parentesco: p.guardian_relationship, telefone: p.guardian_phone } : null, codigo: pid.slice(0, 8).toUpperCase() };
+        menor: Boolean(p.is_minor), responsavel: p.is_minor ? { nome: p.guardian_name, parentesco: p.guardian_relationship, telefone: p.guardian_phone } : null, codigo: pid.slice(0, 8).toUpperCase(), foto: this.temFoto(pid) };
     };
     const consultaProf = a => ({ id: a.id, data: a.date, hora: a.time, duracao: a.duration_min, servico: a.service, servicoNome: SERVICOS[a.service]?.nome || a.service, status: a.status,
       notas: a.notes || "", paciente_id: a.patient_id, paciente: a.patient_id ? this.nomePaciente(a.patient_id) : a.guest_name,
       telefone: a.patient_id ? this.um("SELECT phone FROM patient_profiles WHERE user_id=?", a.patient_id)?.phone : a.guest_phone,
-      convidado: !a.patient_id, origem: a.source, atendimento: this.um("SELECT id, status FROM encounters WHERE appointment_id=?", a.id) });
+      convidado: !a.patient_id, origem: a.source, pacienteFoto: a.patient_id ? this.temFoto(a.patient_id) : null, atendimento: this.um("SELECT id, status FROM encounters WHERE appointment_id=?", a.id) });
 
     if (rota === "/prof/painel" && met === "GET") {
       const hoje = hojeBR();
@@ -748,7 +784,7 @@ export class PortalDB extends DurableObject {
         FROM patient_professional_relationships r WHERE r.professional_id=?`, hoje, u.id)
         .map(r => { const p = this.um("SELECT full_name, birth_date FROM patient_profiles WHERE user_id=?", r.patient_id), alg = this.um("SELECT allergies FROM patient_health WHERE user_id=?", r.patient_id)?.allergies;
           const ativo = r.ultimo && (Date.parse(hoje) - Date.parse(r.ultimo)) / 864e5 <= 180;
-          return { id: r.patient_id, nome: p.full_name, nascimento: p.birth_date, ultimo: r.ultimo, total: r.total, proxima: r.proxima, alergias: Boolean(alg), status: r.rel === "encerrado" ? "encerrado" : ativo || r.proxima ? "ativo" : "inativo" }; });
+          return { id: r.patient_id, nome: p.full_name, nascimento: p.birth_date, ultimo: r.ultimo, total: r.total, proxima: r.proxima, alergias: Boolean(alg), foto: this.temFoto(r.patient_id), status: r.rel === "encerrado" ? "encerrado" : ativo || r.proxima ? "ativo" : "inativo" }; });
       if (q) rows = rows.filter(r => semAcento(r.nome).includes(q));
       if (per > 0) rows = rows.filter(r => r.ultimo && (Date.parse(hoje) - Date.parse(r.ultimo)) / 864e5 <= per);
       if (st) rows = rows.filter(r => r.status === st);
@@ -911,6 +947,7 @@ export class PortalDB extends DurableObject {
       const pac = request.headers.get("x-paciente") || "", enc0 = request.headers.get("x-atendimento") || null;
       let titulo = ""; try { titulo = txt(decodeURIComponent(request.headers.get("x-titulo") || ""), 120); } catch { falha("dados_invalidos"); }
       const vis = request.headers.get("x-visibilidade") === "paciente" ? "paciente" : "privado";
+      const cat = CATEGORIAS_DOC[request.headers.get("x-categoria")] ? request.headers.get("x-categoria") : "documentos";
       const mime = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
       this.acessoPaciente(u, pac);
       if (!this.vinculado(u.id, pac)) falha("proibido", 403, "Registre um atendimento com o paciente antes de enviar documentos.");
@@ -925,17 +962,19 @@ export class PortalDB extends DurableObject {
         "image/png": () => s[0] === 0x89 && asc(1, 4) === "PNG", "image/webp": () => asc(0, 4) === "RIFF" && asc(8, 12) === "WEBP" };
       if (!assinatura[mime]()) { this.audit(u, "upload_rejeitado", { paciente: pac, resultado: "negado" }); falha("dados_invalidos", 415, "O conteúdo do arquivo não corresponde ao tipo informado."); }
       const id = uid();
-      this.run("INSERT INTO documents VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL)", id, pac, u.id, enc0, titulo, "arquivo." + DOC_TIPOS[mime], mime, buf.length, await hex(buf), vis, agora());
+      this.run("INSERT INTO documents(id,patient_id,uploaded_by,encounter_id,title,filename,mime,size,sha256,visibility,created_at,removed_at,category) VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL,?)",
+        id, pac, u.id, enc0, titulo, "arquivo." + DOC_TIPOS[mime], mime, buf.length, await hex(buf), vis, agora(), cat);
       for (let i = 0, k = 0; i < buf.length; i += CHUNK, k++) this.run("INSERT INTO document_chunks VALUES(?,?,?)", id, k, buf.slice(i, i + CHUNK));
       if (vis === "paciente") this.notificar(pac, "Novo documento disponível", `${eu.nome} enviou: ${titulo}`, "documentos");
       this.audit(u, "documento_enviado", { tipo: "document", id, paciente: pac });
       return { ok: true, id };
     }
-    const md = rota.match(/^\/prof\/documentos\/([^/]+)\/(remover|visibilidade)$/);
+    const md = rota.match(/^\/prof\/documentos\/([^/]+)\/(remover|visibilidade|categoria)$/);
     if (md && met === "POST") {
       const d = this.um("SELECT * FROM documents WHERE id=? AND uploaded_by=? AND removed_at IS NULL", md[1], u.id);
       if (!d) { this.audit(u, "documento_negado", { tipo: "document", resultado: "negado" }); falha("proibido", 403); }
       if (md[2] === "remover") { this.run("UPDATE documents SET removed_at=? WHERE id=?", agora(), d.id); this.run("DELETE FROM document_chunks WHERE document_id=?", d.id); }
+      else if (md[2] === "categoria") { if (!CATEGORIAS_DOC[b.categoria]) falha("dados_invalidos", 400, "Categoria inválida."); this.run("UPDATE documents SET category=? WHERE id=?", b.categoria, d.id); }
       else {
         const v = b.visibilidade === "paciente" ? "paciente" : "privado";
         this.run("UPDATE documents SET visibility=? WHERE id=?", v, d.id);
