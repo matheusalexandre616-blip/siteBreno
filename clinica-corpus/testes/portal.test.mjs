@@ -330,3 +330,96 @@ test("16 · senha provisória do profissional: login pelo nome e troca obrigató
   r = await call("y", "/auth/login", { metodo: "POST", dados: { portal: "profissional", email: "breno", senha: "123456" } });
   assert.equal(r.status, 401, "quem já criou a senha pelo convite não recebe a provisória");
 });
+
+// ------------------------------------------------------------------ reestruturação (2026-12)
+const jpeg = new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0, 0, 16, 0x4A, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xFF, 0xD9]); // cabeçalho JPEG mínimo (fictício)
+
+test("17 · documentos por categoria", async () => {
+  // o teste 15 suspendeu a alfa e bloqueou a beta: reativa a alfa e cria a paciente gama (fictícia)
+  let a = await call("admin", `/admin/pacientes/${ctx.alfa}/status`, { metodo: "POST", dados: { acao: "reativar" } });
+  assert.equal(a.status, 200, JSON.stringify(a.body));
+  a = await call("alfa", "/auth/login", { metodo: "POST", dados: { portal: "paciente", email: `alfa${R}@teste.invalid`, senha: "novaSenha2" } });
+  assert.equal(a.status, 200);
+  a = await call("gama", "/auth/cadastro", { metodo: "POST", dados: { nome: "Paciente Teste Delta", telefone: "31990000013", nascimento: "1992-02-02", senha: "senhaGama1", aceite: true, email: `delta${R}@teste.invalid` } });
+  assert.ok([200, 201].includes(a.status), JSON.stringify(a.body));
+  a = await call("gama", "/auth/eu"); assert.equal(a.status, 200); ctx.gama = a.body.id;
+  const up = (quem, extra = {}) => call(quem, "/prof/documentos", { metodo: "POST", corpo: pdf, headers: { "content-type": "application/pdf", "x-paciente": ctx.alfa, "x-titulo": encodeURIComponent("Resultado de bioimpedância"), "x-visibilidade": "paciente", ...extra } });
+  // breno pode ter sido suspenso no teste 15: usa nova sessão se preciso
+  let r = await up("breno", { "x-categoria": "exames" });
+  if (r.status === 401) { await call("breno", "/auth/login", { metodo: "POST", dados: { portal: "profissional", email: `breno${R}@corpus.invalid`, senha: "Senhabreno2026x" } }); r = await up("breno", { "x-categoria": "exames" }); }
+  assert.equal(r.status, 200, JSON.stringify(r.body)); const id = r.body.id;
+  r = await up("breno", { "x-categoria": "<script>" });
+  assert.equal(r.status, 200); const id2 = r.body.id;
+  r = await call("alfa", "/paciente/documentos");
+  const docs = Object.fromEntries(r.body.documentos.map(d => [d.id, d]));
+  assert.equal(docs[id].categoria, "exames");
+  assert.equal(docs[id2].categoria, "documentos", "categoria inválida vira 'documentos'");
+  assert.equal(docs[ctx.doc]?.categoria, "documentos", "documentos antigos recebem a categoria padrão");
+  r = await call("breno", `/prof/documentos/${id2}/categoria`, { metodo: "POST", dados: { categoria: "avaliacoes" } });
+  assert.equal(r.status, 200);
+  r = await call("breno", `/prof/documentos/${id2}/categoria`, { metodo: "POST", dados: { categoria: "qualquer" } });
+  assert.equal(r.status, 400);
+  r = await call("valeria", `/prof/documentos/${id2}/categoria`, { metodo: "POST", dados: { categoria: "exames" } });
+  assert.equal(r.status, 403, "outro profissional não altera documento alheio");
+  r = await call("alfa", `/prof/documentos/${id2}/categoria`, { metodo: "POST", dados: { categoria: "exames" } });
+  assert.equal(r.status, 403, "paciente não altera categoria");
+  r = await call("alfa", "/paciente/documentos");
+  assert.equal(r.body.documentos.find(d => d.id === id2).categoria, "avaliacoes");
+});
+
+test("18 · foto do paciente: envio validado e acesso restrito", async () => {
+  const put = (quem, corpo, mime = "image/jpeg") => call(quem, "/paciente/foto", { metodo: "PUT", corpo, headers: { "content-type": mime } });
+  let r = await put("alfa", new TextEncoder().encode("<svg onload=alert(1)>"), "image/jpeg");
+  assert.equal(r.status, 415, "conteúdo que não é imagem é recusado");
+  r = await put("alfa", jpeg, "image/svg+xml");
+  assert.equal(r.status, 415, "SVG não é aceito");
+  r = await put("alfa", new Uint8Array(500 * 1024).fill(0xFF));
+  assert.equal(r.status, 413, "limite de tamanho");
+  r = await call("alfa", "/paciente/foto", { metodo: "PUT", corpo: jpeg, headers: { "content-type": "image/jpeg" }, semCsrf: true });
+  assert.equal(r.status, 403, "exige proteção CSRF");
+  r = await put("alfa", jpeg);
+  assert.equal(r.status, 200); assert.ok(r.body.foto);
+  r = await call("alfa", "/paciente/foto");
+  assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "image/jpeg"); assert.match(r.headers.get("content-security-policy") || "", /sandbox/);
+  r = await call("alfa", "/auth/eu"); assert.ok(r.body.foto);
+  r = await call("breno", `/prof/pacientes/${ctx.alfa}/foto`);
+  assert.equal(r.status, 200, "profissional vinculado vê a foto");
+  r = await call("breno", "/prof/pacientes"); assert.ok(r.body.pacientes.find(p => p.id === ctx.alfa).foto);
+  r = await call("valeria", `/prof/pacientes/${ctx.alfa}/foto`);
+  assert.equal(r.status, 403, "profissional sem vínculo não vê a foto");
+  r = await call("gama", `/prof/pacientes/${ctx.alfa}/foto`);
+  assert.equal(r.status, 403, "outro paciente não vê a foto");
+  r = await call("gama", "/paciente/foto");
+  assert.equal(r.status, 404, "cada paciente só vê a própria foto");
+  r = await call("admin", `/prof/pacientes/${ctx.alfa}/foto`);
+  assert.equal(r.status, 403);
+  r = await call("alfa", "/paciente/foto/remover", { metodo: "POST", dados: {} });
+  assert.equal(r.status, 200);
+  r = await call("alfa", "/paciente/foto"); assert.equal(r.status, 404);
+});
+
+test("19 · prontuário em etapas: novos campos e evolução", async () => {
+  let r = await call("breno", "/prof/atendimentos", { metodo: "POST", dados: { paciente_id: ctx.alfa, data: ontem, servico: "retorno" } });
+  assert.equal(r.status, 200); const enc = r.body.id;
+  r = await call("breno", `/prof/atendimentos/${enc}`, { metodo: "PUT", dados: { dados: { evolucao: "Boa adesão ao plano.", peso: 71, diagnostico: "Evolução positiva", conduta: "Manter plano" }, resumoPaciente: "Continue assim." } });
+  assert.equal(r.status, 200);
+  r = await call("breno", `/prof/atendimentos/${enc}`);
+  assert.equal(r.body.atendimento.dados.evolucao, "Boa adesão ao plano.");
+  r = await call("breno", `/prof/pacientes/${ctx.alfa}`);
+  assert.ok(r.body.atendimentos.length >= 2, "histórico autorizado lista atendimentos anteriores");
+  r = await call("breno", `/prof/atendimentos/${enc}/finalizar`, { metodo: "POST", dados: {} });
+  assert.equal(r.status, 200);
+  r = await call("breno", `/prof/atendimentos/${enc}`, { metodo: "PUT", dados: { dados: { evolucao: "alterado" } } });
+  assert.equal(r.status, 409, "finalizado não é sobrescrito");
+  r = await call("viviane", `/prof/atendimentos/${enc}`); assert.equal(r.status, 403);
+  // psicanálise: novos campos confidenciais
+  r = await call("viviane", "/prof/atendimentos", { metodo: "POST", dados: { paciente_id: ctx.gama, data: ontem, servico: "psicanalise", identidadeConfirmada: true } });
+  assert.equal(r.status, 200); const encV = r.body.id;
+  r = await call("viviane", `/prof/atendimentos/${encV}`, { metodo: "PUT", dados: { dados: { hipoteses: "Hipótese confidencial", direcao: "Direção confidencial" }, resumoPaciente: "Próximo encontro na terça.", liberar: true } });
+  assert.equal(r.status, 200);
+  r = await call("viviane", `/prof/atendimentos/${encV}/finalizar`, { metodo: "POST", dados: {} });
+  assert.equal(r.status, 200);
+  r = await call("gama", "/paciente/historico");
+  assert.equal(r.body.historico[0].orientacoes, "Próximo encontro na terça.");
+  assert.equal(JSON.stringify(r.body).includes("confidencial"), false, "paciente não vê leitura clínica");
+});

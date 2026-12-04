@@ -100,6 +100,11 @@ CREATE TABLE IF NOT EXISTS documents(
   visibility TEXT NOT NULL CHECK(visibility IN ('privado','paciente')),
   created_at TEXT NOT NULL, removed_at TEXT);
 
+-- Foto de perfil do paciente (opcional, enviada por ele, imagem pequena redimensionada no navegador)
+CREATE TABLE IF NOT EXISTS patient_photos(
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  mime TEXT NOT NULL, data BLOB NOT NULL, updated_at TEXT NOT NULL);
+
 CREATE TABLE IF NOT EXISTS document_chunks(
   document_id TEXT NOT NULL REFERENCES documents(id),
   idx INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY(document_id, idx));
