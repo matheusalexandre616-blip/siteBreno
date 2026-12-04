@@ -524,9 +524,9 @@ async function editor(el, id) {
     for (const c of sec.campos) {
       const v = a.dados[c.id] ?? "";
       const inp = c.tipo === "area" ? h("textarea", { name: c.id, rows: 4, maxlength: 8000 }) :
-        c.tipo === "numero" ? h("input", { name: c.id, type: "number", step: "any", inputmode: "decimal", min: c.min, max: c.max }) :
+        c.tipo === "numero" ? h("input", { name: c.id, type: "text", inputmode: "decimal", autocomplete: "off", pattern: "[0-9]+([,.][0-9]+)?", placeholder: `${c.min} a ${c.max}` }) :
         c.tipo === "data" ? h("input", { name: c.id, type: "date", min: a.data }) : h("input", { name: c.id, maxlength: 300 });
-      inp.value = v;
+      inp.value = c.tipo === "numero" && v !== "" ? String(v).replace(".", ",") : v;
       grade.append(campo(c.rotulo, inp, c.dica));
     }
     if (numericos) { fs.append(grade); fs.append(h("p", { class: "salvo", dados: { imc: "1" } })); }
@@ -547,10 +547,11 @@ async function editor(el, id) {
   for (const E of ETAPAS) form.append(paineis[E.id]);
 
   const imcEl = form.querySelector("[data-imc]");
-  const calcImc = () => { if (!imcEl) return; const p = Number(form.elements.peso?.value), al = Number(form.elements.altura?.value); imcEl.textContent = p && al ? `IMC calculado: ${imc(p, al)} kg/m²` : ""; };
+  const numDe = el => Number(String(el?.value || "").replace(",", "."));
+  const calcImc = () => { if (!imcEl) return; const p = numDe(form.elements.peso), al = numDe(form.elements.altura); imcEl.textContent = p && al ? `IMC calculado: ${imc(p, al)} kg/m²` : ""; };
   const coletar = () => {
     const dados = {};
-    for (const sec of M.secoes) for (const c of sec.campos) { const v = form.elements[c.id].value.trim(); if (v !== "") dados[c.id] = c.tipo === "numero" ? Number(v.replace(",", ".")) : v; }
+    for (const sec of M.secoes) for (const c of sec.campos) { const v = form.elements[c.id].value.trim(); if (v !== "") dados[c.id] = v; } // números vão como texto: o servidor aceita vírgula e recusa valor inválido com mensagem
     return { dados, resumoPaciente: resumo.value, liberar: libera.checked };
   };
   const preenchida = id => {
