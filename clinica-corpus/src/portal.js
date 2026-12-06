@@ -24,6 +24,7 @@ import { hashSenha } from "./portal-cripto.js";
 import { ADMIN_SETUP } from "./portal-seed.js";
 import { PROVISORIO } from "./portal-provisorio.js";
 import { emailAtivo, enviarEmail } from "./portal-email.js";
+import { nutriProfissional, nutriPaciente, fotoDiario, salvarFotoDiario } from "./portal-nutri.js";
 
 export const TERMO_VERSAO = "2026-12-03";
 const COOKIE = "__Host-corpus_s";
@@ -276,7 +277,8 @@ export class PortalDB extends DurableObject {
       const o = request.headers.get("origin");
       if (request.headers.get("x-corpus") !== "1" || (o && o !== origem)) falha("proibido", 403);
     }
-    const ehUpload = (met === "POST" && rota === "/prof/documentos") || (met === "PUT" && rota === "/paciente/foto");
+    const mDiarioFoto = rota.match(/^\/(?:paciente|prof)\/diario\/([^/]+)\/foto$/);
+    const ehUpload = (met === "POST" && rota === "/prof/documentos") || (met === "PUT" && rota === "/paciente/foto") || (met === "PUT" && mDiarioFoto);
     let b = {};
     if (!ehUpload && (met === "POST" || met === "PUT")) {
       const t = await request.text();
@@ -319,6 +321,9 @@ export class PortalDB extends DurableObject {
     const mFoto = rota.match(/^\/prof\/pacientes\/([^/]+)\/foto$/);
     if (mFoto && met === "GET" && u.role === "professional") { this.acessoPaciente(u, mFoto[1]); return this.fotoPaciente(mFoto[1]); }
     if (rota === "/paciente/foto" && met === "PUT" && u.role === "patient") return json(await this.salvarFoto(u, request));
+    // fotos do diário alimentar
+    if (mDiarioFoto && met === "GET" && (u.role === "patient" || u.role === "professional")) return fotoDiario(this, u, mDiarioFoto[1], falha);
+    if (mDiarioFoto && met === "PUT" && u.role === "patient" && rota.startsWith("/paciente/")) return json(await salvarFotoDiario(this, u, mDiarioFoto[1], request, falha));
     if (rota.startsWith("/paciente/")) { if (u.role !== "patient") return this.negado(u, rota); return json(await this.paciente(u, rota, met, b, url)); }
     if (rota.startsWith("/prof/")) { if (u.role !== "professional") return this.negado(u, rota); return json(await this.profissional(u, rota, met, b, url, request, origem)); }
     if (rota.startsWith("/admin/")) { if (u.role !== "admin") return this.negado(u, rota); return json(await this.admin(u, rota, met, b, url, origem)); }
@@ -566,6 +571,8 @@ export class PortalDB extends DurableObject {
 
   // ============================================================== PACIENTE
   async paciente(u, rota, met, b, url) {
+    const nutri = nutriPaciente(this, u, rota, met, b, falha);
+    if (nutri !== undefined) return nutri;
     const id = u.id; // sempre da sessão: impossível ver outro paciente trocando um ID
     const perfil = () => {
       const p = this.um("SELECT * FROM patient_profiles WHERE user_id=?", id), s = this.um("SELECT * FROM patient_health WHERE user_id=?", id) || {};
@@ -719,6 +726,11 @@ export class PortalDB extends DurableObject {
 
   async profissional(u, rota, met, b, url, request, origem) {
     const eu = this.prof(u.id);
+    if (/^\/prof\/(nutri|biblioteca|diario|relatorios)(\/|$)/.test(rota)) {
+      const r = await nutriProfissional(this, u, rota, met, b, url, falha);
+      if (r !== undefined) return r;
+      falha("nao_encontrado", 404);
+    }
     const pacientePub = pid => {
       const p = this.um("SELECT * FROM patient_profiles WHERE user_id=?", pid), usr = this.um("SELECT status, email FROM users WHERE id=?", pid);
       return { id: pid, nome: p.full_name, nascimento: p.birth_date, telefone: p.phone, sexo: p.sex || "", email: usr.email || "", temAcesso: usr.status === "active", semConta: usr.status === "no_access",

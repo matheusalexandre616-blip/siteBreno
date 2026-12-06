@@ -14,7 +14,7 @@ const BASE = process.env.BASE || "http://127.0.0.1:8787";
 const API = BASE + "/clinica/api/portal";
 if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(BASE)) throw new Error("Testes só rodam em ambiente local.");
 
-const R = Math.random().toString(36).slice(2, 8);
+const R = process.env.TESTE_R || Math.random().toString(36).slice(2, 8);
 const sess = {};
 async function call(quem, caminho, { metodo = "GET", dados, headers = {}, corpo, semCsrf = false } = {}) {
   const h = { ...headers };
@@ -422,4 +422,56 @@ test("19 · prontuário em etapas: novos campos e evolução", async () => {
   r = await call("gama", "/paciente/historico");
   assert.equal(r.body.historico[0].orientacoes, "Próximo encontro na terça.");
   assert.equal(JSON.stringify(r.body).includes("confidencial"), false, "paciente não vê leitura clínica");
+});
+
+test("20 · ferramentas de nutrição: registro, liberação, isolamento e biblioteca", async () => {
+  // avaliação e plano do Breno para a paciente alfa (vinculada)
+  let r = await call("breno", `/prof/nutri/paciente/${ctx.alfa}`, { metodo: "POST", dados: { tipo: "avaliacao", titulo: "Avaliação inicial", data: ontem, conteudo: { sexo: "F", idade: 30, medidas: { peso: 70, altura: 165 }, resultados: { imc: 25.7 } } } });
+  assert.equal(r.status, 200); const av = r.body.id;
+  r = await call("breno", `/prof/nutri/paciente/${ctx.alfa}`, { metodo: "POST", dados: { tipo: "plano", titulo: "Plano de teste", conteudo: { modo: "calculado", refeicoes: [{ nome: "Café", itens: [{ nome: "Pão francês", g: 50, b: { kcal: 300 } }] }] }, liberar: false } });
+  assert.equal(r.status, 200); const plano = r.body.id;
+  r = await call("breno", `/prof/nutri/paciente/${ctx.alfa}`, { metodo: "POST", dados: { tipo: "invalido", conteudo: {} } });
+  assert.equal(r.status, 400, "tipo desconhecido é recusado");
+  r = await call("breno", `/prof/nutri/paciente/${ctx.alfa}`);
+  assert.equal(r.status, 200); assert.equal(r.body.itens.length, 2);
+  // paciente só vê o que foi liberado
+  r = await call("alfa", "/paciente/plano"); assert.equal(r.body.itens.length, 0);
+  r = await call("breno", `/prof/nutri/item/${plano}/liberar`, { metodo: "POST", dados: { liberar: true } }); assert.equal(r.status, 200);
+  r = await call("alfa", "/paciente/plano"); assert.equal(r.body.itens.length, 1); assert.equal(r.body.itens[0].profissional, "Breno Freitas");
+  r = await call("gama", "/paciente/plano"); assert.equal(r.body.itens.length, 0, "outro paciente não vê");
+  // outro profissional não lê nem altera
+  r = await call("viviane", `/prof/nutri/item/${av}`); assert.equal(r.status, 403);
+  r = await call("viviane", `/prof/nutri/item/${av}`, { metodo: "PUT", dados: { titulo: "x", conteudo: {} } }); assert.equal(r.status, 403);
+  r = await call("viviane", `/prof/nutri/paciente/${ctx.alfa}`); assert.equal(r.status, 403);
+  r = await call("alfa", `/prof/nutri/paciente/${ctx.alfa}`); assert.equal(r.status, 403, "paciente não usa rota do profissional");
+  // biblioteca: modelo e uso com paciente
+  r = await call("breno", `/prof/nutri/item/${plano}/duplicar`, { metodo: "POST", dados: { titulo: "Modelo base" } });
+  assert.equal(r.status, 200); const modelo = r.body.id;
+  r = await call("breno", "/prof/biblioteca"); assert.ok(r.body.itens.some(i => i.id === modelo && i.tipo === "modelo_plano"));
+  r = await call("valeria", "/prof/biblioteca"); assert.equal(r.body.itens.some(i => i.id === modelo), false, "biblioteca é individual");
+  r = await call("breno", `/prof/nutri/item/${modelo}/duplicar`, { metodo: "POST", dados: { paciente_id: ctx.alfa } });
+  assert.equal(r.status, 200);
+  r = await call("breno", `/prof/nutri/item/${modelo}/duplicar`, { metodo: "POST", dados: { paciente_id: ctx.gama } });
+  assert.equal(r.status, 403, "não copia para paciente sem vínculo");
+  r = await call("breno", `/prof/nutri/item/${av}/remover`, { metodo: "POST", dados: {} }); assert.equal(r.status, 200);
+  r = await call("breno", `/prof/nutri/item/${av}`); assert.equal(r.status, 403);
+  r = await call("breno", `/prof/relatorios?de=${ontem.slice(0, 8)}01&ate=${ontem}`); assert.equal(r.status, 200); assert.ok(r.body.atendimentos >= 1);
+});
+
+test("21 · diário alimentar: paciente registra, profissional comenta, foto protegida", async () => {
+  let r = await call("alfa", "/paciente/diario", { metodo: "POST", dados: { data: ontem, hora: "12:30", refeicao: "almoco", texto: "Arroz, feijão e frango", agua: 300 } });
+  assert.equal(r.status, 200); const reg = r.body.id;
+  r = await call("alfa", "/paciente/diario", { metodo: "POST", dados: { data: ontem, refeicao: "almoco" } }); assert.equal(r.status, 400, "registro vazio é recusado");
+  const jpg = new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0, 0, 16, 74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xFF, 0xD9]);
+  r = await call("alfa", `/paciente/diario/${reg}/foto`, { metodo: "PUT", corpo: jpg, headers: { "content-type": "image/jpeg" } }); assert.equal(r.status, 200);
+  r = await call("gama", `/paciente/diario/${reg}/foto`, { metodo: "PUT", corpo: jpg, headers: { "content-type": "image/jpeg" } }); assert.equal(r.status, 403);
+  r = await call("alfa", `/paciente/diario/${reg}/foto`, { metodo: "PUT", corpo: new TextEncoder().encode("<svg/>"), headers: { "content-type": "image/jpeg" } }); assert.equal(r.status, 415);
+  r = await call("breno", `/prof/diario/${reg}/foto`); assert.equal(r.status, 200);
+  r = await call("valeria", `/prof/diario/${reg}/foto`); assert.equal(r.status, 403, "profissional sem vínculo não vê foto");
+  r = await call("gama", `/paciente/diario/${reg}/foto`); assert.equal(r.status, 403);
+  r = await call("breno", `/prof/diario/${reg}/comentario`, { metodo: "POST", dados: { comentario: "Ótimo prato!" } }); assert.equal(r.status, 200);
+  r = await call("alfa", "/paciente/diario"); assert.equal(r.body.diario.find(x => x.id === reg).comentario, "Ótimo prato!");
+  r = await call("breno", `/prof/nutri/paciente/${ctx.alfa}`); assert.ok(r.body.diario.some(x => x.id === reg));
+  r = await call("gama", `/paciente/diario/${reg}/remover`, { metodo: "POST", dados: {} }); assert.equal(r.status, 404);
+  r = await call("alfa", `/paciente/diario/${reg}/remover`, { metodo: "POST", dados: {} }); assert.equal(r.status, 200);
 });
