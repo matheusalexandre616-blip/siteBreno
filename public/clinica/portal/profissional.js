@@ -2,8 +2,9 @@
 import { api, h, ic, foto, iniciais, primeiro, dataBR, dataHoraBR, mesCurto, idade, telBR, hoje, somaDias, tamanho, numBR, etqStatus, toast, msg, enviando, modal, confirmar,
   mostrarLink, campo, valores, soDigitos, mascaraTel, mascaraCpf, cpfValido, vazio, esqueleto, grafico, exigirSessao, montarShell, cabecalho, card, kpi, abrirDocumento, protegido, trocarSenha } from "/clinica/portal/nucleo.js";
 import { MODELOS, SERVICO_NOME, ETAPAS, CATEGORIAS_DOC } from "/clinica/portal/modelos.js";
+import { configurar as configurarNutri, estado as NUTRI, abaNutricao, abaDiario, editorFerramenta, telaCalculadoras, telaAlimentos, telaBiblioteca, telaRelatorios, zap } from "/clinica/portal/nutri.js";
 
-const ITENS = [
+const ITENS_BASE = [
   { titulo: "Consultório" },
   { id: "inicio", rotulo: "Visão geral", curto: "Início", icone: "casa" },
   { id: "agenda", rotulo: "Minha agenda", curto: "Agenda", icone: "cal" },
@@ -11,6 +12,11 @@ const ITENS = [
   { id: "atendimentos", rotulo: "Atendimentos", curto: "Registros", icone: "estetoscopio" },
   { id: "prontuarios", rotulo: "Prontuários", icone: "clipboard" },
   { id: "documentos", rotulo: "Documentos", icone: "docs" },
+  { id: "relatorios", rotulo: "Relatórios", icone: "grafico" },
+  { titulo: "Nutrição clínica", nutri: true },
+  { id: "calculadoras", rotulo: "Calculadoras", icone: "balanca", nutri: true },
+  { id: "alimentos", rotulo: "Banco de alimentos", curto: "Alimentos", icone: "lupa", nutri: true },
+  { id: "biblioteca", rotulo: "Biblioteca de modelos", curto: "Biblioteca", icone: "docs", nutri: true },
   { titulo: "Conta" },
   { id: "perfil", rotulo: "Meu perfil", curto: "Perfil", icone: "user" }
 ];
@@ -25,20 +31,27 @@ const avPaciente = (p, cls = "av") => p?.foto && p.id ? h("img", { class: cls + 
 let salvarEditorAtual = null;
 const etqAtend = s => s === "rascunho" ? h("span", { class: "etq etq-amar" }, "Rascunho") : h("span", { class: "etq etq-verde" }, "Finalizado");
 
-addEventListener("beforeunload", e => { if (sujo) { e.preventDefault(); e.returnValue = ""; } });
+addEventListener("beforeunload", e => { if (sujo || NUTRI.sujo) { e.preventDefault(); e.returnValue = ""; } });
+const ehNutri = () => PROF.disciplina !== "psicanalise";
 
 (async () => {
   EU = await exigirSessao("professional", "profissional"); if (!EU) return;
   PROF = EU.profissional;
+  configurarNutri(PROF, P);
+  const ITENS = ITENS_BASE.filter(i => !i.nutri || ehNutri());
   shell = montarShell({ ambiente: "prof", portal: "profissional", eu: EU, itens: ITENS, celular: ["inicio", "agenda", "pacientes", "atendimentos"],
     tag: "Área do Profissional", aoNavegar: abrir });
 })();
 
 async function abrir(id, el, args) {
-  sujo = false; salvarEditorAtual = null;
-  if (id === "pacientes" && args[0]) return ficha(el, args[0]);
+  sujo = false; salvarEditorAtual = null; NUTRI.sujo = false; NUTRI.salvar = null;
+  if (id === "pacientes" && args[0] && args[1] === "ferramenta" && args[2]) return editorFerramenta(el, args[0], args[2], args[3] || "novo");
+  if (id === "pacientes" && args[0]) return ficha(el, args[0], args[1]);
   if (id === "atendimentos" && args[0]) return editor(el, args[0]);
-  await ({ inicio, agenda, pacientes, atendimentos, prontuarios, documentos, perfil })[id](el);
+  if (id === "biblioteca" && args[0] === "novo" && args[1]) return editorFerramenta(el, null, args[1], "novo", { biblioteca: true });
+  if (id === "biblioteca" && args[0] === "editar" && args[1]) return editorFerramenta(el, null, null, args[1], { biblioteca: true });
+  if (id === "calculadoras") return telaCalculadoras(el, args);
+  await ({ inicio, agenda, pacientes, atendimentos, prontuarios, documentos, perfil, relatorios: telaRelatorios, alimentos: telaAlimentos, biblioteca: telaBiblioteca })[id](el);
 }
 
 // ================================================================== VISÃO GERAL
@@ -99,6 +112,7 @@ function detalheConsulta(c) {
       c.notas ? h("li", { class: "item" }, ic("info"), h("div", { class: "corpo" }, h("b", {}, "Observações"), h("span", {}, c.notas))) : null),
     c.convidado ? h("p", { class: "msg msg-info" }, ic("info"), h("span", {}, "Esta pessoa marcou pelo site e ainda não tem cadastro. Ao registrar o atendimento, você localiza o cadastro ou faz o pré-cadastro com autorização.")) : null,
     h("div", { class: "modal-acoes" },
+      ativa && zap(c.telefone, "") ? h("a", { class: "bt bt-lin", target: "_blank", rel: "noopener", href: zap(c.telefone, `Olá, ${primeiro(c.paciente)}! Aqui é ${PROF.nome}, da Clínica Corpus. Passando para lembrar da sua ${c.servicoNome.toLowerCase()} ${c.data === hoje() ? "hoje" : "no dia " + dataBR(c.data)} às ${c.hora}, na Rua Doutor Chassim, 395. Pode me confirmar a sua presença?`) }, ic("zap"), "Lembrete WhatsApp") : null,
       c.paciente_id ? h("a", { class: "bt bt-lin", href: "#pacientes/" + c.paciente_id, onclick: () => m.fechar() }, ic("user"), "Ficha") : null,
       ativa && c.status !== "confirmada" ? h("button", { class: "bt bt-sec", onclick: mudar("confirmada") }, ic("ok"), "Confirmar") : null,
       ativa ? h("button", { class: "bt bt-perigo", onclick: P(async () => { if (await confirmar("Cancelar esta consulta?", "O paciente é avisado na área dele, se tiver conta.", "Cancelar consulta", true)) await mudar("cancelada")(); }) }, "Cancelar") : null,
@@ -254,15 +268,15 @@ async function pacientes(el) {
 }
 
 // ficha do paciente
-async function ficha(el, id) {
+async function ficha(el, id, abaInicial) {
   const d = await api("/prof/pacientes/" + encodeURIComponent(id));
   const p = d.paciente, s = d.saude;
   const meta = [idade(p.nascimento) && `${idade(p.nascimento)} (${dataBR(p.nascimento)})`, telBR(p.telefone), p.email, `Código ${p.codigo}`].filter(Boolean);
   const acesso = p.semConta ? h("span", { class: "etq etq-cinza" }, "Sem acesso ao portal") : p.temAcesso ? h("span", { class: "etq etq-verde" }, "Usa o portal") : h("span", { class: "etq etq-amar" }, "Conta pendente");
-  const abas = [["atend", "Atendimentos", d.atendimentos.length], ["evol", "Evolução", d.medidas.length], ["cons", "Consultas", d.consultas.length], ["docs", "Documentos", d.documentos.length]];
+  const abas = [["atend", "Atendimentos", d.atendimentos.length], ...(ehNutri() ? [["nutricao", "Nutrição", null], ["diario", "Diário alimentar", null]] : []), ["evol", "Evolução", d.medidas.length], ["cons", "Consultas", d.consultas.length], ["docs", "Documentos", d.documentos.length]];
   if (d.compartilhados.length) abas.push(["comp", "Compartilhados comigo", d.compartilhados.length]);
   const area = h("div");
-  const barra = h("div", { class: "abas", role: "tablist" }, abas.map(([k, r, n]) => h("button", { role: "tab", "aria-selected": "false", dados: { aba: k }, onclick: () => aba(k) }, `${r} (${n})`)));
+  const barra = h("div", { class: "abas", role: "tablist" }, abas.map(([k, r, n]) => h("button", { role: "tab", "aria-selected": "false", dados: { aba: k }, onclick: () => aba(k) }, n == null ? r : `${r} (${n})`)));
   el.replaceChildren(
     h("a", { class: "bt bt-ghost bt-sm mb", href: "#pacientes" }, ic("seta"), "Meus pacientes"),
     h("section", { class: "card mb" },
@@ -287,6 +301,9 @@ async function ficha(el, id) {
   if (p.menor && p.responsavel) el.querySelector(".ficha-cab + .msg").style.marginTop = "16px";
   function aba(k) {
     barra.querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.aba === k)));
+    history.replaceState(null, "", `#pacientes/${p.id}${k === "atend" ? "" : "/" + k}`);
+    if (k === "nutricao") return abaNutricao(area, p).catch(e => area.replaceChildren(vazio("alerta", "Não foi possível carregar", e.message)));
+    if (k === "diario") return abaDiario(area, p).catch(e => area.replaceChildren(vazio("alerta", "Não foi possível carregar", e.message)));
     if (k === "atend") area.replaceChildren(d.atendimentos.length ? h("div", { class: "linha-tempo" }, d.atendimentos.map(a => h("div", { class: "lt-item " + a.status },
       h("a", { class: "card link", href: "#atendimentos/" + a.id }, h("div", { class: "item" }, h("div", { class: "corpo" }, h("b", {}, `${a.servicoNome} · ${dataBR(a.data)}${a.hora ? " " + a.hora : ""}`),
         h("span", { class: "meta" }, a.liberado ? h("span", {}, "Orientações liberadas ao paciente") : h("span", {}, "Não liberado ao paciente"), a.adendos ? h("span", {}, `${a.adendos} adendo(s)`) : null)), etqAtend(a.status))))))
@@ -310,7 +327,7 @@ async function ficha(el, id) {
     if (k === "comp") area.replaceChildren(h("ul", { class: "lista" }, d.compartilhados.map(a => h("li", {}, h("a", { class: "item", href: "#atendimentos/" + a.id },
       h("div", { class: "corpo" }, h("b", {}, `${a.servicoNome} · ${dataBR(a.data)}`), h("span", { class: "meta" }, `Compartilhado por ${a.autor} · somente leitura`)), ic("setad"))))));
   }
-  aba(d.atendimentos.length || !d.compartilhados.length ? "atend" : "comp");
+  aba(abas.some(([k]) => k === abaInicial) ? abaInicial : d.atendimentos.length || !d.compartilhados.length ? "atend" : "comp");
 }
 const imc = (p, a) => p && a ? numBR((p / ((a / 100) ** 2)).toFixed(1)) : "–";
 const ultimaAltura = ms => [...ms].reverse().find(m => m.altura)?.altura;

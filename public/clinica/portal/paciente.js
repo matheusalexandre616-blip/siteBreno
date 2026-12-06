@@ -1,5 +1,6 @@
 // CORPUS CONNECT · Portal do paciente (simples, acolhedor e intuitivo)
 import { CATEGORIAS_DOC } from "/clinica/portal/modelos.js";
+import { telaPlano, telaDiario } from "/clinica/portal/paciente-nutri.js";
 import { API, api, h, ic, foto, iniciais, primeiro, dataBR, dataHoraBR, dataExtenso, mesCurto, telBR, hoje, somaDias, tamanho, numBR, etqStatus, toast, msg, enviando, modal, confirmar,
   campo, senhaInput, valores, soDigitos, mascaraTel, mascaraCpf, cpfValido, vazio, grafico, exigirSessao, montarShell, cabecalho, card, abrirDocumento, protegido, trocarSenha } from "/clinica/portal/nucleo.js";
 
@@ -8,12 +9,16 @@ const ACOES = { prontuario_visualizado: "abriu a sua ficha", registro_clinico_vi
   atendimento_finalizado: "finalizou um atendimento", adendo_registrado: "registrou um adendo", documento_enviado: "enviou um documento", liberado_ao_paciente: "liberou informações para você",
   admin_cadastro_visualizado: "consultou o seu cadastro", paciente_aprovar: "aprovou o seu cadastro", paciente_suspender: "suspendeu a sua conta", paciente_reativar: "reativou a sua conta",
   consulta_criada: "marcou uma consulta", prontuario_acesso_negado: "tentou abrir a sua ficha (acesso bloqueado)", registro_compartilhado: "compartilhou um atendimento com outro profissional",
-  paciente_cadastrado: "fez o seu cadastro na clínica", convite_paciente_gerado: "gerou o seu convite de acesso", redefinicao_gerada_admin: "gerou um link de nova senha" };
+  paciente_cadastrado: "fez o seu cadastro na clínica", convite_paciente_gerado: "gerou o seu convite de acesso", redefinicao_gerada_admin: "gerou um link de nova senha",
+  ferramentas_visualizadas: "consultou as suas avaliações e planos", ferramenta_registrada: "registrou uma avaliação ou plano", ferramenta_atualizada: "atualizou uma avaliação ou plano",
+  ferramenta_removida: "removeu um registro de avaliação ou plano", diario_comentado: "comentou o seu diário alimentar", liberacao_desfeita: "ocultou um material da sua área" };
 
 const ITENS = [
   { titulo: "Minha área" },
   { id: "inicio", rotulo: "Início", icone: "casa" },
   { id: "consultas", rotulo: "Minhas consultas", curto: "Consultas", icone: "cal" },
+  { id: "plano", rotulo: "Meu plano", curto: "Plano", icone: "clipboard" },
+  { id: "diario", rotulo: "Diário alimentar", curto: "Diário", icone: "editar" },
   { id: "historico", rotulo: "Meu histórico", curto: "Histórico", icone: "hist" },
   { id: "documentos", rotulo: "Meus documentos", curto: "Documentos", icone: "docs" },
   { id: "profissionais", rotulo: "Meus profissionais", icone: "equipe" },
@@ -28,11 +33,11 @@ const P = fn => protegido("paciente", fn);
 
 (async () => {
   EU = await exigirSessao("patient", "paciente"); if (!EU) return;
-  shell = montarShell({ ambiente: "pac", portal: "paciente", eu: EU, itens: ITENS, celular: ["inicio", "consultas", "historico", "documentos"], tag: "Área do Paciente", aoNavegar: abrir });
+  shell = montarShell({ ambiente: "pac", portal: "paciente", eu: EU, itens: ITENS, celular: ["inicio", "consultas", "plano", "diario"], tag: "Área do Paciente", aoNavegar: abrir });
 })();
 
 async function abrir(id, el) {
-  const telas = { inicio, consultas, historico, documentos, profissionais, perfil, notificacoes, privacidade };
+  const telas = { inicio, consultas, historico, documentos, profissionais, perfil, notificacoes, privacidade, plano: e => telaPlano(e, EU), diario: telaDiario };
   await telas[id](el);
 }
 

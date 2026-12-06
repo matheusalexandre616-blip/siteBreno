@@ -141,6 +141,26 @@ CREATE TABLE IF NOT EXISTS audit_logs(
   at TEXT NOT NULL, actor_id TEXT, actor_role TEXT, action TEXT NOT NULL,
   resource_type TEXT, resource_id TEXT, patient_id TEXT, outcome TEXT NOT NULL DEFAULT 'ok', ip_hash TEXT);
 
+-- Ferramentas clínicas de nutrição (avaliação, gasto energético, plano alimentar, prescrição, exames, metas, orientações)
+-- patient_id NULL = item da biblioteca do próprio profissional (modelos e alimentos próprios). Isolado por profissional.
+CREATE TABLE IF NOT EXISTS nutrition_items(
+  id TEXT PRIMARY KEY,
+  patient_id TEXT REFERENCES users(id),
+  professional_id TEXT NOT NULL REFERENCES users(id),
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL, data TEXT NOT NULL, date TEXT NOT NULL,
+  released INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, removed_at TEXT);
+
+-- Diário alimentar do paciente (texto, foto opcional e água), com retorno do profissional
+CREATE TABLE IF NOT EXISTS food_diary(
+  id TEXT PRIMARY KEY,
+  patient_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL, time TEXT, meal TEXT NOT NULL, text TEXT, water_ml INTEGER, feeling TEXT,
+  photo_mime TEXT, photo BLOB,
+  comment TEXT, comment_by TEXT REFERENCES users(id), commented_at TEXT,
+  created_at TEXT NOT NULL);
+
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS rate_limits(key TEXT PRIMARY KEY, n INTEGER NOT NULL, window INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS admin_setup(id INTEGER PRIMARY KEY CHECK(id = 1), used_at TEXT NOT NULL);
@@ -164,7 +184,10 @@ CREATE INDEX IF NOT EXISTS ix_share_to ON record_shares(to_professional, encount
 CREATE INDEX IF NOT EXISTS ix_notif_user ON notifications(user_id, read_at);
 CREATE INDEX IF NOT EXISTS ix_audit_at ON audit_logs(at);
 CREATE INDEX IF NOT EXISTS ix_audit_patient ON audit_logs(patient_id);
-CREATE INDEX IF NOT EXISTS ix_audit_actor ON audit_logs(actor_id)
+CREATE INDEX IF NOT EXISTS ix_audit_actor ON audit_logs(actor_id);
+CREATE INDEX IF NOT EXISTS ix_nut_prof ON nutrition_items(professional_id, patient_id, kind);
+CREATE INDEX IF NOT EXISTS ix_nut_pac ON nutrition_items(patient_id, released);
+CREATE INDEX IF NOT EXISTS ix_diario_pac ON food_diary(patient_id, date)
 `;
 
 // Papéis e permissões (negado por padrão: só o que está listado é permitido)
