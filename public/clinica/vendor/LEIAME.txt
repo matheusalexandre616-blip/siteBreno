@@ -1,0 +1,5 @@
+Bibliotecas de terceiros servidas pelo próprio site (nenhum dado sai para CDN):
+- pdfjs-dist 5.7.284 (legacy build), Apache-2.0 — leitura de texto de PDF no navegador
+- tesseract.js 7.0.0 + tesseract.js-core (LSTM), Apache-2.0 — OCR de fotos no navegador
+- @tesseract.js-data/por 1.0.0 (4.0.0_best_int), Apache-2.0 — modelo de português
+Usadas por public/clinica/portal/laudo.js (leitura de laudos de exames).

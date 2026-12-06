@@ -608,6 +608,7 @@ function edExames(c, ctx) {
   const obs = h("textarea", { rows: 3, maxlength: 3000, placeholder: "Interpretação e conduta a partir dos exames." }); obs.value = st.obs || ""; obs.addEventListener("input", () => { st.obs = obs.value; });
   const corpo = h("tbody");
   const anteriores = ctx.itens.filter(i => i.tipo === "exames" && i.id !== ctx.item?.id);
+  const doLaudo = new WeakSet(), avisoLaudo = h("div");
   const ultimoDe = nome => { for (const i of [...anteriores].sort((a, b) => (b.conteudo.coleta || b.data).localeCompare(a.conteudo.coleta || a.data))) { const r = (i.conteudo.itens || []).find(x => x.exame === nome); if (r) return `${numBR(r.valor)} em ${dataBR(i.conteudo.coleta || i.data)}`; } return ""; };
   function pintar() {
     corpo.replaceChildren(...st.itens.map((it, i) => {
@@ -616,7 +617,7 @@ function edExames(c, ctx) {
       const flag = () => { const s = foraFaixa(it); st2.replaceChildren(s === "alto" ? h("span", { class: "etq etq-alerta" }, "Acima") : s === "baixo" ? h("span", { class: "etq etq-amar" }, "Abaixo") : s === "ok" ? h("span", { class: "etq etq-verde" }, "Na faixa") : ""); };
       flag();
       const ant = it.exame ? ultimoDe(it.exame) : "";
-      return h("tr", {}, h("td", {}, cel("exame", "Exame"), ant ? h("small", { class: "ex-ant" }, `Anterior: ${ant}`) : null), h("td", {}, cel("valor", "Valor", "90px")), h("td", {}, cel("unidade", "Unidade", "90px")),
+      return h("tr", { class: doLaudo.has(it) ? "ex-laudo" : null }, h("td", {}, cel("exame", "Exame"), doLaudo.has(it) ? h("small", { class: "ex-do-laudo" }, "Do laudo · confira") : null, ant ? h("small", { class: "ex-ant" }, `Anterior: ${ant}`) : null), h("td", {}, cel("valor", "Valor", "90px")), h("td", {}, cel("unidade", "Unidade", "90px")),
         h("td", {}, cel("min", "Mín.", "70px")), h("td", {}, cel("max", "Máx.", "70px")), st2,
         h("td", {}, h("button", { type: "button", class: "bt bt-ghost bt-xs", "aria-label": "Remover", onclick: () => { st.itens.splice(i, 1); estado.sujo = true; pintar(); } }, ic("x"))));
     }));
@@ -624,12 +625,85 @@ function edExames(c, ctx) {
   const add = h("select", { "aria-label": "Adicionar exame comum", onchange: e => { const p = EXAMES_COMUNS[Number(e.target.value)]; if (p) { st.itens.push({ exame: p[0], valor: "", unidade: p[1], min: p[2] === "" ? "" : String(p[2]), max: p[3] === "" ? "" : String(p[3]) }); estado.sujo = true; pintar(); } e.target.value = ""; } },
     h("option", { value: "" }, "+ Adicionar exame comum"), EXAMES_COMUNS.map((p, i) => h("option", { value: String(i) }, p[0])));
   const todos = h("button", { type: "button", class: "bt bt-lin bt-sm", onclick: () => { const ja = new Set(st.itens.map(x => x.exame)); for (const p of EXAMES_COMUNS.slice(0, 15)) if (!ja.has(p[0])) st.itens.push({ exame: p[0], valor: "", unidade: p[1], min: p[2] === "" ? "" : String(p[2]), max: p[3] === "" ? "" : String(p[3]) }); estado.sujo = true; pintar(); } }, "Adicionar painel básico");
+  const aplicarLaudo = ({ escolhidos, dataColeta, arquivo }) => {
+    for (const r of escolhidos) {
+      const mesmo = st.itens.find(x => semAc(x.exame).trim() === semAc(r.exame) && String(x.valor ?? "").trim() === "");
+      const temRef = r.min !== "" || r.max !== "";
+      const alvo = mesmo || { exame: r.exame, valor: "", unidade: "", min: "", max: "" };
+      Object.assign(alvo, { valor: r.valor, unidade: r.unidade || alvo.unidade, min: temRef ? r.min : alvo.min, max: temRef ? r.max : alvo.max });
+      if (!mesmo) st.itens.push(alvo);
+      doLaudo.add(alvo);
+    }
+    if (dataColeta) { st.coleta = dataColeta; coleta.value = dataColeta; }
+    estado.sujo = true; pintar();
+    const url = URL.createObjectURL(arquivo);
+    avisoLaudo.replaceChildren(h("div", { class: "msg msg-info laudo-aviso" }, ic("info"), h("span", {}, h("b", {}, `${escolhidos.length} resultado${escolhidos.length === 1 ? "" : "s"} preenchido${escolhidos.length === 1 ? "" : "s"} a partir do laudo. `), "Confira cada valor, unidade e referência com o arquivo e corrija o que for preciso antes de salvar."),
+      h("a", { class: "bt bt-lin bt-sm", href: url, target: "_blank", rel: "noopener" }, "Abrir o laudo")));
+  };
+  const arqLaudo = h("input", { type: "file", accept: "application/pdf,image/jpeg,image/png,image/webp,image/*", hidden: true, "aria-label": "Arquivo do laudo", onchange: () => { const f = arqLaudo.files[0]; arqLaudo.value = ""; if (f) lerLaudo(f, { st, pid: ctx.pid, aplicar: aplicarLaudo }); } });
+  const btLaudo = h("button", { type: "button", class: "bt bt-pri bt-sm", onclick: () => arqLaudo.click() }, ic("subir"), "Ler laudo (PDF ou foto)");
   pintar();
   return { el: h("div", {}, fs("Coleta", h("div", { class: "g2" }, campo("Data da coleta", coleta), campo("Laboratório", lab))),
-    h("section", { class: "card" }, h("div", { class: "filtros" }, add, todos, h("button", { type: "button", class: "bt bt-ghost bt-sm", onclick: () => { st.itens.push({ exame: "", valor: "", unidade: "", min: "", max: "" }); pintar(); } }, ic("mais"), "Outro exame")),
-      h("div", { class: "tab-wrap" }, h("table", { class: "tabela ex-tab" }, h("thead", {}, h("tr", {}, ["Exame", "Resultado", "Unidade", "Ref. mín.", "Ref. máx.", "", ""].map(x => h("th", {}, x)))), corpo)),
-      h("p", { class: "rot" }, "As referências sugeridas são valores usuais para adultos. Use sempre a referência do laudo do laboratório.")),
+    h("section", { class: "card" }, h("div", { class: "filtros" }, btLaudo, arqLaudo, add, todos, h("button", { type: "button", class: "bt bt-ghost bt-sm", onclick: () => { st.itens.push({ exame: "", valor: "", unidade: "", min: "", max: "" }); pintar(); } }, ic("mais"), "Outro exame")),
+      avisoLaudo, h("div", { class: "tab-wrap" }, h("table", { class: "tabela ex-tab" }, h("thead", {}, h("tr", {}, ["Exame", "Resultado", "Unidade", "Ref. mín.", "Ref. máx.", "", ""].map(x => h("th", {}, x)))), corpo)),
+      h("p", { class: "rot" }, "As referências sugeridas são valores usuais para adultos. Use sempre a referência do laudo do laboratório. \"Acima\" e \"Abaixo\" só comparam o resultado com a referência informada, como apoio: não são diagnóstico.")),
     fs("Interpretação", obs)), coletar: () => structuredClone(st) };
+}
+
+// ---------- leitura do laudo (PDF ou foto), feita no próprio aparelho
+const TIPOS_LAUDO_DOC = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+async function lerLaudo(arquivo, { st, pid, aplicar }) {
+  if (arquivo.size > 25 * 1048576) return toast("Arquivo muito grande (acima de 25 MB).", true);
+  const etapa = h("p", { class: "laudo-etapa", role: "status" }, "Preparando a leitura…");
+  const barra = h("progress", { class: "laudo-prog", max: 100, value: 0 });
+  const corpo = h("div", { class: "laudo" }, h("p", { class: "msg msg-info" }, ic("cadeado"), h("span", {}, "A leitura acontece neste aparelho. O laudo não é enviado a nenhum serviço externo.")), etapa, barra);
+  let fechado = false;
+  const m = modal("Ler laudo de exames", arquivo.name || "Laudo", corpo, { largo: true, aoFechar: () => { fechado = true; } });
+  let L, lido;
+  try {
+    L = await import("/clinica/portal/laudo.js");
+    lido = await L.lerArquivo(arquivo, (txt, p) => { etapa.textContent = txt + "…"; if (p != null) barra.value = Math.round(p * 100); });
+  } catch (e) {
+    console.error(e);
+    if (!fechado) corpo.replaceChildren(h("div", { class: "msg msg-erro" }, ic("alerta"), h("span", {}, e?.message && /formato|suportad/i.test(e.message) ? e.message : "Não foi possível ler este arquivo. Tente outro PDF ou uma foto nítida e reta do laudo.")),
+      h("div", { class: "modal-acoes" }, h("button", { type: "button", class: "bt bt-lin", onclick: () => m.fechar() }, "Fechar")));
+    return;
+  }
+  if (fechado) return;
+  const { itens, coleta: dataLaudo } = L.interpretar(lido.linhas);
+  const ja = new Map(st.itens.filter(x => String(x.valor ?? "").trim() !== "").map(x => [semAc(x.exame).trim(), x]));
+  const caixas = itens.map(() => h("input", { type: "checkbox", checked: true }));
+  const usarData = dataLaudo ? h("input", { type: "checkbox", checked: true }) : null;
+  const podeGuardar = pid && TIPOS_LAUDO_DOC.includes(arquivo.type) && arquivo.size <= 8 * 1048576;
+  const guardar = podeGuardar ? h("input", { type: "checkbox", checked: true }) : null;
+  const texto = h("details", { class: "laudo-texto" }, h("summary", {}, "Ver o texto lido do laudo"), h("pre", {}, lido.linhas.join("\n").trim() || "(nenhum texto encontrado)"));
+  const btOk = h("button", { type: "button", class: "bt bt-pri" }, ic("ok"), "Preencher os campos");
+  const atualizar = () => { const n = caixas.filter(c => c.checked).length; btOk.disabled = !n && !usarData?.checked; btOk.lastChild.textContent = n ? `Preencher ${n} resultado${n === 1 ? "" : "s"}` : "Preencher os campos"; };
+  caixas.forEach(c => c.addEventListener("change", atualizar)); usarData?.addEventListener("change", atualizar);
+  btOk.addEventListener("click", async () => {
+    const escolhidos = itens.filter((_, i) => caixas[i].checked);
+    aplicar({ escolhidos, dataColeta: usarData?.checked ? dataLaudo : "", arquivo });
+    m.fechar();
+    toast("Campos preenchidos. Confira com o laudo e salve.");
+    if (guardar?.checked) {
+      const dt = dataBR(usarData?.checked ? dataLaudo : st.coleta || hoje());
+      try { await api("/prof/documentos", { metodo: "POST", corpo: arquivo, headers: { "content-type": arquivo.type, "x-paciente": pid, "x-titulo": encodeURIComponent(`Laudo de exames ${dt}`), "x-visibilidade": "privado", "x-categoria": "exames" } }); toast("Campos preenchidos e laudo guardado nos documentos do paciente."); }
+      catch (e) { sair401(e); toast("Os campos foram preenchidos, mas o laudo não foi guardado: " + e.message, true); }
+    }
+  });
+  atualizar();
+  corpo.replaceChildren(
+    itens.length ? h("p", { class: "laudo-res" }, h("b", {}, `Encontramos ${itens.length} resultado${itens.length === 1 ? "" : "s"}.`), " Desmarque o que não quiser usar. Depois de preencher, confira cada valor com o laudo antes de salvar.")
+      : h("div", { class: "msg msg-erro" }, ic("alerta"), h("span", {}, "Não reconhecemos resultados neste arquivo. Em foto, tente de novo com o laudo reto, inteiro e bem iluminado. Você também pode preencher manualmente.")),
+    lido.metodo === "ocr" && itens.length ? h("p", { class: "msg msg-aviso" }, ic("alerta"), h("span", {}, "Leitura feita a partir de imagem: números podem ser trocados (ex.: 8 e 3, vírgula e ponto). Confira com atenção redobrada.")) : null,
+    itens.length ? h("ul", { class: "laudo-lista" }, itens.map((r, i) => { const ant = ja.get(semAc(r.exame)); return h("li", {}, h("label", { class: "check" }, caixas[i], h("span", {},
+      h("b", {}, r.exame), h("span", { class: "laudo-val" }, `${numBR(r.valor)} ${r.unidade}`.trim()),
+      h("small", {}, r.min !== "" || r.max !== "" ? `Referência do laudo: ${refTexto(r)} ${r.unidade}`.trim() : "Referência não encontrada no laudo: preencha se houver."),
+      ant ? h("small", { class: "laudo-obs" }, `Já há ${numBR(ant.valor)} ${ant.unidade || ""} digitado: o do laudo entra em uma nova linha.`) : null))); })) : null,
+    usarData ? h("label", { class: "check" }, usarData, h("span", {}, `Usar a data de coleta do laudo: ${dataBR(dataLaudo)}`)) : null,
+    guardar ? h("label", { class: "check" }, guardar, h("span", {}, "Guardar o laudo nos documentos do paciente (categoria Exames, visível só para a equipe)")) : null,
+    texto,
+    h("div", { class: "modal-acoes" }, h("button", { type: "button", class: "bt bt-lin", onclick: () => m.fechar() }, "Cancelar"), itens.length || usarData ? btOk : null));
 }
 
 // ================================================================= METAS
