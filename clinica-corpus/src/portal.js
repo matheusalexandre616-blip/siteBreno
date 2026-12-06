@@ -24,7 +24,7 @@ import { hashSenha } from "./portal-cripto.js";
 import { ADMIN_SETUP } from "./portal-seed.js";
 import { PROVISORIO } from "./portal-provisorio.js";
 import { emailAtivo, enviarEmail } from "./portal-email.js";
-import { nutriProfissional, nutriPaciente, fotoDiario, salvarFotoDiario } from "./portal-nutri.js";
+import { nutriProfissional, nutriPaciente, fotoDiario, salvarFotoDiario, icalAgenda } from "./portal-nutri.js";
 
 export const TERMO_VERSAO = "2026-12-03";
 const COOKIE = "__Host-corpus_s";
@@ -272,6 +272,9 @@ export class PortalDB extends DurableObject {
     // download por link temporário (GET)
     const mArq = rota.match(/^\/arquivo\/([A-Za-z0-9_-]{40,60})$/);
     if (mArq && met === "GET") return this.baixar(mArq[1], request);
+    // agenda do profissional para o Google Agenda (link privado de assinatura)
+    const mIcal = rota.match(/^\/ical\/([a-f0-9]{64})\.ics$/);
+    if (mIcal && met === "GET") { this.limite("ical:" + ipc, 120, 60 * 60e3); return icalAgenda(this, mIcal[1]); }
 
     if (met !== "GET") {
       const o = request.headers.get("origin");
@@ -726,7 +729,7 @@ export class PortalDB extends DurableObject {
 
   async profissional(u, rota, met, b, url, request, origem) {
     const eu = this.prof(u.id);
-    if (/^\/prof\/(nutri|biblioteca|diario|relatorios)(\/|$)/.test(rota)) {
+    if (/^\/prof\/(nutri|biblioteca|diario|relatorios|financeiro|agenda\/ical)(\/|$)/.test(rota)) {
       const r = await nutriProfissional(this, u, rota, met, b, url, falha);
       if (r !== undefined) return r;
       falha("nao_encontrado", 404);

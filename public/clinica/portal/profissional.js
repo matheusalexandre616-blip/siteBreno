@@ -2,6 +2,7 @@
 import { api, h, ic, foto, iniciais, primeiro, dataBR, dataHoraBR, mesCurto, idade, telBR, hoje, somaDias, tamanho, numBR, etqStatus, toast, msg, enviando, modal, confirmar,
   mostrarLink, campo, valores, soDigitos, mascaraTel, mascaraCpf, cpfValido, vazio, esqueleto, grafico, exigirSessao, montarShell, cabecalho, card, kpi, abrirDocumento, protegido, trocarSenha } from "/clinica/portal/nucleo.js";
 import { MODELOS, SERVICO_NOME, ETAPAS, CATEGORIAS_DOC } from "/clinica/portal/modelos.js";
+import { configurarConsultorio, telaFinanceiro, telaMensagens, telaArtes, cartaoAgendaGoogle } from "/clinica/portal/consultorio.js";
 import { configurar as configurarNutri, estado as NUTRI, abaNutricao, abaDiario, editorFerramenta, telaCalculadoras, telaAlimentos, telaBiblioteca, telaRelatorios, zap } from "/clinica/portal/nutri.js";
 
 const ITENS_BASE = [
@@ -13,6 +14,9 @@ const ITENS_BASE = [
   { id: "prontuarios", rotulo: "Prontuários", icone: "clipboard" },
   { id: "documentos", rotulo: "Documentos", icone: "docs" },
   { id: "relatorios", rotulo: "Relatórios", icone: "grafico" },
+  { id: "financeiro", rotulo: "Financeiro", icone: "balanca" },
+  { id: "mensagens", rotulo: "Mensagens WhatsApp", curto: "Mensagens", icone: "zap" },
+  { id: "artes", rotulo: "Artes para redes", curto: "Artes", icone: "coracao" },
   { titulo: "Nutrição clínica", nutri: true },
   { id: "calculadoras", rotulo: "Calculadoras", icone: "balanca", nutri: true },
   { id: "alimentos", rotulo: "Banco de alimentos", curto: "Alimentos", icone: "lupa", nutri: true },
@@ -37,7 +41,7 @@ const ehNutri = () => PROF.disciplina !== "psicanalise";
 (async () => {
   EU = await exigirSessao("professional", "profissional"); if (!EU) return;
   PROF = EU.profissional;
-  configurarNutri(PROF, P);
+  configurarNutri(PROF, P); configurarConsultorio(PROF);
   const ITENS = ITENS_BASE.filter(i => !i.nutri || ehNutri());
   shell = montarShell({ ambiente: "prof", portal: "profissional", eu: EU, itens: ITENS, celular: ["inicio", "agenda", "pacientes", "atendimentos"],
     tag: "Área do Profissional", aoNavegar: abrir });
@@ -51,7 +55,7 @@ async function abrir(id, el, args) {
   if (id === "biblioteca" && args[0] === "novo" && args[1]) return editorFerramenta(el, null, args[1], "novo", { biblioteca: true });
   if (id === "biblioteca" && args[0] === "editar" && args[1]) return editorFerramenta(el, null, null, args[1], { biblioteca: true });
   if (id === "calculadoras") return telaCalculadoras(el, args);
-  await ({ inicio, agenda, pacientes, atendimentos, prontuarios, documentos, perfil, relatorios: telaRelatorios, alimentos: telaAlimentos, biblioteca: telaBiblioteca })[id](el);
+  await ({ inicio, agenda, pacientes, atendimentos, prontuarios, documentos, perfil, relatorios: telaRelatorios, alimentos: telaAlimentos, biblioteca: telaBiblioteca, financeiro: telaFinanceiro, mensagens: telaMensagens, artes: telaArtes })[id](el);
 }
 
 // ================================================================== VISÃO GERAL
@@ -760,7 +764,8 @@ async function perfil(el) {
       card("Minhas permissões", "escudo", h("div", {},
         h("ul", { class: "lista" }, Object.entries(permissoesDescricao).map(([k, txt]) => h("li", { class: "item" }, ic(p.permissoes.includes(k) ? "ok" : "x"), h("div", { class: "corpo" }, h("b", {}, txt)),
           h("span", { class: "etq " + (p.permissoes.includes(k) ? "etq-verde" : "etq-cinza") }, p.permissoes.includes(k) ? "Ativa" : "Desativada")))),
-        h("p", { class: "rot" }, "Permissões são definidas pela administração. Você sempre vê apenas os seus próprios pacientes e registros.")))));
+        h("p", { class: "rot" }, "Permissões são definidas pela administração. Você sempre vê apenas os seus próprios pacientes e registros."))),
+      await cartaoAgendaGoogle()));
   const img = el.querySelector(".foto-perfil"); if (img) Object.assign(img.style, { width: "72px", height: "72px", borderRadius: "50%", objectFit: "cover", objectPosition: "50% 15%" });
   el.querySelector(".reg-campos").style.marginTop = "18px";
   el.querySelector("section .acoes").style.marginTop = "18px";

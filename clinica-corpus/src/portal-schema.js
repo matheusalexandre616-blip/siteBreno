@@ -161,6 +161,15 @@ CREATE TABLE IF NOT EXISTS food_diary(
   comment TEXT, comment_by TEXT REFERENCES users(id), commented_at TEXT,
   created_at TEXT NOT NULL);
 
+-- Financeiro do consultório (uso interno do profissional, valores em centavos)
+CREATE TABLE IF NOT EXISTS finance_entries(
+  id TEXT PRIMARY KEY,
+  professional_id TEXT NOT NULL REFERENCES users(id),
+  patient_id TEXT REFERENCES users(id),
+  kind TEXT NOT NULL, date TEXT NOT NULL, description TEXT NOT NULL, amount_cents INTEGER NOT NULL,
+  method TEXT NOT NULL, status TEXT NOT NULL,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, removed_at TEXT);
+
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS rate_limits(key TEXT PRIMARY KEY, n INTEGER NOT NULL, window INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS admin_setup(id INTEGER PRIMARY KEY CHECK(id = 1), used_at TEXT NOT NULL);
@@ -187,7 +196,8 @@ CREATE INDEX IF NOT EXISTS ix_audit_patient ON audit_logs(patient_id);
 CREATE INDEX IF NOT EXISTS ix_audit_actor ON audit_logs(actor_id);
 CREATE INDEX IF NOT EXISTS ix_nut_prof ON nutrition_items(professional_id, patient_id, kind);
 CREATE INDEX IF NOT EXISTS ix_nut_pac ON nutrition_items(patient_id, released);
-CREATE INDEX IF NOT EXISTS ix_diario_pac ON food_diary(patient_id, date)
+CREATE INDEX IF NOT EXISTS ix_diario_pac ON food_diary(patient_id, date);
+CREATE INDEX IF NOT EXISTS ix_fin_prof ON finance_entries(professional_id, date)
 `;
 
 // Papéis e permissões (negado por padrão: só o que está listado é permitido)

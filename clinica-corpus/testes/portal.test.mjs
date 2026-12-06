@@ -475,3 +475,55 @@ test("21 · diário alimentar: paciente registra, profissional comenta, foto pro
   r = await call("gama", `/paciente/diario/${reg}/remover`, { metodo: "POST", dados: {} }); assert.equal(r.status, 404);
   r = await call("alfa", `/paciente/diario/${reg}/remover`, { metodo: "POST", dados: {} }); assert.equal(r.status, 200);
 });
+
+test("22 · questionário, check-in de metas, reação ao plano, financeiro e agenda no Google", async () => {
+  const hojeBR = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  // questionário liberado: paciente responde, profissional vê; PUT do profissional não apaga as respostas
+  let r = await call("breno", `/prof/nutri/paciente/${ctx.alfa}`, { metodo: "POST", dados: { tipo: "questionario", titulo: "Rastreamento de sintomas", conteudo: { qid: "sintomas" }, liberar: true } });
+  assert.equal(r.status, 200); const q = r.body.id;
+  r = await call("gama", `/paciente/plano/${q}/responder`, { metodo: "POST", dados: { respostas: { g0_0: 3 } } }); assert.equal(r.status, 404, "outro paciente não responde");
+  r = await call("alfa", `/paciente/plano/${q}/responder`, { metodo: "POST", dados: { respostas: { g0_0: 3, g0_1: 999, "<x>": 1, g1_0: 2 } } }); assert.equal(r.status, 200);
+  r = await call("breno", `/prof/nutri/item/${q}`); const c = r.body.item.conteudo;
+  assert.equal(c.respostas.g0_0, 3); assert.equal(c.respostas.g0_1, 100, "valor limitado"); assert.equal(c.respostas["<x>"], undefined, "chave inválida descartada"); assert.ok(c.respondidoEm);
+  r = await call("breno", `/prof/nutri/item/${q}`, { metodo: "PUT", dados: { titulo: "Rastreamento", conteudo: { qid: "sintomas", respostas: {} } } }); assert.equal(r.status, 200);
+  r = await call("breno", `/prof/nutri/item/${q}`); assert.equal(r.body.item.conteudo.respostas.g0_0, 3, "respostas do paciente preservadas");
+  // metas: check-in do paciente
+  r = await call("breno", `/prof/nutri/paciente/${ctx.alfa}`, { metodo: "POST", dados: { tipo: "metas", titulo: "Metas", conteudo: { itens: [{ texto: "Beber 2 L de água" }, { texto: "Legumes no almoço" }] }, liberar: true } });
+  const metas = r.body.id;
+  r = await call("alfa", `/paciente/plano/${metas}/checkin`, { metodo: "POST", dados: { data: hojeBR, indice: 1, feito: true } }); assert.equal(r.status, 200);
+  r = await call("alfa", `/paciente/plano/${metas}/checkin`, { metodo: "POST", dados: { data: hojeBR, indice: 9, feito: true } }); assert.equal(r.status, 400, "meta inexistente");
+  r = await call("alfa", `/paciente/plano/${metas}/checkin`, { metodo: "POST", dados: { data: "2020-01-01", indice: 0, feito: true } }); assert.equal(r.status, 400, "data antiga");
+  r = await call("alfa", `/paciente/plano/${metas}/reagir`, { metodo: "POST", dados: { refeicao: 0, reacao: "gostei" } }); assert.equal(r.status, 400, "reagir só em plano");
+  r = await call("breno", `/prof/nutri/item/${metas}`); assert.equal(r.body.item.conteudo.checkins[hojeBR][1], true);
+  // plano: reação por refeição
+  r = await call("breno", `/prof/nutri/paciente/${ctx.alfa}`, { metodo: "POST", dados: { tipo: "plano", titulo: "Plano equivalentes", conteudo: { modo: "equivalentes", refeicoes: [{ nome: "Almoço", porcoes: { cereais: 2 } }] }, liberar: true } });
+  const plano = r.body.id;
+  r = await call("alfa", `/paciente/plano/${plano}/reagir`, { metodo: "POST", dados: { refeicao: 0, reacao: "dificil" } }); assert.equal(r.status, 200);
+  r = await call("alfa", `/paciente/plano/${plano}/reagir`, { metodo: "POST", dados: { refeicao: 0, reacao: "odiei" } }); assert.equal(r.status, 400);
+  r = await call("breno", `/prof/nutri/item/${plano}`); assert.equal(r.body.item.conteudo.reacoes[0], "dificil");
+  // anamnese com modelo na biblioteca
+  r = await call("breno", "/prof/biblioteca", { metodo: "POST", dados: { tipo: "modelo_anamnese", titulo: "Meu roteiro", conteudo: { secoes: [{ titulo: "Objetivo", perguntas: [{ p: "Objetivo", r: "" }] }] } } });
+  assert.equal(r.status, 200);
+  r = await call("breno", `/prof/nutri/item/${r.body.id}/duplicar`, { metodo: "POST", dados: { paciente_id: ctx.alfa } }); assert.equal(r.status, 200);
+  r = await call("breno", `/prof/nutri/item/${r.body.id}`); assert.equal(r.body.item.tipo, "anamnese");
+  // financeiro: só do próprio profissional
+  r = await call("breno", "/prof/financeiro", { metodo: "POST", dados: { tipo: "receita", data: hojeBR, descricao: "Consulta nutricional", valor: "180,50", forma: "pix", paciente_id: ctx.alfa } });
+  assert.equal(r.status, 200); const fin = r.body.id;
+  r = await call("breno", "/prof/financeiro", { metodo: "POST", dados: { tipo: "receita", data: hojeBR, descricao: "Consulta", valor: "0" } }); assert.equal(r.status, 400);
+  r = await call("breno", "/prof/financeiro", { metodo: "POST", dados: { tipo: "receita", data: hojeBR, descricao: "Consulta", valor: "100", paciente_id: ctx.gama } }); assert.equal(r.status, 403, "paciente sem vínculo");
+  r = await call("breno", `/prof/financeiro?de=${hojeBR.slice(0, 8)}01&ate=${hojeBR}`); const l = r.body.lancamentos.find(x => x.id === fin);
+  assert.equal(l.valor, 180.5); assert.equal(l.paciente_id, ctx.alfa);
+  r = await call("valeria", `/prof/financeiro?de=${hojeBR.slice(0, 8)}01&ate=${hojeBR}`); assert.equal(r.body.lancamentos.some(x => x.id === fin), false, "financeiro é individual");
+  r = await call("valeria", `/prof/financeiro/${fin}/remover`, { metodo: "POST", dados: {} }); assert.equal(r.status, 404);
+  r = await call("alfa", `/prof/financeiro?de=${hojeBR}&ate=${hojeBR}`); assert.equal(r.status, 403);
+  r = await call("breno", `/prof/financeiro/${fin}`, { metodo: "PUT", dados: { tipo: "receita", data: hojeBR, descricao: "Consulta nutricional", valor: "200", forma: "credito", status: "pendente" } }); assert.equal(r.status, 200);
+  r = await call("breno", `/prof/financeiro/${fin}/remover`, { metodo: "POST", dados: {} }); assert.equal(r.status, 200);
+  // agenda no Google: link privado, revogável, sem sessão
+  r = await call("breno", "/prof/agenda/ical", { metodo: "POST", dados: {} }); assert.equal(r.status, 200); const tok = r.body.token;
+  assert.match(tok, /^[a-f0-9]{64}$/);
+  let ics = await fetch(`${API}/ical/${tok}.ics`); assert.equal(ics.status, 200); const txt = await ics.text();
+  assert.ok(txt.startsWith("BEGIN:VCALENDAR")); assert.ok(!/CPF|@/.test(txt.replace(/UID:[^\r\n]*/g, "")), "sem dados sensíveis");
+  ics = await fetch(`${API}/ical/${"0".repeat(64)}.ics`); assert.equal(ics.status, 404);
+  r = await call("breno", "/prof/agenda/ical/revogar", { metodo: "POST", dados: {} }); assert.equal(r.status, 200);
+  ics = await fetch(`${API}/ical/${tok}.ics`); assert.equal(ics.status, 404, "link revogado");
+});
