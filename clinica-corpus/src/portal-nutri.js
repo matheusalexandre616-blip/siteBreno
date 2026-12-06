@@ -11,11 +11,12 @@
 // tipos por paciente e tipos de biblioteca (sem paciente)
 export const TIPOS_PACIENTE = {
   avaliacao: "Avaliação antropométrica", gasto: "Gasto energético", plano: "Plano alimentar", recordatorio: "Recordatório alimentar",
-  prescricao: "Prescrição de suplementos", pedido_exames: "Pedido de exames", exames: "Resultados de exames", metas: "Metas", orientacao: "Orientações"
+  prescricao: "Prescrição de suplementos", pedido_exames: "Pedido de exames", exames: "Resultados de exames", metas: "Metas", orientacao: "Orientações",
+  anamnese: "Anamnese", questionario: "Questionário", gestante: "Avaliação de gestante", infantil: "Avaliação infantil"
 };
-export const TIPOS_BIBLIOTECA = { modelo_plano: "Modelo de plano alimentar", modelo_prescricao: "Modelo de prescrição", modelo_orientacao: "Material educativo", alimento: "Alimento próprio" };
+export const TIPOS_BIBLIOTECA = { modelo_plano: "Modelo de plano alimentar", modelo_prescricao: "Modelo de prescrição", modelo_orientacao: "Material educativo", modelo_anamnese: "Modelo de anamnese", alimento: "Alimento próprio" };
 // o que pode ser liberado ao paciente
-const LIBERAVEIS = ["avaliacao", "plano", "prescricao", "pedido_exames", "exames", "metas", "orientacao"];
+const LIBERAVEIS = ["avaliacao", "plano", "prescricao", "pedido_exames", "exames", "metas", "orientacao", "questionario", "gestante", "infantil"];
 const DADOS_MAX = 50000;
 const DIARIO_FOTO_MAX = 600 * 1024;
 const REFEICOES = ["cafe", "lanche_manha", "almoco", "lanche_tarde", "jantar", "ceia", "outro"];
@@ -83,6 +84,10 @@ export async function nutriProfissional(db, u, rota, met, b, url, falha) {
     if (!mi[2] && met === "GET") return { item: itemPub(r) };
     if (!mi[2] && met === "PUT") {
       const v = validarItem({ ...b, tipo: r.kind }, r.patient_id ? TIPOS_PACIENTE : TIPOS_BIBLIOTECA, falha);
+      // o que o paciente registrou (respostas, check-ins, reações) não é apagado pela edição do profissional
+      const antes = JSON.parse(r.data), novo = JSON.parse(v.json);
+      for (const k of ["respostas", "respondidoEm", "checkins", "reacoes"]) if (antes[k] !== undefined) novo[k] = antes[k];
+      v.json = JSON.stringify(novo);
       const libera = r.patient_id && LIBERAVEIS.includes(r.kind) ? (b.liberar === undefined ? r.released : b.liberar ? 1 : 0) : 0;
       db.run("UPDATE nutrition_items SET title=?, date=?, data=?, released=?, updated_at=? WHERE id=?", v.titulo, v.data, v.json, libera, agora(), r.id);
       db.audit(u, "ferramenta_atualizada", { tipo: r.kind, id: r.id, paciente: r.patient_id });
@@ -104,7 +109,7 @@ export async function nutriProfissional(db, u, rota, met, b, url, falha) {
     }
     if (mi[2] === "duplicar" && met === "POST") {
       // copia para o mesmo paciente, para outro paciente seu ou para a biblioteca (modelo)
-      const destino = b.paciente_id || null, kind = destino ? (r.kind.startsWith("modelo_") ? { modelo_plano: "plano", modelo_prescricao: "prescricao", modelo_orientacao: "orientacao" }[r.kind] : r.kind) : ({ plano: "modelo_plano", prescricao: "modelo_prescricao", orientacao: "modelo_orientacao" }[r.kind] || r.kind);
+      const destino = b.paciente_id || null, kind = destino ? (r.kind.startsWith("modelo_") ? { modelo_plano: "plano", modelo_prescricao: "prescricao", modelo_orientacao: "orientacao", modelo_anamnese: "anamnese" }[r.kind] : r.kind) : ({ plano: "modelo_plano", prescricao: "modelo_prescricao", orientacao: "modelo_orientacao", anamnese: "modelo_anamnese" }[r.kind] || r.kind);
       if (!kind || (destino ? !TIPOS_PACIENTE[kind] : !TIPOS_BIBLIOTECA[kind])) falha("dados_invalidos", 400, "Este registro não pode ser copiado assim.");
       if (destino) { db.acessoPaciente(u, destino); if (!db.vinculado(u.id, destino) && !db.temAgendamento(u.id, destino)) falha("proibido", 403, "Registre um atendimento com este paciente antes."); }
       const id = crypto.randomUUID(), titulo = txt(b.titulo, 120) || r.title;
@@ -137,6 +142,41 @@ export async function nutriProfissional(db, u, rota, met, b, url, falha) {
     db.audit(u, "diario_comentado", { tipo: "food_diary", id: d.id, paciente: d.patient_id });
     return { ok: true };
   }
+  // financeiro do consultório (só do próprio profissional; valores em centavos, uso interno)
+  if (rota === "/prof/financeiro" && met === "GET") {
+    const de = url.searchParams.get("de"), ate = url.searchParams.get("ate");
+    if (!dataOk(de) || !dataOk(ate) || ate < de) falha("dados_invalidos");
+    return { lancamentos: db.q("SELECT * FROM finance_entries WHERE professional_id=? AND removed_at IS NULL AND date BETWEEN ? AND ? ORDER BY date DESC, created_at DESC", u.id, de, ate).map(finPub(db)) };
+  }
+  if (rota === "/prof/financeiro" && met === "POST") {
+    const f = validarFin(db, u, b, falha), id = crypto.randomUUID();
+    db.run("INSERT INTO finance_entries(id,professional_id,patient_id,kind,date,description,amount_cents,method,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", id, u.id, f.pac, f.tipo, f.data, f.desc, f.valor, f.forma, f.status, agora(), agora());
+    db.audit(u, "financeiro_lancado", { tipo: "finance", id, paciente: f.pac });
+    return { ok: true, id };
+  }
+  const mf = rota.match(/^\/prof\/financeiro\/([^/]+)(\/remover)?$/);
+  if (mf && met !== "GET") {
+    const e = isId(mf[1]) ? db.um("SELECT * FROM finance_entries WHERE id=? AND professional_id=? AND removed_at IS NULL", mf[1], u.id) : null;
+    if (!e) falha("nao_encontrado", 404);
+    if (mf[2] && met === "POST") { db.run("UPDATE finance_entries SET removed_at=? WHERE id=?", agora(), e.id); db.audit(u, "financeiro_removido", { tipo: "finance", id: e.id }); return { ok: true }; }
+    if (!mf[2] && met === "PUT") {
+      const f = validarFin(db, u, b, falha);
+      db.run("UPDATE finance_entries SET patient_id=?, kind=?, date=?, description=?, amount_cents=?, method=?, status=?, updated_at=? WHERE id=?", f.pac, f.tipo, f.data, f.desc, f.valor, f.forma, f.status, agora(), e.id);
+      db.audit(u, "financeiro_atualizado", { tipo: "finance", id: e.id, paciente: f.pac });
+      return { ok: true };
+    }
+  }
+  // agenda no Google: link privado de assinatura (iCal), só leitura
+  if (rota === "/prof/agenda/ical" && met === "POST") {
+    const tok = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
+    const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(tok)))].map(x => x.toString(16).padStart(2, "0")).join("");
+    db.run("INSERT OR REPLACE INTO settings VALUES(?, ?)", "ical_" + u.id, JSON.stringify(hash));
+    db.audit(u, "agenda_ical_gerada", { tipo: "ical" });
+    return { token: tok };
+  }
+  if (rota === "/prof/agenda/ical/revogar" && met === "POST") { db.run("DELETE FROM settings WHERE key=?", "ical_" + u.id); db.audit(u, "agenda_ical_revogada", { tipo: "ical" }); return { ok: true }; }
+  if (rota === "/prof/agenda/ical" && met === "GET") return { ativo: Boolean(db.um("SELECT 1 FROM settings WHERE key=?", "ical_" + u.id)) };
+
   // relatórios do consultório (só dados do próprio profissional)
   if (rota === "/prof/relatorios" && met === "GET") {
     const de = url.searchParams.get("de"), ate = url.searchParams.get("ate");
@@ -168,6 +208,42 @@ export async function nutriProfissional(db, u, rota, met, b, url, falha) {
       ferramentas: Object.fromEntries(ferramentas.map(f => [f.kind, f.n])) };
   }
   return undefined;
+}
+
+const FORMAS = ["dinheiro", "pix", "credito", "debito", "plano", "outro"];
+function validarFin(db, u, b, falha) {
+  const tipo = b.tipo === "despesa" ? "despesa" : "receita";
+  const data = txt(b.data, 10); if (!dataOk(data)) falha("dados_invalidos", 400, "Data inválida.");
+  const desc = txt(b.descricao, 200); if (desc.length < 2) falha("dados_invalidos", 400, "Descreva o lançamento.");
+  const valor = Math.round(Number(String(b.valor ?? "").replace(/\./g, "").replace(",", ".")) * 100);
+  if (!Number.isFinite(valor) || valor <= 0 || valor > 100000000) falha("dados_invalidos", 400, "Valor inválido.");
+  const forma = FORMAS.includes(b.forma) ? b.forma : "outro", status = b.status === "pendente" ? "pendente" : "pago";
+  let pac = null;
+  if (b.paciente_id) { db.acessoPaciente(u, b.paciente_id); pac = b.paciente_id; }
+  return { tipo, data, desc, valor, forma, status, pac };
+}
+const finPub = db => e => ({ id: e.id, tipo: e.kind, data: e.date, descricao: e.description, valor: e.amount_cents / 100, forma: e.method, status: e.status,
+  paciente_id: e.patient_id, paciente: e.patient_id ? db.nomePaciente(e.patient_id) : "" });
+
+// iCal público por token (Google Agenda assina este link)
+export async function icalAgenda(db, tok) {
+  if (!/^[a-f0-9]{64}$/.test(tok)) return new Response("", { status: 404 });
+  const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(tok)))].map(x => x.toString(16).padStart(2, "0")).join("");
+  const r = db.q("SELECT key FROM settings WHERE key LIKE 'ical_%' AND value=?", JSON.stringify(hash))[0];
+  if (!r) return new Response("", { status: 404 });
+  const pid = r.key.slice(5);
+  const SERV = { consulta: "Consulta nutricional", retorno: "Retorno", bioimpedancia: "Bioimpedância", calorimetria: "Calorimetria", rastreio: "Rastreio metabólico", psicanalise: "Sessão" };
+  const esc = t => String(t || "").replace(/[\\;,]/g, m => "\\" + m).replace(/\n/g, "\\n");
+  const fmt = (d, h, min = 0) => { const t = new Date(Date.parse(`${d}T${h}:00-03:00`) + min * 60e3); return t.toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z"; };
+  const linhas = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Clinica Corpus//Corpus Connect//PT", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Corpus Connect", "X-WR-TIMEZONE:America/Sao_Paulo"];
+  for (const a of db.q("SELECT * FROM appointments WHERE professional_id=? AND date>=? AND date<=? AND status<>'cancelada' ORDER BY date, time", pid, hojeBR(-30), hojeBR(120))) {
+    const nome = a.patient_id ? db.nomePaciente(a.patient_id) : a.guest_name || "Paciente";
+    const curto = String(nome).trim().split(/\s+/)[0];
+    linhas.push("BEGIN:VEVENT", `UID:${a.id}@corpus`, `DTSTAMP:${fmt(a.date, a.time)}`, `DTSTART:${fmt(a.date, a.time)}`, `DTEND:${fmt(a.date, a.time, a.duration_min)}`,
+      `SUMMARY:${esc(`${SERV[a.service] || "Consulta"} · ${curto}`)}`, "LOCATION:Clínica Corpus\\, Rua Doutor Chassim\\, 395 - Sete Lagoas", `STATUS:${a.status === "confirmada" ? "CONFIRMED" : "TENTATIVE"}`, "END:VEVENT");
+  }
+  linhas.push("END:VCALENDAR");
+  return new Response(linhas.join("\r\n"), { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "private, max-age=300" } });
 }
 
 function perfilClinico(db, u, pac) {
@@ -220,6 +296,39 @@ export function nutriPaciente(db, u, rota, met, b, falha) {
     return { itens };
   }
   if (rota === "/paciente/diario" && met === "GET") return { diario: diarioDoPaciente(db, id, 120) };
+  // interações do paciente em itens liberados: responder questionário, check-in de meta, reação a refeição
+  const mx = rota.match(/^\/paciente\/plano\/([^/]+)\/(responder|checkin|reagir)$/);
+  if (mx && met === "POST") {
+    const r = isId(mx[1]) ? db.um("SELECT * FROM nutrition_items WHERE id=? AND patient_id=? AND released=1 AND removed_at IS NULL", mx[1], id) : null;
+    if (!r) falha("nao_encontrado", 404);
+    db.limite("interacao:" + id, 300, 24 * 3600e3);
+    const c = JSON.parse(r.data);
+    if (mx[2] === "responder") {
+      if (r.kind !== "questionario") falha("dados_invalidos", 400);
+      const resp = {};
+      for (const [k, v] of Object.entries(b.respostas || {}).slice(0, 200)) if (/^[a-z0-9_]{1,40}$/.test(k)) resp[k] = typeof v === "number" ? Math.max(-1, Math.min(100, Math.round(v))) : txt(v, 1000);
+      c.respostas = resp; c.respondidoEm = agora();
+      db.notificar(r.professional_id, "Questionário respondido", `${db.nomePaciente(id)} · ${r.title}`, "pacientes");
+    }
+    if (mx[2] === "checkin") {
+      if (r.kind !== "metas") falha("dados_invalidos", 400);
+      const dia = txt(b.data, 10), idx = Number(b.indice);
+      if (!dataOk(dia) || dia > hojeBR() || dia < hojeBR(-14) || !Number.isInteger(idx) || idx < 0 || idx >= (c.itens || []).length) falha("dados_invalidos", 400);
+      c.checkins ||= {}; c.checkins[dia] ||= {};
+      if (b.feito) c.checkins[dia][idx] = true; else delete c.checkins[dia][idx];
+      const dias = Object.keys(c.checkins).sort(); if (dias.length > 120) delete c.checkins[dias[0]];
+    }
+    if (mx[2] === "reagir") {
+      if (r.kind !== "plano") falha("dados_invalidos", 400);
+      const idx = Number(b.refeicao), reacao = String(b.reacao || "");
+      if (!Number.isInteger(idx) || idx < 0 || idx >= (c.refeicoes || []).length || !["", "gostei", "dificil", "trocaria"].includes(reacao)) falha("dados_invalidos", 400);
+      c.reacoes ||= {}; if (reacao) c.reacoes[idx] = reacao; else delete c.reacoes[idx];
+    }
+    const json = JSON.stringify(c); if (json.length > 60000) falha("dados_invalidos", 413);
+    db.run("UPDATE nutrition_items SET data=?, updated_at=? WHERE id=?", json, agora(), r.id);
+    db.audit(u, "paciente_" + mx[2], { tipo: r.kind, id: r.id, paciente: id });
+    return { ok: true };
+  }
   if (rota === "/paciente/diario" && met === "POST") {
     db.limite("diario:" + id, 80, 24 * 3600e3);
     const data = txt(b.data, 10), hora = txt(b.hora, 5) || null, ref = String(b.refeicao || "");

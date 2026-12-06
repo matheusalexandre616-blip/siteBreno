@@ -1,13 +1,27 @@
 // CORPUS CONNECT · Área do paciente: "Meu plano" (o que os profissionais liberaram) e diário alimentar
 import { api, h, ic, dataBR, numBR, hoje, somaDias, toast, msg, enviando, modal, confirmar, campo, valores, vazio, cabecalho, card } from "/clinica/portal/nucleo.js";
 import { TIPOS, REFEICOES, verItem, imprimir, itemDiario } from "/clinica/portal/nutri-ver.js";
+import { QUESTIONARIOS, chave } from "/clinica/portal/questionarios.js";
 
-const ORDEM = ["plano", "metas", "orientacao", "prescricao", "pedido_exames", "avaliacao", "exames"];
+const ORDEM = ["plano", "metas", "questionario", "orientacao", "prescricao", "pedido_exames", "avaliacao", "exames", "gestante", "infantil"];
+const REACOES = [["gostei", "Gostei"], ["dificil", "Achei difícil"], ["trocaria", "Trocaria"]];
 
 export async function telaPlano(el, EU) {
   const { itens } = await api("/paciente/plano");
   const grupos = ORDEM.map(k => [k, itens.filter(i => i.tipo === k)]).filter(([, l]) => l.length);
   const destaque = itens.find(i => i.tipo === "plano");
+  const recarregar = () => telaPlano(el, EU);
+  const pendentes = itens.filter(i => i.tipo === "questionario" && !i.conteudo?.respondidoEm);
+  const metas = itens.find(i => i.tipo === "metas");
+  // por refeição do plano: registrar no diário e reagir (gostei, achei difícil, trocaria)
+  const acoesRefeicao = (r, idx) => {
+    const atual = destaque.conteudo.reacoes?.[idx] || "";
+    return h("div", { class: "ref-acoes" },
+      h("button", { type: "button", class: "bt bt-sec bt-xs", onclick: () => novoRegistro(() => toast("Veja o registro em Diário alimentar."), { refeicao: REFEICOES[r.tipo] ? r.tipo : "outro" }) }, ic("ok"), "Registrei"),
+      h("div", { class: "reacoes", role: "group", "aria-label": "Reagir a " + (r.nome || "refeição") }, REACOES.map(([k, rot]) => h("button", { type: "button", class: "chip", "aria-pressed": String(atual === k), onclick: async ev => {
+        const nova = atual === k ? "" : k;
+        try { await enviando(ev.currentTarget, () => api(`/paciente/plano/${destaque.id}/reagir`, { metodo: "POST", dados: { refeicao: idx, reacao: nova } })); toast(nova ? "Obrigado! O profissional vai ver a sua opinião." : "Reação removida."); recarregar(); } catch (e) { toast(e.message, true); } } }, rot))));
+  };
   const abrirItem = i => {
     const corpo = h("div", {}, h("p", { class: "rot mb" }, `${i.profissional}${i.registro ? " · " + i.registro : ""} · ${dataBR(i.data)}`), verItem(i.tipo, i.conteudo, { paciente: true }),
       h("div", { class: "modal-acoes" }, h("button", { class: "bt bt-pri", onclick: () => imprimir({ titulo: i.titulo, paciente: EU?.nome, profissional: i.profissional, registro: i.registro, data: i.data, corpo: verItem(i.tipo, i.conteudo, { paciente: true }) }) }, ic("baixar"), "Imprimir ou salvar PDF")));
@@ -15,9 +29,13 @@ export async function telaPlano(el, EU) {
   };
   el.replaceChildren(
     cabecalho("Meu plano", "Plano alimentar, metas, orientações e prescrições que os seus profissionais liberaram para você."),
+    pendentes.length ? h("section", { class: "card mb quest-pend" }, h("div", { class: "card-t" }, ic("clipboard"), h("h3", {}, "Questionários para responder")),
+      h("ul", { class: "lista" }, pendentes.map(i => h("li", {}, h("button", { type: "button", class: "item branco item-bt", onclick: () => responder(i, recarregar) },
+        h("div", { class: "corpo" }, h("b", {}, i.titulo), h("span", { class: "meta" }, h("span", {}, i.profissional), h("span", {}, QUESTIONARIOS[i.conteudo?.qid]?.desc || ""))), h("span", { class: "bt bt-pri bt-xs" }, "Responder")))))) : null,
+    metas ? checkinMetas(metas, recarregar) : null,
     destaque ? h("section", { class: "card mb plano-destaque" },
       h("div", { class: "card-t" }, ic("clipboard"), h("h3", {}, destaque.titulo), h("div", { class: "acao" }, h("button", { class: "bt bt-lin bt-sm", onclick: () => abrirItem(destaque) }, ic("baixar"), "Imprimir"))),
-      h("p", { class: "rot mb" }, `${destaque.profissional} · atualizado em ${dataBR(destaque.data)}`), verItem("plano", destaque.conteudo, { paciente: true })) : null,
+      h("p", { class: "rot mb" }, `${destaque.profissional} · atualizado em ${dataBR(destaque.data)}`), verItem("plano", destaque.conteudo, { paciente: true, acoesRefeicao })) : null,
     grupos.length ? h("div", { class: "grade g-2" }, grupos.map(([k, l]) => card(TIPOS[k].nome, TIPOS[k].icone, h("ul", { class: "lista" }, l.map(i => h("li", {}, h("button", { type: "button", class: "item branco item-bt", onclick: () => abrirItem(i) },
       h("div", { class: "corpo" }, h("b", {}, i.titulo), h("span", { class: "meta" }, h("span", {}, dataBR(i.data)), h("span", {}, i.profissional))), ic("setad")))))))) :
       card(null, null, vazio("clipboard", "Nada liberado ainda", "Depois da consulta, o seu plano alimentar, metas e orientações aparecem aqui quando o profissional liberar.")),
@@ -42,7 +60,44 @@ export async function telaDiario(el) {
 }
 const horaAgora = () => new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Sao_Paulo" });
 
-function novoRegistro(depois) {
+// check-in diário das metas combinadas
+function checkinMetas(m, recarregar) {
+  const c = m.conteudo || {}, lista = (c.itens || []).map((x, i) => [x, i]).filter(([x]) => x.texto);
+  if (!lista.length) return null;
+  const dias = Array.from({ length: 7 }, (_, k) => somaDias(hoje(), k - 6));
+  const feitoEm = (dia, i) => Boolean(c.checkins?.[dia]?.[i]);
+  return h("section", { class: "card mb metas-hoje" }, h("div", { class: "card-t" }, ic("ok"), h("h3", {}, "Minhas metas de hoje")),
+    h("p", { class: "rot mb" }, "Marque o que você conseguiu cumprir hoje. O profissional acompanha a sua constância."),
+    h("ul", { class: "lista" }, lista.map(([x, i]) => h("li", { class: "item branco meta-ck" },
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: feitoEm(hoje(), i), onchange: async ev => {
+        const cb = ev.currentTarget; cb.disabled = true;
+        try { await api(`/paciente/plano/${m.id}/checkin`, { metodo: "POST", dados: { data: hoje(), indice: i, feito: cb.checked } }); toast(cb.checked ? "Boa! Meta marcada." : "Desmarcado."); recarregar(); }
+        catch (e) { cb.checked = !cb.checked; cb.disabled = false; toast(e.message, true); } } }), h("span", {}, x.texto)),
+      h("div", { class: "semana", "aria-label": "Últimos 7 dias" }, dias.map(d => h("i", { class: feitoEm(d, i) ? "on" : "", title: dataBR(d) })))))));
+}
+// responder questionário liberado pelo profissional
+function responder(item, depois) {
+  const Q = QUESTIONARIOS[item.conteudo?.qid]; if (!Q) return toast("Questionário indisponível.", true);
+  const aviso = h("div");
+  const f = h("form", { class: "quest" }, aviso, h("p", { class: "rot" }, Q.desc),
+    Q.grupos.map((g, gi) => h("fieldset", { class: "quest-g" }, h("legend", {}, h("b", {}, g.titulo)),
+      g.itens.map((it, ii) => campo(it, h("select", { name: chave(gi, ii) }, h("option", { value: "" }, "Escolha"), Q.opcoes.map(([v, r]) => h("option", { value: String(v) }, r))))))),
+    (Q.texto || []).map(([k, p]) => campo(p, h("textarea", { name: k, rows: 2, maxlength: 1000 }))),
+    h("p", { class: "rot" }, "As respostas vão apenas para o profissional que liberou o questionário. Elas ajudam no atendimento e não são um diagnóstico."),
+    h("div", { class: "modal-acoes" }, h("button", { class: "bt bt-pri", type: "submit" }, "Enviar respostas")));
+  const m = modal(Q.nome, item.profissional, f, { largo: true });
+  f.addEventListener("submit", async e => {
+    e.preventDefault(); msg(aviso, "");
+    const d = valores(f), respostas = {}; let faltam = 0;
+    for (const [k, v] of Object.entries(d)) { if (/^g\d+_\d+$/.test(k)) { if (v === "") faltam++; else respostas[k] = Number(v); } else if (String(v).trim()) respostas[k] = String(v).trim(); }
+    if (!Object.keys(respostas).length) return msg(aviso, "Responda ao menos uma pergunta.");
+    if (faltam && !await confirmar("Enviar mesmo assim?", `${faltam} pergunta${faltam === 1 ? "" : "s"} sem resposta.`, "Enviar")) return;
+    try { await enviando(f.querySelector("[type=submit]"), () => api(`/paciente/plano/${item.id}/responder`, { metodo: "POST", dados: { respostas } })); m.fechar(); toast("Respostas enviadas. Obrigado!"); depois(); }
+    catch (err) { if (err.status === 401) return location.replace("/clinica/paciente/login/?sessao=1"); msg(aviso, err.message); }
+  });
+}
+
+function novoRegistro(depois, preset = {}) {
   const aviso = h("div");
   const arq = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp", hidden: true });
   const prev = h("div", { class: "diario-prev" });
@@ -53,7 +108,7 @@ function novoRegistro(depois) {
     catch (e) { msg(aviso, e.message); }
   });
   const hr = new Date().getHours();
-  const sugerida = hr < 9 ? "cafe" : hr < 11 ? "lanche_manha" : hr < 15 ? "almoco" : hr < 18 ? "lanche_tarde" : hr < 21 ? "jantar" : "ceia";
+  const sugerida = preset.refeicao || (hr < 9 ? "cafe" : hr < 11 ? "lanche_manha" : hr < 15 ? "almoco" : hr < 18 ? "lanche_tarde" : hr < 21 ? "jantar" : "ceia");
   const f = h("form", {}, aviso,
     h("div", { class: "g3" }, campo("Refeição", h("select", { name: "refeicao" }, Object.entries(REFEICOES).map(([k, r]) => h("option", { value: k, selected: k === sugerida }, r)))),
       campo("Dia", h("input", { type: "date", name: "data", required: true, valor: hoje(), max: hoje(), min: somaDias(hoje(), -30) })), campo("Horário", h("input", { type: "time", name: "hora", valor: horaAgora() }))),

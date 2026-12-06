@@ -118,3 +118,42 @@ export function idadeEm(nasc, ref = new Date()) {
   if (ref < new Date(ref.getFullYear(), d.getMonth(), d.getDate())) a--;
   return a >= 0 && a < 130 ? a : null;
 }
+
+// ---------- Índices de composição e forma corporal
+export const imm = (massaMagra, alturaCm) => massaMagra && alturaCm ? massaMagra / (alturaCm / 100) ** 2 : null;   // índice de massa magra (kg/m²)
+export const img = (massaGorda, alturaCm) => massaGorda && alturaCm ? massaGorda / (alturaCm / 100) ** 2 : null;   // índice de massa gorda (kg/m²)
+// índice de conicidade (Valdez, 1993): cintura (m) / (0,109 × √(peso/altura em m))
+export const conicidade = (cinturaCm, peso, alturaCm) => cinturaCm && peso && alturaCm ? (cinturaCm / 100) / (0.109 * Math.sqrt(peso / (alturaCm / 100))) : null;
+export const riscoConicidade = (v, sexo) => v == null || !sexo ? "" : v > (sexo === "M" ? 1.25 : 1.18) ? "Acima do ponto de corte" : "Adequado";
+
+// ---------- Gestação: ganho de peso recomendado pelo IMC pré-gestacional (IOM, 2009)
+export const GESTACAO = [
+  [18.5, "Baixo peso", 12.5, 18, 0.44, 0.58], [25, "Eutrofia", 11.5, 16, 0.35, 0.50], [30, "Sobrepeso", 7, 11.5, 0.23, 0.33], [999, "Obesidade", 5, 9, 0.17, 0.27]
+];
+export function gestacao({ pesoPre, altura, pesoAtual, semana }) {
+  const imcPre = imc(pesoPre, altura); if (!imcPre) return null;
+  const [, classe, tMin, tMax, sMin, sMax] = GESTACAO.find(([lim]) => imcPre < lim);
+  const s = Number(semana) || 0;
+  const esperado = s ? (s <= 13 ? [0.5, 2] : [0.5 + (s - 13) * sMin, 2 + (s - 13) * sMax]) : null;
+  const ganho = pesoAtual ? pesoAtual - pesoPre : null;
+  const situacao = ganho == null || !esperado ? "" : ganho < esperado[0] ? "Abaixo do esperado para a semana" : ganho > esperado[1] ? "Acima do esperado para a semana" : "Dentro do esperado para a semana";
+  return { imcPre, classe, totalMin: tMin, totalMax: tMax, semanalMin: sMin, semanalMax: sMax, esperado, ganho, situacao };
+}
+// ---------- Criança e adolescente: classificação pelo escore-z informado (curvas da OMS)
+export function classeZ(indice, z, idadeAnos) {
+  if (z == null || z === "") return "";
+  const v = Number(z), menor5 = idadeAnos != null && idadeAnos < 5;
+  if (indice === "imc") return v < -3 ? "Magreza acentuada" : v < -2 ? "Magreza" : v <= 1 ? "Eutrofia" : v <= 2 ? (menor5 ? "Risco de sobrepeso" : "Sobrepeso") : v <= 3 ? (menor5 ? "Sobrepeso" : "Obesidade") : (menor5 ? "Obesidade" : "Obesidade grave");
+  if (indice === "estatura") return v < -3 ? "Muito baixa estatura" : v < -2 ? "Baixa estatura" : "Estatura adequada";
+  if (indice === "peso") return v < -3 ? "Muito baixo peso" : v < -2 ? "Baixo peso" : v <= 2 ? "Peso adequado" : "Peso elevado";
+  return "";
+}
+export function idadeMeses(nasc, ref = new Date()) { if (!nasc) return null; const d = new Date(nasc + "T12:00:00"); let m = (ref.getFullYear() - d.getFullYear()) * 12 + ref.getMonth() - d.getMonth(); if (ref.getDate() < d.getDate()) m--; return m >= 0 ? m : null; }
+
+// ---------- Método por equivalentes: energia de referência de 1 porção por grupo (kcal)
+export const EQUIV = {
+  cereais: ["Cereais, pães e tubérculos", 150], leguminosas: ["Leguminosas", 55], carnes: ["Carnes e ovos", 190], laticinios: ["Leite e derivados", 120],
+  frutas: ["Frutas", 70], hortalicas: ["Verduras e legumes", 15], gorduras: ["Óleos e oleaginosas", 73], outros: ["Açúcares e doces", 110]
+};
+// gramas de um alimento que equivalem a 1 porção do grupo
+export const gramasEquivalentes = (alimento, grupo) => alimento?.kcal ? EQUIV[grupo][1] / alimento.kcal * 100 : null;
