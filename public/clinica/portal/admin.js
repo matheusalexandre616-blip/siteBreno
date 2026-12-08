@@ -2,6 +2,7 @@
 import { api, h, ic, foto, iniciais, dataBR, dataHoraBR, mesCurto, idade, telBR, hoje, somaDias, etqStatus, toast, msg, enviando, modal, confirmar,
   mostrarLink, campo, valores, vazio, esqueleto, exigirSessao, montarShell, cabecalho, card, kpi, protegido, trocarSenha } from "/clinica/portal/nucleo.js";
 import { configurarCalendario, telaCalendario } from "/clinica/portal/calendario.js";
+import { telaMensagens } from "/clinica/portal/integracoes-ui.js";
 
 const ITENS = [
   { titulo: "Gestão" },
@@ -9,6 +10,7 @@ const ITENS = [
   { id: "pacientes", rotulo: "Pacientes", icone: "users" },
   { id: "profissionais", rotulo: "Profissionais", curto: "Equipe", icone: "equipe" },
   { id: "agenda", rotulo: "Agenda da clínica", curto: "Agenda", icone: "cal" },
+  { id: "mensagens", rotulo: "Mensagens e integrações", curto: "Mensagens", icone: "chat" },
   { titulo: "Controle" },
   { id: "auditoria", rotulo: "Auditoria", icone: "auditoria" },
   { id: "config", rotulo: "Configurações", curto: "Ajustes", icone: "config" }
@@ -30,7 +32,7 @@ const sessao = e => { if (e.status === 401) { location.replace("/clinica/admin/l
 
 async function abrir(id, el, args) {
   if (id === "pacientes" && args[0]) return fichaPaciente(el, args[0]);
-  await ({ inicio, pacientes, profissionais, agenda, auditoria, config })[id](el);
+  await ({ inicio, pacientes, profissionais, agenda, mensagens, auditoria, config })[id](el);
 }
 
 // ================================================================== PAINEL
@@ -200,6 +202,7 @@ function editarProf(p, d) {
 
 // ================================================================== AGENDA (Corpus Intelligence: calendario.js)
 async function agenda(el) { return telaCalendario(el); }
+async function mensagens(el) { return telaMensagens(el, { aoErro: sessao }); }
 async function disponibilidade(profs) {
   const res = h("div");
   const pr = h("select", { name: "p" }, profs.filter(p => p.agendaOnline).map(p => h("option", { value: p.id }, p.nome)));

@@ -4,6 +4,7 @@ import { api, h, ic, foto, iniciais, primeiro, dataBR, dataHoraBR, mesCurto, ida
 import { MODELOS, SERVICO_NOME, ETAPAS, CATEGORIAS_DOC } from "/clinica/portal/modelos.js";
 import { configurarConsultorio, telaFinanceiro, telaMensagens, telaArtes, cartaoAgendaGoogle } from "/clinica/portal/consultorio.js";
 import { configurarCalendario, telaCalendario, abrirConsulta, novaConsulta as novaConsultaCal } from "/clinica/portal/calendario.js";
+import { cardGoogleProf } from "/clinica/portal/integracoes-ui.js";
 import { configurar as configurarNutri, estado as NUTRI, abaNutricao, abaDiario, editorFerramenta, telaCalculadoras, telaAlimentos, telaBiblioteca, telaRelatorios, zap } from "/clinica/portal/nutri.js";
 
 const ITENS_BASE = [
@@ -653,6 +654,7 @@ async function perfil(el) {
         h("ul", { class: "lista" }, Object.entries(permissoesDescricao).map(([k, txt]) => h("li", { class: "item" }, ic(p.permissoes.includes(k) ? "ok" : "x"), h("div", { class: "corpo" }, h("b", {}, txt)),
           h("span", { class: "etq " + (p.permissoes.includes(k) ? "etq-verde" : "etq-cinza") }, p.permissoes.includes(k) ? "Ativa" : "Desativada")))),
         h("p", { class: "rot" }, "Permissões são definidas pela administração. Você sempre vê apenas os seus próprios pacientes e registros."))),
+      await cardGoogleProf(),
       await cartaoAgendaGoogle()));
   const img = el.querySelector(".foto-perfil"); if (img) Object.assign(img.style, { width: "72px", height: "72px", borderRadius: "50%", objectFit: "cover", objectPosition: "50% 15%" });
   el.querySelector(".reg-campos").style.marginTop = "18px";

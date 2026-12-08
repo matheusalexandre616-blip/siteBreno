@@ -169,6 +169,12 @@ function grade(colunas, consultas, bloqueios, d, nomes, el, profsVis) {
       bl.style.top = (toMin(b.inicio) - ini) * PX + "px"; bl.style.height = Math.max(18, (toMin(b.fim) - toMin(b.inicio)) * PX) + "px";
       col.append(bl);
     }
+    // compromissos da Google Agenda do profissional
+    for (const g of (d.externos || []).filter(x => x.data === c.data && (!c.prof || x.profissional_id === c.prof.id) && (c.prof || profsVis.some(p => p.id === x.profissional_id)))) {
+      const ge = h("div", { class: "cx-ext", title: "Compromisso na Google Agenda do profissional" }, h("span", {}, "Google Agenda"));
+      ge.style.top = (toMin(g.inicio) - ini) * PX + "px"; ge.style.height = Math.max(14, (toMin(g.fim) - toMin(g.inicio)) * PX) + "px";
+      col.append(ge);
+    }
     // consultas (raias para sobreposições, ex.: uma cancelada e uma nova no mesmo horário)
     const doCol = consultas.filter(x => x.data === c.data && (!c.prof || x.profissional_id === c.prof.id)).sort((x, y) => toMin(x.hora) - toMin(y.hora) || (x.status === "cancelada") - (y.status === "cancelada"));
     const raias = [];
@@ -278,6 +284,7 @@ async function salvarRemarcacao(c, novo, foraDoHorario = false) {
     toast("Consulta remarcada."); await recarregar(); return true;
   } catch (e) {
     if (e.codigo === "fora_horario" && await confirmar("Fora do horário de atendimento", e.message + " Remarcar mesmo assim (encaixe)?", "Remarcar como encaixe")) return salvarRemarcacao(c, novo, true);
+    if (e.codigo === "conflito_google" && await confirmar("Compromisso na Google Agenda", e.message + " Remarcar mesmo assim?", "Remarcar mesmo assim")) return salvarRemarcacao(c, novo, true);
     tratar(e); recarregar(); return false;
   }
 }
@@ -394,7 +401,7 @@ function cancelarForm(c, fecharPainel) {
 function seletorHorario({ aviso, obterParametros, preHora }) {
   const lista = h("div", { class: "cx-slots", role: "radiogroup", "aria-label": "Horários livres" });
   const manual = h("input", { type: "time", name: "hora", step: 300, valor: preHora || "" });
-  const encaixe = h("label", { class: "check" }, h("input", { type: "checkbox", name: "encaixe" }), h("span", {}, "Encaixe fora do horário de atendimento"));
+  const encaixe = h("label", { class: "check" }, h("input", { type: "checkbox", name: "encaixe" }), h("span", {}, "Encaixe (fora do horário ou sobre compromisso da Google Agenda)"));
   async function atualizar() {
     const p = obterParametros(); lista.replaceChildren();
     if (!p) return;
@@ -427,10 +434,11 @@ export async function novaConsulta(pre = {}) {
   const ajusta = () => { novo.hidden = Boolean(pacSel.value); }; pacSel.addEventListener("change", ajusta);
   const sh = seletorHorario({ aviso, preHora: pre.hora, obterParametros: () => selProf.value && selServ.value && data.value ? { profissional: selProf.value, servico: selServ.value, data: data.value } : null });
   const confirmada = h("label", { class: "check" }, h("input", { type: "checkbox", name: "confirmada", checked: true }), h("span", {}, "Já confirmada com o paciente (senão, entra como \"Agendada\" e segue para confirmação)"));
+  const whats = h("label", { class: "check" }, h("input", { type: "checkbox", name: "whatsapp" }), h("span", {}, "O paciente autorizou receber confirmação e lembretes pelo WhatsApp"));
   const f = h("form", {}, aviso,
     h("div", { class: "g2" }, campo("Profissional", selProf), campo("Serviço", selServ)),
     h("span", { class: "rot" }, "Paciente"), h("label", { class: "busca", style: null }, ic("lupa"), pacBusca), pacSel, novo,
-    campo("Data", data), sh.el, confirmada,
+    campo("Data", data), sh.el, confirmada, whats,
     campo("Observações (opcional)", h("input", { name: "notas", maxlength: 300 }), "Não escreva dados clínicos aqui."),
     h("div", { class: "modal-acoes" }, h("button", { class: "bt bt-pri", type: "submit" }, ic("ok"), "Marcar consulta")));
   if (!d.admin) selProf.disabled = profs.length === 1;
@@ -441,13 +449,13 @@ export async function novaConsulta(pre = {}) {
   f.addEventListener("submit", async e => {
     e.preventDefault(); const v = valores(f);
     if (!v.hora) return msg(aviso, "Escolha um horário livre ou informe o horário.");
-    const dados = { profissional_id: selProf.value, servico: selServ.value, data: v.data, hora: v.hora, notas: v.notas, chave, confirmada: Boolean(v.confirmada), foraDoHorario: sh.encaixe() };
+    const dados = { profissional_id: selProf.value, servico: selServ.value, data: v.data, hora: v.hora, notas: v.notas, chave, confirmada: Boolean(v.confirmada), foraDoHorario: sh.encaixe(), whatsapp: Boolean(v.whatsapp) };
     if (v.paciente_id) dados.paciente_id = v.paciente_id; else Object.assign(dados, { nome: v.nome, telefone: soDigitos(v.telefone), email: v.email });
     try {
       await enviando(f.querySelector("[type=submit]"), () => api("/agenda/consultas", { metodo: "POST", dados }));
       m.fechar(); toast("Consulta marcada."); CAL.ref = v.data; CAL.vista = "dia";
       if (CTX.shell.atual === "agenda") recarregar(); else location.hash = "#agenda";
-    } catch (err) { if (err.status === 401) return tratar(err); msg(aviso, err.codigo === "fora_horario" ? err.message + " Marque \"Encaixe\" para confirmar." : err.message); f.scrollIntoView?.(); }
+    } catch (err) { if (err.status === 401) return tratar(err); msg(aviso, err.codigo === "fora_horario" || err.codigo === "conflito_google" ? err.message + " Marque \"Encaixe\" para confirmar." : err.message); f.scrollIntoView?.(); }
   });
 }
 

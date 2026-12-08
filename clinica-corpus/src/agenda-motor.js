@@ -55,7 +55,7 @@ const APPT_V2 = `CREATE TABLE appointments_v2(
   status TEXT NOT NULL CHECK(status IN ('agendada','aguardando_confirmacao','confirmada','chegou','em_atendimento','realizada','reagendamento_solicitado','cancelada','falta')),
   notes TEXT, source TEXT NOT NULL, created_by TEXT, created_at TEXT NOT NULL, updated_at TEXT,
   version INTEGER NOT NULL DEFAULT 1, idem_key TEXT UNIQUE, cancel_reason TEXT, updated_by TEXT, rescheduled_from TEXT,
-  google_event_id TEXT, google_etag TEXT)`;
+  google_event_id TEXT, google_etag TEXT, wa_consent INTEGER)`;
 const APPT_COLS_ANTIGAS = "id,patient_id,professional_id,guest_name,guest_phone,guest_email,date,time,duration_min,service,status,notes,source,created_by,created_at,updated_at";
 
 export function migrarAgenda(db, ctx) {
@@ -79,6 +79,8 @@ export function migrarAgenda(db, ctx) {
       db.sql.exec("CREATE INDEX IF NOT EXISTS ix_appt_date ON appointments(date, status)");
     });
   }
+  // 1b) autorização de WhatsApp registrada na própria consulta (Fase 4)
+  if (!db.q("PRAGMA table_info(appointments)").some(c => c.name === "wa_consent")) db.sql.exec("ALTER TABLE appointments ADD COLUMN wa_consent INTEGER");
   // 2) serviços com duração e intervalo editáveis
   for (const [id, s] of Object.entries(SERVICOS))
     db.run("INSERT OR IGNORE INTO services(id,name,duration_min,buffer_min,active,updated_at) VALUES(?,?,?,?,1,?)", id, s.nome, s.min, 0, agora());
@@ -103,7 +105,8 @@ export const nomeServico = (db, s) => servico(db, s)?.name || SERVICOS[s]?.nome 
 export const janelas = (db, profId, data) => db.q("SELECT start_time, end_time FROM availability WHERE professional_id=? AND weekday=? ORDER BY start_time", profId, diaSemana(data)).map(r => [r.start_time, r.end_time]);
 
 // devolve null se o horário está livre, ou o motivo do conflito
-export function conflito(db, profId, data, hora, dur, serv, ignorar = "") {
+// externo = considera compromissos da Google Agenda do profissional (encaixe pela equipe pode ignorar)
+export function conflito(db, profId, data, hora, dur, serv, ignorar = "", { externo = true } = {}) {
   const s = toMin(hora), e = s + dur, eb = e + intervalo(db, serv);
   for (const a of db.q("SELECT id, time, duration_min, service FROM appointments WHERE professional_id=? AND date=? AND status<>'cancelada' AND id<>?", profId, data, ignorar)) {
     const as = toMin(a.time), ae = as + a.duration_min, aeb = ae + intervalo(db, a.service);
@@ -111,6 +114,8 @@ export function conflito(db, profId, data, hora, dur, serv, ignorar = "") {
   }
   for (const b of db.q("SELECT id, start_time, end_time, reason FROM schedule_blocks WHERE date=? AND removed_at IS NULL AND (professional_id IS NULL OR professional_id=?)", data, profId))
     if (s < toMin(b.end_time) && toMin(b.start_time) < e) return { tipo: "bloqueio", id: b.id, motivo: b.reason || "" };
+  if (externo) for (const g of db.q("SELECT start_time, end_time FROM external_busy WHERE professional_id=? AND date=?", profId, data))
+    if (s < toMin(g.end_time) && toMin(g.start_time) < e) return { tipo: "google" };
   return null;
 }
 export const dentroDoHorario = (db, profId, data, hora, dur) => janelas(db, profId, data).some(([i, f]) => toMin(hora) >= toMin(i) && toMin(hora) + dur <= toMin(f));
@@ -151,24 +156,27 @@ export function logIntegracao(db, servico, acao, resultado, refId, detalhe) {
 function programar(db, a, evento) {
   const r = regras(db), ini = instante(a.date, a.time).getTime(), fim = ini + a.duration_min * 60e3, v = a.version;
   const base = `${a.id}:v${v}`;
+  // a tarefa guarda data, hora e profissional: muda de situação (ex.: aguardando confirmação) não invalida lembretes
+  const pl = { v, d: a.date, t: a.time, p: a.professional_id };
   if (evento === "criada" || evento === "remarcada") {
-    enfileirar(db, evento === "criada" ? "confirmacao" : "reagendamento", a.id, Date.now(), { v }, `${evento}:${base}`);
-    if (r.lembrete24h && ini - 24 * 3600e3 > Date.now() + 30 * 60e3) enfileirar(db, "lembrete_24h", a.id, ini - 24 * 3600e3, { v }, `l24:${base}`);
+    enfileirar(db, evento === "criada" ? "confirmacao" : "reagendamento", a.id, Date.now(), pl, `${evento}:${base}`);
+    if (r.lembrete24h && ini - 24 * 3600e3 > Date.now() + 30 * 60e3) enfileirar(db, "lembrete_24h", a.id, ini - 24 * 3600e3, pl, `l24:${base}`);
     if (r.lembreteDia) {
       const quando = instante(a.date, r.lembreteDiaHora || "07:30").getTime();
-      if (quando > Date.now() && quando < ini - 30 * 60e3) enfileirar(db, "lembrete_dia", a.id, quando, { v }, `ldia:${base}`);
+      if (quando > Date.now() && quando < ini - 30 * 60e3) enfileirar(db, "lembrete_dia", a.id, quando, pl, `ldia:${base}`);
     }
-    if (a.guest_email || a.patient_id) enfileirar(db, "convite_email", a.id, Date.now(), { v }, `email:${base}`);
+    if (a.guest_email || a.patient_id) enfileirar(db, "convite_email", a.id, Date.now(), pl, `email:${base}`);
   }
-  if (evento === "cancelada") enfileirar(db, "cancelamento", a.id, Date.now(), { v }, `cancel:${base}`);
-  if (evento === "realizada" && r.posConsulta) enfileirar(db, "pos_consulta", a.id, Math.max(Date.now(), fim + (r.posConsultaHoras || 2) * 3600e3), { v }, `pos:${a.id}`);
+  if (evento === "cancelada") enfileirar(db, "cancelamento", a.id, Date.now(), pl, `cancel:${base}`);
+  if (evento === "realizada" && r.posConsulta) enfileirar(db, "pos_consulta", a.id, Math.max(Date.now(), fim + (r.posConsultaHoras || 2) * 3600e3), pl, `pos:${a.id}`);
   // sincronização com a agenda externa do profissional (Fase 3: só roda se a integração estiver autorizada)
-  enfileirar(db, "google_sync", a.id, Date.now(), { v }, `gsync:${base}:${evento}`);
+  enfileirar(db, "google_sync", a.id, Date.now(), pl, `gsync:${base}:${evento}`);
 }
 
 // ---------------------------------------------------------------- operações
 const fal = (codigo, status, msg) => { const e = new Error(msg); e.codigo = codigo; e.status = status; throw e; };
 function msgConflito(c) {
+  if (c.tipo === "google") return "O profissional tem um compromisso na Google Agenda nesse horário.";
   return c.tipo === "bloqueio" ? `Horário bloqueado${c.motivo ? ` (${c.motivo})` : ""}.` : c.tipo === "intervalo" ? "Horário colado em outra consulta: respeite o intervalo entre atendimentos." : "Já existe consulta nesse horário.";
 }
 
@@ -180,12 +188,12 @@ export function criarConsulta(db, ator, d) {
   const dur = duracao(db, d.servico);
   if (d.publico) { if (!livres(db, p.id, d.servico, d.data, { publico: true }).includes(d.hora)) fal("horario_indisponivel", 409, "Horário fora da agenda ou já ocupado."); }
   else if (!d.foraDoHorario && !dentroDoHorario(db, p.id, d.data, d.hora, dur)) fal("fora_horario", 409, "Fora do horário de atendimento deste profissional.");
-  const c = conflito(db, p.id, d.data, d.hora, dur, d.servico);
-  if (c) fal("conflito", 409, msgConflito(c));
+  const c = conflito(db, p.id, d.data, d.hora, dur, d.servico, "", { externo: !d.foraDoHorario });
+  if (c) fal(c.tipo === "google" ? "conflito_google" : "conflito", 409, msgConflito(c));
   const id = uid(), t = agora();
-  db.run(`INSERT INTO appointments(id,patient_id,professional_id,guest_name,guest_phone,guest_email,date,time,duration_min,service,status,notes,source,created_by,created_at,updated_at,version,idem_key,updated_by)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)`, id, d.pacienteId || null, p.id, d.pacienteId ? null : (d.nome || null), d.pacienteId ? null : (d.telefone || null), d.pacienteId ? null : (d.email || null),
-    d.data, d.hora, dur, d.servico, d.status || "agendada", d.notas || null, d.canal, ator?.id || null, t, t, d.chave || null, ator?.id || null);
+  db.run(`INSERT INTO appointments(id,patient_id,professional_id,guest_name,guest_phone,guest_email,date,time,duration_min,service,status,notes,source,created_by,created_at,updated_at,version,idem_key,updated_by,wa_consent)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)`, id, d.pacienteId || null, p.id, d.pacienteId ? null : (d.nome || null), d.pacienteId ? null : (d.telefone || null), d.pacienteId ? null : (d.email || null),
+    d.data, d.hora, dur, d.servico, d.status || "agendada", d.notas || null, d.canal, ator?.id || null, t, t, d.chave || null, ator?.id || null, d.waConsent ? 1 : null);
   const a = db.um("SELECT * FROM appointments WHERE id=?", id);
   historico(db, ator, id, "criada", { data: d.data, hora: d.hora, servico: d.servico, canal: d.canal, situacao: a.status, foraDoHorario: Boolean(d.foraDoHorario && !dentroDoHorario(db, p.id, d.data, d.hora, dur)) });
   programar(db, a, "criada");
@@ -200,8 +208,8 @@ export function remarcar(db, ator, a, d) {
   const dur = serv === a.service && profId === a.professional_id && d.manterDuracao ? a.duration_min : duracao(db, serv);
   if (d.publico) { if (!livres(db, profId, serv, d.data, { publico: true }).includes(d.hora)) fal("horario_indisponivel", 409, "Horário fora da agenda ou já ocupado."); }
   else if (!d.foraDoHorario && !dentroDoHorario(db, profId, d.data, d.hora, dur)) fal("fora_horario", 409, "Fora do horário de atendimento deste profissional.");
-  const c = conflito(db, profId, d.data, d.hora, dur, serv, a.id);
-  if (c) fal("conflito", 409, msgConflito(c));
+  const c = conflito(db, profId, d.data, d.hora, dur, serv, a.id, { externo: !d.foraDoHorario });
+  if (c) fal(c.tipo === "google" ? "conflito_google" : "conflito", 409, msgConflito(c));
   const novo = d.confirmada ? "confirmada" : "agendada";
   db.run("UPDATE appointments SET date=?, time=?, duration_min=?, service=?, professional_id=?, status=?, version=version+1, rescheduled_from=?, updated_at=?, updated_by=? WHERE id=? AND version=?",
     d.data, d.hora, dur, serv, profId, novo, `${a.date} ${a.time}`, agora(), ator?.id || null, a.id, a.version);
@@ -232,6 +240,7 @@ export function mudarSituacao(db, ator, a, novo, { motivo = "", versao } = {}) {
   else if (novo === "falta") cancelarTarefas(db, a.id);
   else if (novo === "realizada") { cancelarTarefas(db, a.id, ["lembrete_24h", "lembrete_dia"]); programar(db, b, "realizada"); }
   else if (novo === "confirmada" && ABERTAS.includes(a.status)) enfileirar(db, "google_sync", a.id, Date.now(), { v: b.version }, `gsync:${a.id}:v${b.version}:conf`);
+  else if (novo === "reagendamento_solicitado" || (novo === "agendada" && a.status === "reagendamento_solicitado")) enfileirar(db, "google_sync", a.id, Date.now(), { v: b.version }, `gsync:${a.id}:v${b.version}:sit`);
   return { ok: true, versao: b.version };
 }
 
@@ -284,28 +293,32 @@ export async function linkConvite(db, origem, id) { return `${origem}/clinica/ap
 // Cada tipo de tarefa confere, na hora de rodar, se a consulta ainda está na mesma versão e situação.
 // Se mudou, a tarefa é ignorada (nunca envia lembrete de horário antigo).
 const ATUAL = (db, job) => {
-  const a = db.um("SELECT * FROM appointments WHERE id=?", job.ref_id), v = JSON.parse(job.payload || "{}").v;
-  return a && (v == null || a.version === v) ? a : null;
+  const a = db.um("SELECT * FROM appointments WHERE id=?", job.ref_id), pl = JSON.parse(job.payload || "{}");
+  if (!a) return null;
+  if (pl.d) return a.date === pl.d && a.time === pl.t && a.professional_id === pl.p ? a : null;
+  return pl.v == null || a.version === pl.v ? a : null;
 };
 export const EXECUTORES = {
   async confirmacao(db, job, canais) {
     const a = ATUAL(db, job); if (!a || !ABERTAS.includes(a.status)) return { ignorado: "consulta mudou" };
-    return canais.mensagem(db, a, "confirmacao");
+    return canais.mensagem(db, a, "confirmacao", job);
   },
-  async reagendamento(db, job, canais) { const a = ATUAL(db, job); if (!a || !ABERTAS.includes(a.status)) return { ignorado: "consulta mudou" }; return canais.mensagem(db, a, "reagendamento"); },
+  async reagendamento(db, job, canais) { const a = ATUAL(db, job); if (!a || !ABERTAS.includes(a.status)) return { ignorado: "consulta mudou" }; return canais.mensagem(db, a, "reagendamento", job); },
   async lembrete_24h(db, job, canais) {
     const a = ATUAL(db, job); if (!a || !ABERTAS.includes(a.status)) return { ignorado: "consulta mudou" };
     if (a.patient_id) db.notificar(a.patient_id, "Lembrete: consulta amanhã", `${nomeServico(db, a.service)} às ${a.time} com ${db.prof(a.professional_id)?.nome}. Confirme ou peça para remarcar na sua área.`, "consultas");
-    return canais.mensagem(db, a, "lembrete_24h");
+    return canais.mensagem(db, a, "lembrete_24h", job);
   },
   async lembrete_dia(db, job, canais) {
     const a = ATUAL(db, job); if (!a || !ABERTAS.includes(a.status)) return { ignorado: "consulta mudou" };
     if (a.patient_id) db.notificar(a.patient_id, "Sua consulta é hoje", `${nomeServico(db, a.service)} às ${a.time} · ${CLINICA.endereco}`, "consultas");
-    return canais.mensagem(db, a, "lembrete_dia");
+    return canais.mensagem(db, a, "lembrete_dia", job);
   },
-  async cancelamento(db, job, canais) { const a = ATUAL(db, job); if (!a || a.status !== "cancelada") return { ignorado: "consulta mudou" }; return canais.mensagem(db, a, "cancelamento"); },
-  async pos_consulta(db, job, canais) { const a = ATUAL(db, job); if (!a || a.status !== "realizada") return { ignorado: "consulta mudou" }; return canais.mensagem(db, a, "pos_consulta"); },
+  async cancelamento(db, job, canais) { const a = ATUAL(db, job); if (!a || a.status !== "cancelada") return { ignorado: "consulta mudou" }; return canais.mensagem(db, a, "cancelamento", job); },
+  async pos_consulta(db, job, canais) { const a = ATUAL(db, job); if (!a || a.status !== "realizada") return { ignorado: "consulta mudou" }; return canais.mensagem(db, a, "pos_consulta", job); },
   async convite_email(db, job, canais) { const a = ATUAL(db, job); if (!a || !ABERTAS.includes(a.status)) return { ignorado: "consulta mudou" }; return canais.convite(db, a); },
+  // resposta livre no WhatsApp (só dentro da janela de 24 h aberta pelo próprio paciente)
+  async wa_texto(db, job, canais) { return canais.texto ? canais.texto(db, job) : { ignorado: "WhatsApp Business não configurado" }; },
   async google_sync(db, job, canais) { const a = db.um("SELECT * FROM appointments WHERE id=?", job.ref_id); if (!a) return { ignorado: "consulta removida" }; return canais.agendaExterna(db, a); }
 };
 
@@ -313,7 +326,7 @@ export const EXECUTORES = {
 // registrada como "ignorada" com o motivo, nunca como enviada.
 export function canaisPadrao(env, origem) {
   return {
-    async mensagem(db, a, modelo) { return { ignorado: "WhatsApp Business não configurado" }; },
+    async mensagem(db, a, modelo, job) { return { ignorado: "WhatsApp Business não configurado" }; },
     async convite(db, a) {
       if (!emailAtivo(env)) return { ignorado: "e-mail não configurado" };
       const para = a.patient_id ? db.um("SELECT email FROM users WHERE id=?", a.patient_id)?.email : a.guest_email;
@@ -349,7 +362,8 @@ export async function processarFila(db, canais, limite = 25) {
       feitos.push({ id: job.id, ok: true });
     } catch (e) {
       const erro = String(e?.message || e).slice(0, 300);
-      const fim = tentativa >= job.max_attempts;
+      // erro permanente (dado recusado pela API, modelo inexistente): não adianta tentar de novo
+      const fim = tentativa >= job.max_attempts || Boolean(e?.permanente);
       db.run("UPDATE jobs SET status=?, run_at=?, last_error=?, updated_at=? WHERE id=?", fim ? "falhou" : "pendente", Date.now() + Math.min(6 * 3600e3, 60e3 * 2 ** tentativa), erro, agora(), job.id);
       logIntegracao(db, job.kind, "tarefa", fim ? "falhou" : "nova_tentativa", job.ref_id, erro);
       if (fim) historicoTarefa(db, job, "falhou", erro);
@@ -358,7 +372,7 @@ export async function processarFila(db, canais, limite = 25) {
   }
   return feitos;
 }
-const ROTULO_TAREFA = { confirmacao: "Confirmação", reagendamento: "Aviso de remarcação", lembrete_24h: "Lembrete 24 h antes", lembrete_dia: "Lembrete do dia", cancelamento: "Aviso de cancelamento", pos_consulta: "Mensagem pós-consulta", convite_email: "Convite por e-mail", google_sync: "Google Agenda" };
+const ROTULO_TAREFA = { confirmacao: "Confirmação", reagendamento: "Aviso de remarcação", lembrete_24h: "Lembrete 24 h antes", lembrete_dia: "Lembrete do dia", cancelamento: "Aviso de cancelamento", pos_consulta: "Mensagem pós-consulta", convite_email: "Convite por e-mail", google_sync: "Google Agenda", wa_texto: "Resposta no WhatsApp" };
 export const rotuloTarefa = k => ROTULO_TAREFA[k] || k;
 function historicoTarefa(db, job, resultado, det) {
   if (!db.um("SELECT 1 FROM appointments WHERE id=?", job.ref_id)) return;
