@@ -318,6 +318,7 @@ export const EXECUTORES = {
   async pos_consulta(db, job, canais) { const a = ATUAL(db, job); if (!a || a.status !== "realizada") return { ignorado: "consulta mudou" }; return canais.mensagem(db, a, "pos_consulta", job); },
   async convite_email(db, job, canais) { const a = ATUAL(db, job); if (!a || !ABERTAS.includes(a.status)) return { ignorado: "consulta mudou" }; return canais.convite(db, a); },
   // resposta livre no WhatsApp (só dentro da janela de 24 h aberta pelo próprio paciente)
+  async assistente(db, job, canais) { return canais.assistente ? canais.assistente(db, job) : { ignorado: "Corpus Assistente indisponível" }; },
   async wa_texto(db, job, canais) { return canais.texto ? canais.texto(db, job) : { ignorado: "WhatsApp Business não configurado" }; },
   async google_sync(db, job, canais) { const a = db.um("SELECT * FROM appointments WHERE id=?", job.ref_id); if (!a) return { ignorado: "consulta removida" }; return canais.agendaExterna(db, a); }
 };
@@ -372,7 +373,7 @@ export async function processarFila(db, canais, limite = 25) {
   }
   return feitos;
 }
-const ROTULO_TAREFA = { confirmacao: "Confirmação", reagendamento: "Aviso de remarcação", lembrete_24h: "Lembrete 24 h antes", lembrete_dia: "Lembrete do dia", cancelamento: "Aviso de cancelamento", pos_consulta: "Mensagem pós-consulta", convite_email: "Convite por e-mail", google_sync: "Google Agenda", wa_texto: "Resposta no WhatsApp" };
+const ROTULO_TAREFA = { confirmacao: "Confirmação", reagendamento: "Aviso de remarcação", lembrete_24h: "Lembrete 24 h antes", lembrete_dia: "Lembrete do dia", cancelamento: "Aviso de cancelamento", pos_consulta: "Mensagem pós-consulta", convite_email: "Convite por e-mail", google_sync: "Google Agenda", wa_texto: "Resposta no WhatsApp", assistente: "Corpus Assistente" };
 export const rotuloTarefa = k => ROTULO_TAREFA[k] || k;
 function historicoTarefa(db, job, resultado, det) {
   if (!db.um("SELECT 1 FROM appointments WHERE id=?", job.ref_id)) return;

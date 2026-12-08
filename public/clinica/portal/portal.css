@@ -1246,3 +1246,22 @@ button.cx-col-cab{cursor:pointer}button.cx-col-cab:hover{background:var(--azul-c
   .ig-tab td:nth-child(3){grid-column:1/-1;grid-row:3}
   .ig-tab td:last-child{grid-column:2;grid-row:2;align-self:start}
 }
+/* conversas do WhatsApp (Fase 5) */
+.ig-convs .ig-conv{width:100%;text-align:left;border:0;cursor:pointer;font:inherit}
+.ig-conv .meta{display:flex;flex-wrap:wrap;gap:2px 10px}
+.ig-conv .meta>span{color:var(--tx3)}
+.ig-conv .corpo b small{font-weight:500;color:var(--tx3)}
+.ig-conv-dir{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.ig-badge{min-width:22px;height:22px;border-radius:999px;background:var(--azul);color:#fff;font:700 12px Inter,sans-serif;display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
+.ig-chat-cab{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:10px}
+.ig-chat-cab>div{display:flex;flex-direction:column;margin-right:auto}
+.ig-chat-cab small{color:var(--tx3)}
+.ig-chat{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow-y:auto;background:#F3F6FB;border-radius:14px;padding:14px}
+.ig-bal{max-width:78%;border-radius:14px;padding:8px 12px;background:#fff;box-shadow:0 1px 2px rgba(10,31,77,.08)}
+.ig-bal p{margin:2px 0;white-space:pre-wrap;color:var(--tx);font-size:14px}
+.ig-bal small{display:block;font-size:11px;color:var(--tx3)}
+.ig-bal.out{align-self:flex-end;background:#E3EDFD}
+.ig-bal.out.robo{background:#EEF6EF}
+.ig-resp{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
+.ig-resp textarea{flex:1;min-height:44px;resize:vertical}
+@media (max-width:820px){.ig-bal{max-width:90%}.ig-chat{max-height:52vh}}
