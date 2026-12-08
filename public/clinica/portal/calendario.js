@@ -367,6 +367,11 @@ export async function abrirConsulta(id) {
       h("div", { class: "cx-infos" }, linha("Profissional", c.profissional), linha("Especialidade", c.especialidade), linha("Canal de agendamento", c.canalNome),
         linha("Situação", nome(c.status)), linha("Remarcada de", c.remarcadaDe ? `${dataBR(c.remarcadaDe.slice(0, 10))} às ${c.remarcadaDe.slice(11)}` : ""),
         linha("Motivo do cancelamento", c.motivoCancelamento), linha("E-mail", c.email), linha("Observações", c.notas)),
+      det.preConsulta ? h("div", { class: "cx-bloco cx-pre" }, h("h4", {}, "Pré-consulta do paciente"),
+        h("div", { class: "cx-infos" }, linha("Objetivo principal", det.preConsulta.objetivo), linha("Medicamentos em uso", det.preConsulta.medicamentos),
+          linha("Exames recentes", det.preConsulta.examesTexto), linha("Observações", det.preConsulta.observacoes)),
+        h("p", { class: "cx-nota" }, `${det.preConsulta.preenchidaPor} · ${dataHoraBR(det.preConsulta.em)}. Informado pelo paciente, sem conferência.`))
+        : c.preConsultaFeita ? h("p", { class: "cx-nota" }, "Pré-consulta preenchida. O conteúdo fica visível só para o profissional da consulta.") : null,
       acoes.childNodes.length || primeiraAcao.childNodes.length ? h("div", { class: "cx-bloco" }, h("h4", {}, "Ações"), primeiraAcao.childNodes.length ? primeiraAcao : null, acoes) : null,
       h("div", { class: "cx-bloco" }, h("h4", {}, "Agenda do paciente"),
         h("p", { class: "cx-nota" }, "A consulta só entra na agenda pessoal do paciente se ele aceitar. Envie um destes links:"),

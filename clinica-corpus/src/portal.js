@@ -28,6 +28,8 @@ import { nutriProfissional, nutriPaciente, fotoDiario, salvarFotoDiario, icalAge
 import { migrarAgenda, conflito, livres, duracao, nomeServico, criarConsulta, mudarSituacao, historico, processarFila, canaisPadrao,
   icsConsulta, linkGoogle, assinaturaConvite, ABERTAS, SITUACOES } from "./agenda-motor.js";
 import { agendaApi } from "./agenda-api.js";
+import { instrumentosApi } from "./instrumentos.js";
+import { validarPreConsulta, abrirPreConsulta, gravarPreConsulta, preConsultaPub } from "./pre-consulta.js";
 import { canais, rotinas, proximaRotina, integracoesApi, webhookWhatsApp, googleRetornoOAuth } from "./integracoes.js";
 
 export const TERMO_VERSAO = "2026-12-03";
@@ -224,7 +226,22 @@ export class PortalDB extends DurableObject {
     if (pac) this.notificar(pac, "Consulta agendada", `${SERVICOS[d.servico].nome} com ${p.nome}`, "consultas");
     this._ip = null;
     this.audit(u || { id: null, role: "visitante" }, "agendamento_site", { tipo: "appointment", id, paciente: pac });
-    return { ok: true, id };
+    // link de uso restrito para a pré-consulta opcional (só o hash fica no banco)
+    const checkin = novoToken();
+    abrirPreConsulta(this, id, await sha(checkin), d.data);
+    return { ok: true, id, checkin };
+  }
+  // pré-consulta enviada pelo site com o link do agendamento
+  async preConsultaDoSite(tok, b) {
+    if (typeof tok !== "string" || !/^[A-Za-z0-9_-]{40,60}$/.test(tok)) return { erro: "link_invalido" };
+    if (this.estourou("precheck:" + tok.slice(0, 12), 20, 60 * 60e3)) return { erro: "limite" };
+    const r = this.um("SELECT * FROM pre_checkins WHERE token_hash=?", await sha(tok));
+    if (!r || Date.now() > r.expires) return { erro: "link_invalido" };
+    const a = this.um("SELECT * FROM appointments WHERE id=?", r.appointment_id);
+    if (!a || ["cancelada", "realizada", "falta"].includes(a.status)) return { erro: "link_invalido" };
+    const v = validarPreConsulta(b); if (v.erro) return { erro: "vazio" };
+    gravarPreConsulta(this, { id: a.patient_id || null, role: a.patient_id ? "patient" : "visitante" }, a, v.d, "site");
+    return { ok: true };
   }
   cancelarDoSite(id) {
     const a = this.um("SELECT * FROM appointments WHERE id=? AND source='site'", id);
@@ -370,6 +387,15 @@ export class PortalDB extends DurableObject {
     if (mPacIcs && met === "GET" && u.role === "patient") {
       const a = this.um("SELECT * FROM appointments WHERE id=? AND patient_id=?", mPacIcs[1], u.id); if (!a) falha("nao_encontrado", 404);
       return new Response(icsConsulta(this, a), { headers: { "content-type": "text/calendar; charset=utf-8", "content-disposition": "attachment; filename=consulta-clinica-corpus.ics", "cache-control": "no-store" } });
+    }
+    const mPre = rota.match(/^\/paciente\/consultas\/([^/]+)\/pre-consulta$/);
+    if (mPre && u.role === "patient" && (met === "GET" || met === "PUT")) {
+      const a = isId(mPre[1]) ? this.um("SELECT * FROM appointments WHERE id=? AND patient_id=?", mPre[1], u.id) : null; if (!a) falha("nao_encontrado", 404);
+      if (met === "GET") return json({ preConsulta: preConsultaPub(this, a.id) });
+      if (["cancelada", "realizada", "falta"].includes(a.status)) falha("dados_invalidos", 400, "Esta consulta não aceita mais pré-consulta.");
+      const v = validarPreConsulta(b); if (v.erro) falha("dados_invalidos", 400, "Preencha ao menos um campo.");
+      gravarPreConsulta(this, u, a, v.d, "paciente");
+      return json({ ok: true });
     }
     if (rota.startsWith("/paciente/")) { if (u.role !== "patient") return this.negado(u, rota); return json(await this.paciente(u, rota, met, b, url)); }
     if (rota.startsWith("/agenda/")) { const r = await agendaApi(this, u, rota, met, b, url, origem, falha); return r instanceof Response ? r : json(r); }
@@ -726,7 +752,8 @@ export class PortalDB extends DurableObject {
       const h = await this.paciente(u, "/paciente/historico", "GET");
       return { gerado_em: agora(), controlador: "Clínica Corpus · Nutrição Avançada · CNPJ 47.794.223/0001-31", cadastro: perfil(),
         consultas: (await this.paciente(u, "/paciente/consultas", "GET")).consultas.map(({ foto, ...r }) => r), atendimentos: h.historico.map(({ foto, ...r }) => r),
-        consentimentos: (await this.paciente(u, "/paciente/consentimentos", "GET")).consentimentos };
+        consentimentos: (await this.paciente(u, "/paciente/consentimentos", "GET")).consentimentos,
+        preConsultas: this.q("SELECT a.date data, a.time hora, p.goal objetivo, p.medications medicamentos, p.brings_exams exames, p.notes observacoes, p.updated_at em FROM pre_checkins p JOIN appointments a ON a.id=p.appointment_id WHERE a.patient_id=? AND p.filled_at IS NOT NULL", id) };
     }
     if (rota === "/paciente/exclusao" && met === "POST") {
       this.run("UPDATE patient_profiles SET deletion_requested_at=? WHERE user_id=?", agora(), id);
@@ -778,6 +805,7 @@ export class PortalDB extends DurableObject {
 
   async profissional(u, rota, met, b, url, request, origem) {
     const eu = this.prof(u.id);
+    if (rota.startsWith("/prof/instrumentos/")) return instrumentosApi(this, u, rota, met, b, falha);
     if (/^\/prof\/(nutri|biblioteca|diario|relatorios|financeiro|agenda\/ical)(\/|$)/.test(rota)) {
       const r = await nutriProfissional(this, u, rota, met, b, url, falha);
       if (r !== undefined) return r;

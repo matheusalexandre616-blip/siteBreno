@@ -236,6 +236,33 @@ CREATE TABLE IF NOT EXISTS wa_conversas(
 -- números que pediram para não receber mensagens automáticas (SAIR / PARAR)
 CREATE TABLE IF NOT EXISTS wa_optout(phone TEXT PRIMARY KEY, at TEXT NOT NULL);
 
+-- Instrumentos de acompanhamento por profissional (dados em JSON validados pelo catálogo)
+-- confidential=1 para psicanálise. Só o autor lê.
+CREATE TABLE IF NOT EXISTS clinical_instruments(
+  id TEXT PRIMARY KEY,
+  patient_id TEXT NOT NULL REFERENCES users(id),
+  professional_id TEXT NOT NULL REFERENCES users(id),
+  kind TEXT NOT NULL, date TEXT NOT NULL, data TEXT NOT NULL,
+  confidential INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, removed_at TEXT);
+CREATE INDEX IF NOT EXISTS idx_instr_pac ON clinical_instruments(patient_id, professional_id, date);
+
+-- Nota de alinhamento interdisciplinar escrita pela psicanálise. A nutrição só vê com authorized=1
+CREATE TABLE IF NOT EXISTS interdisciplinary_notes(
+  id TEXT PRIMARY KEY,
+  patient_id TEXT NOT NULL REFERENCES users(id),
+  author_id TEXT NOT NULL REFERENCES users(id),
+  text TEXT NOT NULL, authorized INTEGER NOT NULL DEFAULT 0, authorized_at TEXT,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_alinh_pac ON interdisciplinary_notes(patient_id, authorized);
+
+-- Pré-consulta opcional preenchida depois do agendamento (pelo link do site ou pelo portal do paciente)
+CREATE TABLE IF NOT EXISTS pre_checkins(
+  appointment_id TEXT PRIMARY KEY,
+  token_hash TEXT UNIQUE, expires INTEGER NOT NULL DEFAULT 0,
+  goal TEXT, medications TEXT, brings_exams TEXT, notes TEXT,
+  filled_by TEXT, filled_at TEXT, updated_at TEXT);
+
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS rate_limits(key TEXT PRIMARY KEY, n INTEGER NOT NULL, window INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS admin_setup(id INTEGER PRIMARY KEY CHECK(id = 1), used_at TEXT NOT NULL);

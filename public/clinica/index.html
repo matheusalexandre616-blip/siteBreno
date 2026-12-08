@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="css/v7.css">
 <link rel="stylesheet" href="css/v8.css">
 <link rel="stylesheet" href="css/v9.css">
+<link rel="stylesheet" href="css/v10.css">
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "MedicalClinic", "@id": "https://sitebreno.matheusalexandre616.workers.dev/clinica/#clinica", "name": "Clínica Corpus · Nutrição Avançada", "url": "https://sitebreno.matheusalexandre616.workers.dev/clinica/", "image": "https://sitebreno.matheusalexandre616.workers.dev/clinica/img/fachada.jpg", "logo": "https://sitebreno.matheusalexandre616.workers.dev/clinica/img/logo-corpus.svg", "description": "Nutrição clínica, esportiva, materno-infantil, bariátrica, oncológica, renal e geriátrica, psicanálise clínica e exames de bioimpedância, calorimetria indireta e rastreio metabólico em Sete Lagoas/MG.", "address": {"@type": "PostalAddress", "streetAddress": "Rua Doutor Chassim, 395", "addressLocality": "Sete Lagoas", "addressRegion": "MG", "addressCountry": "BR"}, "telephone": "+55-31-97169-4311", "hasMap": "https://www.google.com/maps/search/?api=1&query=Rua+Doutor+Chassim+395+Centro+Sete+Lagoas+MG", "sameAs": ["https://www.instagram.com/clinicacorpus7l"], "foundingDate": "2022", "taxID": "47.794.223/0001-31", "medicalSpecialty": ["DietNutrition"], "areaServed": "Sete Lagoas", "paymentAccepted": "Dinheiro, Pix, cartão de crédito, cartão de débito", "openingHoursSpecification": [{"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday"], "opens": "08:00", "closes": "18:30"}, {"@type": "OpeningHoursSpecification", "dayOfWeek": "Friday", "opens": "08:00", "closes": "17:30"}], "availableService": [{"@type": "MedicalTest", "name": "Bioimpedância"}, {"@type": "MedicalTest", "name": "Calorimetria indireta"}, {"@type": "MedicalTest", "name": "Rastreio metabólico"}], "employee": [{"@type": "Person", "name": "Breno Freitas", "jobTitle": "Nutricionista", "sameAs": ["https://www.instagram.com/brenofreitasnutri"], "identifier": {"@type": "PropertyValue", "propertyID": "CRN-9", "value": "27422"}}, {"@type": "Person", "name": "Valéria Dornelas", "jobTitle": "Nutricionista", "sameAs": ["https://www.instagram.com/valeria.nutricionista"]}, {"@type": "Person", "name": "Roberta Fagundes", "jobTitle": "Nutricionista", "sameAs": ["https://www.instagram.com/portaldaonco.humanizada"]}, {"@type": "Person", "name": "Viviane Freitas", "jobTitle": "Psicanalista clínica", "sameAs": ["https://www.instagram.com/vivi_freitas_psicanalista"]}]}
 </script>
@@ -180,6 +181,46 @@
   </div>
 </section>
 
+<!-- ================= CORPO + MENTE + MEDIDA ================= -->
+<section class="cmm" id="integrado" aria-labelledby="cmmT">
+  <div class="wrap cmm-in">
+    <div class="cmm-cab">
+      <p class="sobre">Cuidado integrado</p>
+      <h2 id="cmmT">Corpo <span>+</span> Mente <span>+</span> Medida</h2>
+      <p>Escolha o que mais se parece com o seu momento e veja como a equipe trabalha junta.</p>
+      <div class="cmm-ops" role="tablist" aria-label="Cenários">
+        <button role="tab" aria-selected="true" aria-controls="cmm-1" id="cmm-t1">Metabolismo e composição corporal</button>
+        <button role="tab" aria-selected="false" aria-controls="cmm-2" id="cmm-t2" tabindex="-1">Ansiedade, compulsão ou culpa ao comer</button>
+        <button role="tab" aria-selected="false" aria-controls="cmm-3" id="cmm-t3" tabindex="-1">Fases da vida e condições clínicas</button>
+      </div>
+    </div>
+    <div class="cmm-vis" aria-hidden="true" data-on="corpo medida">
+      <span class="cmm-n n-corpo">Corpo</span><span class="cmm-n n-mente">Mente</span><span class="cmm-n n-medida">Medida</span>
+      <svg viewBox="0 0 200 170"><path d="M100 30 L40 135 L160 135 Z"/></svg>
+    </div>
+    <div class="cmm-pans">
+      <div class="cmm-p" id="cmm-1" role="tabpanel" aria-labelledby="cmm-t1" data-on="corpo medida">
+        <ol><li><b>Medida</b>Bioimpedância e calorimetria mostram composição corporal e gasto real, em vez de estimativas.</li>
+          <li><b>Corpo</b>O plano alimentar parte desses números e é revisto a cada retorno com novas medidas.</li></ol>
+        <div class="cmm-bts"><button class="btn btn-pri btn-sm" data-agendar-serv="bioimpedancia">Agendar exame <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button class="btn btn-ghost-d btn-sm" data-area="Metabolismo e composição corporal" data-ids="breno,roberta">Agendar consulta de nutrição</button></div>
+      </div>
+      <div class="cmm-p" id="cmm-2" role="tabpanel" aria-labelledby="cmm-t2" data-on="corpo mente" hidden>
+        <ol><li><b>Corpo</b>A nutrição organiza a alimentação sem dieta da moda e sem culpa.</li>
+          <li><b>Mente</b>A psicanálise acolhe a relação com a comida, a ansiedade e a imagem corporal, com sigilo.</li>
+          <li><b>Juntos</b>Nutrição e psicanálise só trocam um alinhamento geral quando você autoriza. O conteúdo das sessões nunca é compartilhado.</li></ol>
+        <div class="cmm-bts"><button class="btn btn-pri btn-sm" data-area="Nutrição sem culpa" data-ids="breno,roberta">Agendar nutrição <svg class="bt-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button class="btn btn-ghost-d btn-sm" data-area="Psicanálise clínica" data-ids="viviane">Agendar psicanálise</button></div>
+      </div>
+      <div class="cmm-p" id="cmm-3" role="tabpanel" aria-labelledby="cmm-t3" data-on="corpo mente medida" hidden>
+        <ul class="cmm-fases">
+          <li><b>Gestação e infância</b><span>Tentantes, gestantes, lactantes e introdução alimentar.</span><button class="cmm-lk" data-area="Materno e infantil" data-ids="valeria">Agendar →</button></li>
+          <li><b>Oncologia, renal e 60+</b><span>Sintomas do tratamento, exames renais, força e massa muscular.</span><button class="cmm-lk" data-area="Oncológica, renal e geriátrica" data-ids="roberta">Agendar →</button></li>
+          <li><b>Bariátrica</b><span>Do pré-operatório às fases da dieta, com suplementação acompanhada.</span><button class="cmm-lk" data-area="Cirurgia bariátrica" data-ids="breno">Agendar →</button></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ================= EXAMES ================= -->
 <section class="sec sec-esc" id="exames">
   <div class="wrap">
@@ -215,7 +256,7 @@
         <p class="ex-pra"><b>Para quem:</b> emagrecimento, ganho de massa, atletas, bariátrica, idosos e acompanhamento de qualquer plano alimentar.</p>
       </div>
       <aside class="prep">
-        <details class="prep-acc" open>
+        <details class="prep-acc">
         <summary><h4>Como se preparar</h4><span class="prep-sum">Ver lista de preparo completa</span></summary>
         <ol>
           <li>Jejum de 4 horas de alimentos (água liberada até 1 hora antes)</li>
@@ -250,7 +291,7 @@
         <p class="ex-pra"><b>Para quem:</b> quem "come pouco e não emagrece", platô no emagrecimento, atletas, pós-bariátrica, idosos e pacientes em tratamento.</p>
       </div>
       <aside class="prep">
-        <details class="prep-acc" open>
+        <details class="prep-acc">
         <summary><h4>Como se preparar</h4><span class="prep-sum">Ver lista de preparo completa</span></summary>
         <ol>
           <li>Jejum de 4 a 8 horas, conforme orientação ao agendar</li>
@@ -286,7 +327,7 @@
         <p class="ex-pra"><b>Para quem:</b> quem tem histórico familiar de diabetes ou doenças do coração, cansaço sem explicação, dificuldade de emagrecer ou quer prevenção.</p>
       </div>
       <aside class="prep">
-        <details class="prep-acc" open>
+        <details class="prep-acc">
         <summary><h4>O que levar</h4><span class="prep-sum">Ver lista de preparo completa</span></summary>
         <ol>
           <li>Exames de sangue recentes (até 6 meses), se tiver</li>
@@ -522,6 +563,7 @@
       <div class="agd-et" data-et="4" hidden>
         <button class="agd-volta" data-ir="3">Trocar horário</button>
         <div class="agd-resumo" id="agdResumo4"></div>
+        <p class="agd-contexto" id="agdContexto" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg><span></span><button type="button" id="agdContextoX" aria-label="Não enviar esta observação">Remover</button></p>
         <form class="form" id="agdForm" novalidate>
           <div class="vinc f-full" role="radiogroup" aria-label="Você já é paciente?"><label><input type="radio" name="vinculo" value="primeira" checked><span>É a minha primeira vez</span></label><label><input type="radio" name="vinculo" value="paciente"><span>Já sou paciente</span></label></div>
           <label>Nome completo<input name="nome" autocomplete="name" required minlength="3"></label>
@@ -531,7 +573,7 @@
           <label class="chk"><input type="checkbox" name="emprecard"> Sou beneficiário Emprecard</label>
           <label class="chk"><input type="checkbox" name="plano"> Tenho plano de saúde (desconto exclusivo de 50%)</label>
           <label class="chk f-full"><input type="checkbox" name="consentimento" required> Autorizo o uso do meu nome, WhatsApp e e-mail apenas para este agendamento e para o contato da clínica sobre ele, conforme a LGPD.</label>
-          <p class="f-full form-lgpd">Não pedimos informações de saúde por aqui. Elas são conversadas só com o profissional, na consulta. Para corrigir ou excluir seus dados, fale com a clínica pelo WhatsApp.</p>
+          <p class="f-full form-lgpd">Neste formulário não pedimos informações de saúde. Elas são conversadas só com o profissional, na consulta. Para corrigir ou excluir seus dados, fale com a clínica pelo WhatsApp.</p>
           <input name="site" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
           <p class="form-erro f-full" id="formErro" role="alert"></p>
           <button class="btn btn-pri btn-lg f-full" id="btEnviar" type="submit">Confirmar agendamento</button>
@@ -548,6 +590,18 @@
           <a class="btn btn-ghost-d" id="okCal" target="_blank" rel="noopener">Adicionar à minha agenda Google</a>
           <a class="btn btn-ghost-d" id="okIcs" download="consulta-clinica-corpus.ics">Baixar para iPhone / Outlook</a>
         </div>
+        <form class="pre-c" id="preCons" hidden novalidate>
+          <div class="pre-c-cab"><b>Pré-consulta rápida <small>(opcional)</small></b><span>Leva menos de 1 minuto e ajuda o profissional a se preparar para o seu atendimento.</span></div>
+          <label>Seu principal objetivo<input name="objetivo" maxlength="300" placeholder="Ex.: entender meu metabolismo, emagrecer com saúde"></label>
+          <label>Medicamentos ou suplementos em uso<textarea name="medicamentos" rows="2" maxlength="600" placeholder="Nome e dose, se souber. Deixe em branco se não usa."></textarea></label>
+          <fieldset class="pre-c-ex"><legend>Vai levar exames recentes?</legend>
+            <label><input type="radio" name="exames" value="sim"><span>Sim</span></label><label><input type="radio" name="exames" value="nao"><span>Não tenho</span></label><label><input type="radio" name="exames" value="nao_sei"><span>Ainda não sei</span></label></fieldset>
+          <label>Observações<textarea name="observacoes" rows="2" maxlength="800" placeholder="Algo que o profissional deve saber antes da consulta"></textarea></label>
+          <label class="chk"><input type="checkbox" name="aceite"> Autorizo o envio destas informações de saúde só para o profissional que vai me atender, para preparar a consulta (LGPD).</label>
+          <p class="form-erro" id="preErro" role="alert"></p>
+          <div class="pre-c-bts"><button class="btn btn-pri" type="submit" id="preEnviar">Enviar pré-consulta</button><button class="pre-pular" type="button" id="prePular">Agora não</button></div>
+        </form>
+        <p class="pre-ok" id="preOk" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Pré-consulta enviada. Obrigado!</p>
         <button class="agd-volta agd-novo" id="agdNovo">Fazer outro agendamento</button>
       </div>
     </div>

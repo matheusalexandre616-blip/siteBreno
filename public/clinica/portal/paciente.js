@@ -136,6 +136,29 @@ const mudarConsulta = (c, acao) => P(async () => {
   shell.ir();
 })();
 
+// pré-consulta opcional (objetivo, medicamentos, exames e observações), só para o profissional da consulta
+const EXAMES_PRE = [["sim", "Sim, vou levar"], ["nao", "Não tenho"], ["nao_sei", "Ainda não sei"]];
+const preConsulta = c => P(async () => {
+  const { preConsulta: atual } = await api(`/paciente/consultas/${c.id}/pre-consulta`);
+  const v = atual || {};
+  const obj = h("input", { maxlength: 300, value: v.objetivo || "", placeholder: "Ex.: entender meu metabolismo" });
+  const med = h("textarea", { rows: 2, maxlength: 600, placeholder: "Nome e dose, se souber" }, v.medicamentos || "");
+  const ex = h("select", {}, h("option", { value: "" }, "—"), EXAMES_PRE.map(([k, r]) => h("option", { value: k, selected: v.exames === k }, r)));
+  const obs = h("textarea", { rows: 2, maxlength: 800 }, v.observacoes || "");
+  const aceite = h("input", { type: "checkbox", checked: Boolean(atual) });
+  const erro = h("div"), bt = h("button", { class: "bt bt-pri", type: "submit" }, "Enviar pré-consulta");
+  const m = modal("Pré-consulta", `${c.servico} com ${c.profissional}, ${dataBR(c.data)} às ${c.hora}. Opcional, leva menos de 1 minuto.`, h("form", { onsubmit: async e => {
+    e.preventDefault(); msg(erro, "");
+    if (!aceite.checked) return msg(erro, "Marque a autorização para enviar.");
+    await enviando(bt, async () => {
+      try { await api(`/paciente/consultas/${c.id}/pre-consulta`, { metodo: "PUT", dados: { objetivo: obj.value, medicamentos: med.value, exames: ex.value, observacoes: obs.value } }); m.fechar(); toast("Pré-consulta enviada. Obrigado!"); }
+      catch (er) { msg(erro, er.message); }
+    });
+  } }, campo("Seu principal objetivo", obj), campo("Medicamentos ou suplementos em uso", med), campo("Vai levar exames recentes?", ex), campo("Observações", obs),
+    h("label", { class: "check" }, aceite, h("span", {}, "Autorizo o envio destas informações de saúde só para o profissional que vai me atender, para preparar a consulta.")),
+    erro, h("div", { class: "modal-acoes" }, h("button", { type: "button", class: "bt bt-lin", onclick: () => m.fechar() }, "Agora não"), bt)));
+})();
+
 // ------------------------------------------------------------------ consultas
 async function consultas(el) {
   const { consultas: lista } = await api("/paciente/consultas");
@@ -147,6 +170,7 @@ async function consultas(el) {
     h("div", { class: "dir" }, etqStatus(c.status), h("button", { class: "bt bt-lin bt-xs", onclick: () => verConsulta(c) }, ic("olho"), "Detalhes"), acoes ? [
       ["agendada", "aguardando_confirmacao"].includes(c.status) ? h("button", { class: "bt bt-ok bt-xs", onclick: () => mudarConsulta(c, "confirmar") }, "Confirmar") : null,
       c.status !== "reagendamento_solicitado" ? h("button", { class: "bt bt-lin bt-xs", onclick: () => mudarConsulta(c, "reagendar") }, "Reagendar") : null,
+      h("button", { class: "bt bt-lin bt-xs", onclick: () => preConsulta(c) }, ic("clipboard"), "Pré-consulta"),
       h("button", { class: "bt bt-perigo bt-xs", onclick: () => mudarConsulta(c, "cancelar") }, "Cancelar")] : null));
   el.replaceChildren(
     cabecalho("Minhas consultas", "Acompanhe, agende e peça reagendamento.", h("button", { class: "bt bt-pri", onclick: () => agendar() }, ic("mais"), "Agendar consulta")),
