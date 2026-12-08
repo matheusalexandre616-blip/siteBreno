@@ -42,7 +42,7 @@ async function abrir(id, el) {
 }
 
 // ------------------------------------------------------------------ início
-const ATIVAS = ["agendada", "confirmada", "reagendamento_solicitado"];
+const ATIVAS = ["agendada", "aguardando_confirmacao", "confirmada", "reagendamento_solicitado"];
 const fotoEu = p => p.foto ? h("img", { class: "hero-foto", src: `${API}/paciente/foto?v=${encodeURIComponent(p.foto)}`, alt: "" }) : h("span", { class: "hero-foto av av-bege" }, iniciais(p.nome));
 async function inicio(el) {
   const [painel, hist, cons, notif] = await Promise.all([api("/paciente/painel"), api("/paciente/historico"), api("/paciente/consultas"), api("/notificacoes").catch(() => ({ notificacoes: [] }))]);
@@ -109,7 +109,13 @@ function verConsulta(c) {
       h("div", {}, h("dt", {}, "Local"), h("dd", {}, "Clínica Corpus · Rua Doutor Chassim, 395, Centro, Sete Lagoas/MG")),
       h("div", {}, h("dt", {}, "Pagamento"), h("dd", {}, "Dinheiro, Pix, cartão de crédito ou débito. Plano de saúde tem 50% de desconto.")),
       c.notas ? h("div", {}, h("dt", {}, "Observações"), h("dd", {}, c.notas)) : null),
+    ativa ? h("div", { class: "cx-bloco" }, h("h4", {}, "Adicionar à minha agenda"),
+      h("p", { class: "cx-nota" }, "Escolha o aplicativo do seu celular. A consulta só entra na sua agenda se você confirmar lá."),
+      h("div", { class: "cx-acoes mb" },
+        c.google ? h("a", { class: "bt bt-lin bt-sm", href: c.google, target: "_blank", rel: "noopener" }, ic("cal"), "Google Agenda") : null,
+        h("a", { class: "bt bt-lin bt-sm", href: `/clinica/api/portal/paciente/consultas/${encodeURIComponent(c.id)}/ics` }, ic("baixar"), "Apple, Outlook e outros (.ics)"))) : null,
     h("div", { class: "modal-acoes" },
+      ativa && ["agendada", "aguardando_confirmacao"].includes(c.status) ? h("button", { class: "bt bt-ok", onclick: () => { m.fechar(); mudarConsulta(c, "confirmar"); } }, ic("ok"), "Confirmar presença") : null,
       ativa && c.status !== "reagendamento_solicitado" ? h("button", { class: "bt bt-lin", onclick: () => { m.fechar(); mudarConsulta(c, "reagendar"); } }, "Pedir reagendamento") : null,
       ativa ? h("button", { class: "bt bt-perigo", onclick: () => { m.fechar(); mudarConsulta(c, "cancelar"); } }, "Cancelar consulta") : null,
       h("a", { class: "bt bt-pri", href: ZAP, target: "_blank", rel: "noopener" }, ic("zap"), "WhatsApp da clínica"))));
@@ -117,25 +123,28 @@ function verConsulta(c) {
 const mudarConsulta = (c, acao) => P(async () => {
   const motivo = h("input", { maxlength: 200, placeholder: "Opcional" });
   const ok = await new Promise(res => {
-    const m = modal(acao === "cancelar" ? "Cancelar consulta?" : "Pedir reagendamento?", `${c.servico} com ${c.profissional}, ${dataBR(c.data)} às ${c.hora}.`,
-      h("div", {}, campo("Motivo", motivo), h("div", { class: "modal-acoes" }, h("button", { class: "bt bt-lin", onclick: () => { m.fechar(); res(false); } }, "Voltar"),
-        h("button", { class: "bt " + (acao === "cancelar" ? "bt-perigo" : "bt-pri"), onclick: () => { m.fechar(); res(true); } }, acao === "cancelar" ? "Cancelar consulta" : "Pedir reagendamento"))));
+    const tit = { cancelar: "Cancelar consulta?", reagendar: "Pedir reagendamento?", confirmar: "Confirmar presença?" }[acao];
+    const rot = { cancelar: "Cancelar consulta", reagendar: "Pedir reagendamento", confirmar: "Confirmar presença" }[acao];
+    const m = modal(tit, `${c.servico} com ${c.profissional}, ${dataBR(c.data)} às ${c.hora}.`,
+      h("div", {}, acao === "confirmar" ? null : campo("Motivo", motivo), h("div", { class: "modal-acoes" }, h("button", { class: "bt bt-lin", onclick: () => { m.fechar(); res(false); } }, "Voltar"),
+        h("button", { class: "bt " + (acao === "cancelar" ? "bt-perigo" : "bt-pri"), onclick: () => { m.fechar(); res(true); } }, rot))));
   });
   if (!ok) return;
   await api(`/paciente/consultas/${c.id}/${acao}`, { metodo: "POST", dados: { motivo: motivo.value } });
-  toast(acao === "cancelar" ? "Consulta cancelada." : "Pedido enviado. A clínica fala com você para combinar o novo horário.");
+  toast({ cancelar: "Consulta cancelada.", reagendar: "Pedido enviado. A clínica fala com você para combinar o novo horário.", confirmar: "Presença confirmada. Até lá!" }[acao]);
   shell.ir();
 })();
 
 // ------------------------------------------------------------------ consultas
 async function consultas(el) {
   const { consultas: lista } = await api("/paciente/consultas");
-  const futuras = lista.filter(c => c.data >= hoje() && ["agendada", "confirmada", "reagendamento_solicitado"].includes(c.status)).reverse();
+  const futuras = lista.filter(c => c.data >= hoje() && ATIVAS.includes(c.status)).reverse();
   const passadas = lista.filter(c => !futuras.includes(c));
   const linha = (c, acoes) => h("li", { class: "item branco" },
     h("div", { class: "dia" }, h("small", {}, mesCurto(c.data)), h("b", {}, c.data.slice(8))),
     h("div", { class: "corpo" }, h("b", {}, `${c.servico} · ${c.hora}`), h("span", { class: "meta" }, h("span", {}, c.profissional), h("span", {}, c.especialidade), h("span", {}, `${c.duracao} min`))),
     h("div", { class: "dir" }, etqStatus(c.status), h("button", { class: "bt bt-lin bt-xs", onclick: () => verConsulta(c) }, ic("olho"), "Detalhes"), acoes ? [
+      ["agendada", "aguardando_confirmacao"].includes(c.status) ? h("button", { class: "bt bt-ok bt-xs", onclick: () => mudarConsulta(c, "confirmar") }, "Confirmar") : null,
       c.status !== "reagendamento_solicitado" ? h("button", { class: "bt bt-lin bt-xs", onclick: () => mudarConsulta(c, "reagendar") }, "Reagendar") : null,
       h("button", { class: "bt bt-perigo bt-xs", onclick: () => mudarConsulta(c, "cancelar") }, "Cancelar")] : null));
   el.replaceChildren(

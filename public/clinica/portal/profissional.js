@@ -3,6 +3,7 @@ import { api, h, ic, foto, iniciais, primeiro, dataBR, dataHoraBR, mesCurto, ida
   mostrarLink, campo, valores, soDigitos, mascaraTel, mascaraCpf, cpfValido, vazio, esqueleto, grafico, exigirSessao, montarShell, cabecalho, card, kpi, abrirDocumento, protegido, trocarSenha } from "/clinica/portal/nucleo.js";
 import { MODELOS, SERVICO_NOME, ETAPAS, CATEGORIAS_DOC } from "/clinica/portal/modelos.js";
 import { configurarConsultorio, telaFinanceiro, telaMensagens, telaArtes, cartaoAgendaGoogle } from "/clinica/portal/consultorio.js";
+import { configurarCalendario, telaCalendario, abrirConsulta, novaConsulta as novaConsultaCal } from "/clinica/portal/calendario.js";
 import { configurar as configurarNutri, estado as NUTRI, abaNutricao, abaDiario, editorFerramenta, telaCalculadoras, telaAlimentos, telaBiblioteca, telaRelatorios, zap } from "/clinica/portal/nutri.js";
 
 const ITENS_BASE = [
@@ -45,6 +46,7 @@ const ehNutri = () => PROF.disciplina !== "psicanalise";
   const ITENS = ITENS_BASE.filter(i => !i.nutri || ehNutri());
   shell = montarShell({ ambiente: "prof", portal: "profissional", eu: EU, itens: ITENS, celular: ["inicio", "agenda", "pacientes", "atendimentos"],
     tag: "Área do Profissional", aoNavegar: abrir });
+  configurarCalendario({ shell, eu: EU, admin: false, aoRegistrar: registrarDaConsulta });
 })();
 
 async function abrir(id, el, args) {
@@ -64,7 +66,7 @@ async function inicio(el) {
   const hr = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" })) % 24, saud = hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite";
   const ind = d.indicadores;
   shell.contadores("atendimentos", ind.pendentes);
-  const prox = d.agendaHoje.find(c => ["agendada", "confirmada", "reagendamento_solicitado"].includes(c.status) && !c.atendimento && c.hora >= horaAgora()) || d.proximas[0];
+  const prox = d.agendaHoje.find(c => ATIVAS.includes(c.status) && !c.atendimento && c.hora >= horaAgora()) || d.proximas[0];
   el.replaceChildren(
     h("section", { class: "hero-prof" },
       h("img", { class: "hero-foto", src: foto(PROF.foto), alt: "" }),
@@ -102,27 +104,8 @@ function itemConsulta(c, { compacto = false, destaque = false } = {}) {
     h("div", { class: "dir" }, c.atendimento ? etqAtend(c.atendimento.status) : etqStatus(c.status)));
 }
 
-function detalheConsulta(c) {
-  const corpo = h("div");
-  const m = modal(`${c.servicoNome}`, `${dataBR(c.data)} às ${c.hora} · ${c.duracao} minutos`, corpo);
-  const fechaE = fn => P(async () => { await fn(); m.fechar(); shell.ir(); });
-  const mudar = st => fechaE(async () => { await api(`/prof/agenda/${c.id}/status`, { metodo: "POST", dados: { status: st } }); toast("Consulta atualizada."); });
-  const ativa = ["agendada", "confirmada", "reagendamento_solicitado"].includes(c.status);
-  corpo.append(
-    h("ul", { class: "lista mb" },
-      h("li", { class: "item" }, avPaciente({ id: c.paciente_id, nome: c.paciente, foto: c.pacienteFoto }), h("div", { class: "corpo" }, h("b", {}, c.paciente || "Paciente"),
-        h("span", { class: "meta" }, c.telefone ? h("span", {}, telBR(c.telefone)) : null, h("span", {}, { site: "Agendado pelo site", profissional: "Agendado por você", paciente: "Agendado pelo paciente", admin: "Agendado pela clínica" }[c.origem] || ""))),
-        etqStatus(c.status)),
-      c.notas ? h("li", { class: "item" }, ic("info"), h("div", { class: "corpo" }, h("b", {}, "Observações"), h("span", {}, c.notas))) : null),
-    c.convidado ? h("p", { class: "msg msg-info" }, ic("info"), h("span", {}, "Esta pessoa marcou pelo site e ainda não tem cadastro. Ao registrar o atendimento, você localiza o cadastro ou faz o pré-cadastro com autorização.")) : null,
-    h("div", { class: "modal-acoes" },
-      ativa && zap(c.telefone, "") ? h("a", { class: "bt bt-lin", target: "_blank", rel: "noopener", href: zap(c.telefone, `Olá, ${primeiro(c.paciente)}! Aqui é ${PROF.nome}, da Clínica Corpus. Passando para lembrar da sua ${c.servicoNome.toLowerCase()} ${c.data === hoje() ? "hoje" : "no dia " + dataBR(c.data)} às ${c.hora}, na Rua Doutor Chassim, 395. Pode me confirmar a sua presença?`) }, ic("zap"), "Lembrete WhatsApp") : null,
-      c.paciente_id ? h("a", { class: "bt bt-lin", href: "#pacientes/" + c.paciente_id, onclick: () => m.fechar() }, ic("user"), "Ficha") : null,
-      ativa && c.status !== "confirmada" ? h("button", { class: "bt bt-sec", onclick: mudar("confirmada") }, ic("ok"), "Confirmar") : null,
-      ativa ? h("button", { class: "bt bt-perigo", onclick: P(async () => { if (await confirmar("Cancelar esta consulta?", "O paciente é avisado na área dele, se tiver conta.", "Cancelar consulta", true)) await mudar("cancelada")(); }) }, "Cancelar") : null,
-      c.atendimento ? h("a", { class: "bt bt-pri", href: "#atendimentos/" + c.atendimento.id, onclick: () => m.fechar() }, ic("clipboard"), "Abrir registro")
-        : ativa && c.data <= hoje() ? h("button", { class: "bt bt-pri", onclick: () => { m.fechar(); registrarDaConsulta(c); } }, ic("estetoscopio"), "Registrar atendimento") : null));
-}
+// detalhes e ações da consulta: painel lateral do calendário (calendario.js)
+function detalheConsulta(c) { abrirConsulta(c.id); }
 
 async function registrarDaConsulta(c) {
   if (!c.paciente_id) return novoAtendimento({ consulta: c });
@@ -132,105 +115,10 @@ async function registrarDaConsulta(c) {
   } catch (e) { if (e.status === 401) return location.replace("/clinica/profissional/login/?sessao=1"); toast(e.message, true); }
 }
 
-// ================================================================== AGENDA (dia, semana, mês)
-const AG = { vista: matchMedia("(max-width:700px)").matches ? "dia" : "semana", ref: hoje(), status: "", busca: "" };
-const ATIVAS = ["agendada", "confirmada", "reagendamento_solicitado"];
-const segunda = d => { const w = new Date(d + "T12:00:00").getDay(); return somaDias(d, w === 0 ? -6 : 1 - w); };
-const diaSem = (d, f = "short") => new Date(d + "T12:00:00").toLocaleDateString("pt-BR", { weekday: f }).replace(".", "");
-
-async function agenda(el) {
-  let de, ate, titulo;
-  if (AG.vista === "dia") { de = ate = AG.ref; titulo = new Date(AG.ref + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }); }
-  else if (AG.vista === "semana") { de = segunda(AG.ref); ate = somaDias(de, 6); titulo = `${dataBR(de).slice(0, 5)} a ${dataBR(ate)}`; }
-  else { const pri = AG.ref.slice(0, 8) + "01"; de = segunda(pri); ate = somaDias(de, 41); titulo = new Date(pri + "T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" }); }
-  const { consultas: todas } = await api(`/prof/agenda?de=${de}&ate=${ate}`);
-  const termo = AG.busca.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  const consultas = todas.filter(c => (!AG.status || (AG.status === "realizada" ? c.status === "realizada" || c.atendimento : AG.status === "ativas" ? ATIVAS.includes(c.status) : c.status === AG.status))
-    && (!termo || String(c.paciente || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(termo)));
-  const agoraH = horaAgora();
-  const proxima = todas.filter(c => ATIVAS.includes(c.status) && !c.atendimento && (c.data > hoje() || (c.data === hoje() && c.hora >= agoraH))).sort((x, y) => (x.data + x.hora).localeCompare(y.data + y.hora))[0];
-  const mover = n => () => {
-    if (AG.vista === "dia") AG.ref = somaDias(AG.ref, n);
-    else if (AG.vista === "semana") AG.ref = somaDias(AG.ref, 7 * n);
-    else { const [y, m] = AG.ref.split("-").map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); AG.ref = d.toISOString().slice(0, 10); }
-    shell.ir();
-  };
-  const seg = h("div", { class: "seg", role: "group", "aria-label": "Visualização" }, [["dia", "Dia"], ["semana", "Semana"], ["mes", "Mês"]].map(([v, r]) =>
-    h("button", { "aria-pressed": String(AG.vista === v), onclick: () => { AG.vista = v; shell.ir(); } }, r)));
-  const cab = h("div", { class: "agenda-cab" }, h("h3", {}, titulo),
-    h("button", { class: "bt bt-lin bt-icone", "aria-label": "Anterior", onclick: mover(-1) }, ic("seta")),
-    h("button", { class: "bt bt-lin bt-sm", onclick: () => { AG.ref = hoje(); shell.ir(); } }, "Hoje"),
-    h("button", { class: "bt bt-lin bt-icone", "aria-label": "Próximo", onclick: mover(1) }, ic("setad")), seg);
-  const ativas = consultas.filter(c => c.status !== "cancelada");
-  let corpo;
-  const filtrando = AG.status || termo;
-  if (AG.vista === "dia") corpo = consultas.length ? h("ul", { class: "lista cal-dia" }, consultas.map(c => itemConsulta(c, { destaque: c === proxima }))) : vazio("cal", filtrando ? "Nada com esses filtros" : "Dia livre", filtrando ? "Limpe a busca ou o filtro de situação." : "Nenhuma consulta neste dia.");
-  else if (AG.vista === "semana") corpo = h("div", { class: "tab-wrap" }, semana(de, consultas, proxima));
-  else corpo = mes(de, consultas, proxima);
-  const busca = h("input", { type: "search", placeholder: "Buscar paciente na agenda", valor: AG.busca, "aria-label": "Buscar paciente na agenda" });
-  let tb; busca.addEventListener("input", () => { clearTimeout(tb); tb = setTimeout(() => { AG.busca = busca.value; shell.ir().then(() => { const b = document.querySelector(".agenda-filtros input[type=search]"); if (b) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }); }, 350); });
-  const filtroSt = h("select", { "aria-label": "Situação", onchange: e => { AG.status = e.target.value; shell.ir(); } },
-    [["", "Todas as situações"], ["ativas", "A realizar"], ["confirmada", "Confirmadas"], ["agendada", "Aguardando confirmação"], ["reagendamento_solicitado", "Reagendamento pedido"], ["realizada", "Realizadas"], ["cancelada", "Canceladas"]]
-      .map(([v, r]) => h("option", { value: v, selected: AG.status === v }, r)));
-  const destaqueProx = proxima ? h("button", { class: "prox-faixa", onclick: () => detalheConsulta(proxima) }, ic("relogio"), h("span", {}, h("b", {}, "Próxima: "), `${proxima.data === hoje() ? "hoje" : dataBR(proxima.data)} às ${proxima.hora} · ${proxima.paciente || "Paciente"} · ${proxima.servicoNome}`), ic("setad")) : null;
-  el.replaceChildren(
-    cabecalho("Minha agenda", `${ativas.length} consulta${ativas.length === 1 ? "" : "s"} no período. Toque em uma consulta para confirmar, cancelar ou registrar o atendimento.`,
-      pode("agenda.editar") ? h("button", { class: "bt bt-pri", onclick: () => novaConsulta() }, ic("mais"), "Nova consulta") : null),
-    destaqueProx,
-    h("section", { class: "card" }, cab, h("div", { class: "filtros agenda-filtros" }, h("label", { class: "busca" }, ic("lupa"), busca), filtroSt), corpo,
-      h("div", { class: "filtros", style: null }, Object.entries({ agendada: "Agendada", confirmada: "Confirmada", reagendamento_solicitado: "Reagendamento", realizada: "Realizada", cancelada: "Cancelada" })
-        .map(([k, r]) => h("span", { class: "ev " + k }, r)))));
-  el.querySelector(".card > .filtros").style.marginTop = "14px";
-}
-function semana(de, consultas, proxima) {
-  const dias = Array.from({ length: 7 }, (_, i) => somaDias(de, i));
-  const horas = Array.from({ length: 14 }, (_, i) => 7 + i);
-  const grade = h("div", { class: "cal-sem" }, h("div", { class: "hd" }), dias.map(d => h("button", { class: "hd" + (d === hoje() ? " hoje" : ""), onclick: () => { AG.vista = "dia"; AG.ref = d; shell.ir(); } }, `${diaSem(d)} ${d.slice(8)}`)));
-  for (const hr of horas) {
-    grade.append(h("div", { class: "hr" }, `${String(hr).padStart(2, "0")}:00`));
-    for (const d of dias) grade.append(h("div", { class: "slot" }, consultas.filter(c => c.data === d && Number(c.hora.slice(0, 2)) === hr).map(c =>
-      h("button", { class: "ev " + (c.atendimento ? "realizada" : c.status) + (c === proxima ? " prox" : ""), title: `${c.hora} ${c.paciente || ""} · ${c.servicoNome}`, onclick: () => detalheConsulta(c) }, `${c.hora} ${primeiro(c.paciente)}`))));
-  }
-  grade.style.minWidth = "720px";
-  return grade;
-}
-function mes(de, consultas, proxima) {
-  const mesRef = AG.ref.slice(0, 7);
-  const g = h("div", { class: "cal-mes" }, ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"].map(d => h("div", { class: "dsem" }, d)));
-  for (let i = 0; i < 42; i++) {
-    const d = somaDias(de, i), doDia = consultas.filter(c => c.data === d);
-    g.append(h("div", { class: "cel" + (d.slice(0, 7) !== mesRef ? " fora" : "") + (d === hoje() ? " hoje" : ""), role: "button", tabindex: "0", "aria-label": `${dataBR(d)}: ${doDia.length} consultas`,
-      onclick: () => { AG.vista = "dia"; AG.ref = d; shell.ir(); } },
-      h("span", { class: "n" }, String(Number(d.slice(8)))),
-      doDia.slice(0, 3).map(c => h("span", { class: "ev " + (c.atendimento ? "realizada" : c.status) + (c === proxima ? " prox" : "") }, `${c.hora} ${primeiro(c.paciente)}`)),
-      doDia.length > 3 ? h("small", {}, `+${doDia.length - 3}`) : null));
-  }
-  return g;
-}
-
-async function novaConsulta(pacientePre) {
-  const { pacientes: meus } = await api("/prof/pacientes");
-  const aviso = h("div");
-  const sel = h("select", { name: "paciente_id" }, h("option", { value: "" }, "Pessoa sem cadastro (informar nome e telefone)"),
-    meus.map(p => h("option", { value: p.id, selected: pacientePre === p.id }, p.nome)));
-  const extra = h("div", { class: "g2" }, campo("Nome completo", h("input", { name: "nome", maxlength: 100, autocomplete: "off" })), campo("Telefone com DDD", mascaraTel(h("input", { name: "telefone", inputmode: "tel", autocomplete: "off" }))));
-  const ajusta = () => { extra.hidden = Boolean(sel.value); }; sel.addEventListener("change", ajusta);
-  const f = h("form", {}, aviso, campo("Paciente", sel), extra,
-    h("div", { class: "g3" }, campo("Data", h("input", { type: "date", name: "data", required: true, min: hoje(), valor: AG.ref >= hoje() ? AG.ref : hoje() })),
-      campo("Horário", h("input", { type: "time", name: "hora", required: true, step: 900 })),
-      campo("Tipo", h("select", { name: "servico" }, PROF.servicos.map(s => h("option", { value: s }, servNome(s)))))),
-    campo("Observações (opcional)", h("input", { name: "notas", maxlength: 300 }), "Não escreva dados clínicos aqui."),
-    h("div", { class: "modal-acoes" }, h("button", { class: "bt bt-pri", type: "submit" }, "Marcar consulta")));
-  ajusta();
-  const m = modal("Nova consulta", "A consulta entra confirmada na sua agenda e bloqueia o horário no site.", f);
-  f.addEventListener("submit", async e => {
-    e.preventDefault(); const d = valores(f);
-    const dados = { data: d.data, hora: d.hora, servico: d.servico, notas: d.notas };
-    if (d.paciente_id) dados.paciente_id = d.paciente_id; else Object.assign(dados, { nome: d.nome, telefone: soDigitos(d.telefone) });
-    try { await enviando(f.querySelector("[type=submit]"), () => api("/prof/agenda", { metodo: "POST", dados })); m.fechar(); toast("Consulta marcada."); AG.ref = d.data; shell.ir(); }
-    catch (err) { if (err.status === 401) return location.replace("/clinica/profissional/login/?sessao=1"); msg(aviso, err.codigo === "conflito" ? "Já existe consulta nesse horário." : err.message); }
-  });
-}
+// ================================================================== AGENDA (Corpus Intelligence: calendario.js)
+const ATIVAS = ["agendada", "aguardando_confirmacao", "confirmada", "reagendamento_solicitado"];
+async function agenda(el) { return telaCalendario(el); }
+async function novaConsulta(pacientePre) { return novaConsultaCal({ paciente_id: pacientePre || "" }); }
 
 // ================================================================== PACIENTES
 const FP = { q: "", periodo: "", status: "" }; let ORDEM = "recentes";

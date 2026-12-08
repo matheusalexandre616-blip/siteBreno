@@ -131,8 +131,17 @@ async function getMes(url, env) {
     catch (e) { console.error(e); return json({ erro: "agenda_indisponivel" }, 502); }
   }
   const db = agendaInterna(env);
-  if (db) { try { busy = busy.concat(await db.ocupados(v.p.id, dias[0], dias[dias.length - 1])); } catch (e) { console.error("agenda_interna", e?.name); } }
-  return json({ mes, dias: mesDisponivel(v.p, v.s, mes, busy), demo: !googleOk(v.p, env) && !agendaInterna(env) });
+  // Com o banco do Corpus Connect, o horário de atendimento, os bloqueios, as durações e os intervalos vêm de lá
+  if (db) {
+    try {
+      const livresDb = await db.mesLivre(v.p.id, v.s, dias);
+      const dur = SERVICOS[v.s].min;
+      const out = {};
+      for (const [d, hs] of Object.entries(livresDb)) { const l = busy.length ? semConflito(d, hs, dur, busy) : hs; if (l.length) out[d] = l; }
+      return json({ mes, dias: out, demo: false });
+    } catch (e) { console.error("agenda_interna", e?.name); return json({ erro: "agenda_indisponivel" }, 502); }
+  }
+  return json({ mes, dias: mesDisponivel(v.p, v.s, mes, busy), demo: !googleOk(v.p, env) });
 }
 
 async function postAgendar(request, env, ctx) {
@@ -148,11 +157,11 @@ async function postAgendar(request, env, ctx) {
   if (!b.consentimento) return json({ erro: "consentimento" }, 400);
   if (b.site) return json({ ok: true }); // armadilha anti-robô
 
-  if (!candidatos(p, b.servico, b.data).includes(b.hora)) return json({ erro: "horario_indisponivel" }, 409);
+  const db = agendaInterna(env);
+  if (!db && !candidatos(p, b.servico, b.data).includes(b.hora)) return json({ erro: "horario_indisponivel" }, 409);
 
   // 1) grava na agenda interna do Corpus Connect (vê conflitos com a agenda dos profissionais e
   //    liga ao paciente se ele estiver logado na Área do Paciente)
-  const db = agendaInterna(env);
   let interno = null;
   if (db) {
     try { interno = await db.agendamentoDoSite(request.headers.get("cookie") || "", { profissional: p.id, servico: b.servico, data: b.data, hora: b.hora, nome, telefone: tel, email, obs }); }
