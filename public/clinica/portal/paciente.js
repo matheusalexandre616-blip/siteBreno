@@ -1,6 +1,7 @@
 // CORPUS CONNECT · Portal do paciente (simples, acolhedor e intuitivo)
 import { CATEGORIAS_DOC } from "/clinica/portal/modelos.js";
 import { telaPlano, telaDiario } from "/clinica/portal/paciente-nutri.js";
+import { cardPrefsPaciente } from "/clinica/portal/integracoes-ui.js";
 import { API, api, h, ic, foto, iniciais, primeiro, dataBR, dataHoraBR, dataExtenso, mesCurto, telBR, hoje, somaDias, tamanho, numBR, etqStatus, toast, msg, enviando, modal, confirmar,
   campo, senhaInput, valores, soDigitos, mascaraTel, mascaraCpf, cpfValido, vazio, grafico, exigirSessao, montarShell, cabecalho, card, abrirDocumento, protegido, trocarSenha } from "/clinica/portal/nucleo.js";
 
@@ -319,6 +320,7 @@ async function notificacoes(el) {
 // ------------------------------------------------------------------ privacidade
 async function privacidade(el) {
   const [{ perfil: p }, { consentimentos }] = await Promise.all([api("/paciente/perfil"), api("/paciente/consentimentos")]);
+  const avisosWa = await cardPrefsPaciente();
   const NOMES = { termo_privacidade_e_uso: "Política de Privacidade e Termos de Uso", autorizacao_responsavel_legal: "Autorização do responsável legal", cadastro_presencial: "Cadastro autorizado na clínica" };
   el.replaceChildren(cabecalho("Privacidade e segurança", "Seus direitos pela LGPD, sempre ao alcance."),
     h("div", { class: "grade g-2" },
@@ -331,6 +333,7 @@ async function privacidade(el) {
         h("button", { class: "bt bt-lin", onclick: P(acessos) }, ic("olho"), "Ver quem acessou meus dados"),
         p.exclusao_solicitada_em ? h("p", { class: "msg msg-info" }, ic("info"), h("span", {}, `Pedido de exclusão registrado em ${dataHoraBR(p.exclusao_solicitada_em)}. A clínica vai entrar em contato.`))
           : h("button", { class: "bt bt-perigo", onclick: P(excluir) }, "Pedir exclusão dos meus dados"))),
+      avisosWa,
       card("Consentimentos", "clipboard", h("ul", { class: "lista" }, consentimentos.map(c => h("li", { class: "item" }, h("div", { class: "corpo" }, h("b", {}, NOMES[c.tipo] || c.tipo), h("span", { class: "meta" }, `Versão ${c.versao} · aceito em ${dataHoraBR(c.em)}`)), c.revogado ? h("span", { class: "etq etq-cinza" }, "Revogado") : h("span", { class: "etq etq-verde" }, "Ativo"))))),
       card("Documentos legais", "doc", h("div", { class: "lista" }, h("a", { class: "bt bt-ghost", href: "/clinica/portal/privacidade/", target: "_blank" }, "Política de Privacidade"), h("a", { class: "bt bt-ghost", href: "/clinica/portal/termos/", target: "_blank" }, "Termos de Uso")))));
 }

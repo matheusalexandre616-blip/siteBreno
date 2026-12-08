@@ -207,9 +207,9 @@ test("I08 · Google Agenda: conexão OAuth com state de uso único e PKCE", asyn
   assert.match(u.searchParams.get("scope"), /calendar\.events/);
   const state = u.searchParams.get("state");
   r = await call(null, `/google/retorno?state=${state}&code=codigo-teste`);
-  assert.equal(r.status, 302); assert.match(r.headers.get("location"), /google=ok/);
+  assert.equal(r.status, 302); assert.match(r.headers.get("location"), /#perfil\/google-ok$/);
   r = await call(null, `/google/retorno?state=${state}&code=codigo-teste`);
-  assert.match(r.headers.get("location"), /google=erro/, "state não pode ser reutilizado");
+  assert.match(r.headers.get("location"), /google-erro-expirado/, "state não pode ser reutilizado");
   r = await call("breno", "/integracoes/google");
   assert.equal(r.body.conta.status, "ativo"); assert.equal(r.body.conta.email, "breno.teste@gmail.test");
   assert.ok(!JSON.stringify(r.body).includes("rt-secreto"), "token nunca volta para o navegador");

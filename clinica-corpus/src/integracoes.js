@@ -70,7 +70,7 @@ export async function googleUrlConexao(db, env, u, origem) {
 
 // volta do consentimento do Google (o cookie de sessão SameSite=Strict não vem aqui: quem é o profissional sai do "state")
 export async function googleRetornoOAuth(db, env, url) {
-  const ir = (ok, motivo = "") => Response.redirect(`${url.origin}/clinica/profissional/#perfil?google=${ok ? "ok" : "erro"}${motivo ? "&motivo=" + motivo : ""}`, 302);
+  const ir = (ok, motivo = "") => Response.redirect(`${url.origin}/clinica/profissional/#perfil/google-${ok ? "ok" : "erro"}${motivo ? "-" + motivo : ""}`, 302);
   const state = url.searchParams.get("state") || "", code = url.searchParams.get("code") || "";
   const st = state && db.um("SELECT * FROM oauth_states WHERE state=?", state);
   if (st) db.run("DELETE FROM oauth_states WHERE state=?", state);
