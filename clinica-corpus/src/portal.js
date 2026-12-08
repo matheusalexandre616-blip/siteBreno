@@ -28,6 +28,7 @@ import { nutriProfissional, nutriPaciente, fotoDiario, salvarFotoDiario, icalAge
 import { migrarAgenda, conflito, livres, duracao, nomeServico, criarConsulta, mudarSituacao, historico, processarFila, canaisPadrao,
   icsConsulta, linkGoogle, assinaturaConvite, ABERTAS, SITUACOES } from "./agenda-motor.js";
 import { agendaApi } from "./agenda-api.js";
+import { canais, rotinas, proximaRotina, integracoesApi, webhookWhatsApp, googleRetornoOAuth } from "./integracoes.js";
 
 export const TERMO_VERSAO = "2026-12-03";
 const COOKIE = "__Host-corpus_s";
@@ -158,14 +159,17 @@ export class PortalDB extends DurableObject {
 
   // --------------------------------------------------------------- fila de tarefas (alarme do Durable Object)
   async garantirAlarme() {
-    const prox = this.um("SELECT MIN(run_at) t FROM jobs WHERE status='pendente'")?.t;
-    if (!prox) return;
+    const tarefa = this.um("SELECT MIN(run_at) t FROM jobs WHERE status='pendente'")?.t, rotina = proximaRotina(this, this.env);
+    const prox = Math.min(tarefa || Infinity, rotina ?? Infinity);
+    if (!Number.isFinite(prox)) return;
     const atual = await this.ctx.storage.getAlarm();
     if (!atual || atual > prox) await this.ctx.storage.setAlarm(Math.max(prox, Date.now() + 500));
   }
   async alarm() {
-    try { await processarFila(this, canaisPadrao(this.env)); }
+    try { await processarFila(this, canais(this.env)); }
     catch (e) { console.error("fila_erro", e?.name, String(e?.message || "").slice(0, 120)); }
+    try { await rotinas(this, this.env); }
+    catch (e) { console.error("rotina_erro", e?.name, String(e?.message || "").slice(0, 120)); }
     await this.garantirAlarme();
   }
 
@@ -213,7 +217,7 @@ export class PortalDB extends DurableObject {
     const pac = u && u.role === "patient" ? u.id : null;
     let id;
     try { ({ id } = criarConsulta(this, u || { id: null, role: "visitante" }, { profId: p.id, pacienteId: pac, nome: d.nome, telefone: d.telefone, email: d.email || null,
-      data: d.data, hora: d.hora, servico: d.servico, notas: d.obs || null, canal: "site", publico: true })); }
+      data: d.data, hora: d.hora, servico: d.servico, notas: d.obs || null, canal: "site", publico: true, waConsent: true })); }
     catch (e) { if (e.codigo) return { erro: e.codigo === "dados_invalidos" ? "dados_invalidos" : "horario_indisponivel" }; throw e; }
     await this.garantirAlarme();
     this.notificar(p.id, "Novo agendamento pelo site", `${dBR(d.data)} às ${d.hora}`, "agenda");
@@ -307,6 +311,10 @@ export class PortalDB extends DurableObject {
       return new Response(icsConsulta(this, a), { headers: { "content-type": "text/calendar; charset=utf-8", "content-disposition": "inline; filename=consulta-clinica-corpus.ics", "cache-control": "no-store", "x-robots-tag": "noindex" } });
     }
 
+    // integrações: volta do consentimento do Google e webhook oficial do WhatsApp (assinado pela Meta)
+    if (rota === "/google/retorno" && met === "GET") { this.limite("goauth:" + ipc, 30, 60 * 60e3); const r = await googleRetornoOAuth(this, this.env, url); this._fila = true; return r; }
+    if (rota === "/whatsapp/webhook") { const r = await webhookWhatsApp(this, this.env, request, url); return r; }
+
     if (met !== "GET") {
       const o = request.headers.get("origin");
       if (request.headers.get("x-corpus") !== "1" || (o && o !== origem)) falha("proibido", 403);
@@ -365,6 +373,7 @@ export class PortalDB extends DurableObject {
     }
     if (rota.startsWith("/paciente/")) { if (u.role !== "patient") return this.negado(u, rota); return json(await this.paciente(u, rota, met, b, url)); }
     if (rota.startsWith("/agenda/")) { const r = await agendaApi(this, u, rota, met, b, url, origem, falha); return r instanceof Response ? r : json(r); }
+    if (rota.startsWith("/integracoes/")) return json(await integracoesApi(this, this.env, u, rota, met, b, url, origem));
     if (rota.startsWith("/prof/")) { if (u.role !== "professional") return this.negado(u, rota); return json(await this.profissional(u, rota, met, b, url, request, origem)); }
     if (rota.startsWith("/admin/")) { if (u.role !== "admin") return this.negado(u, rota); return json(await this.admin(u, rota, met, b, url, origem)); }
     falha("nao_encontrado", 404);

@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS appointments(
   status TEXT NOT NULL CHECK(status IN ('agendada','aguardando_confirmacao','confirmada','chegou','em_atendimento','realizada','reagendamento_solicitado','cancelada','falta')),
   notes TEXT, source TEXT NOT NULL, created_by TEXT, created_at TEXT NOT NULL, updated_at TEXT,
   version INTEGER NOT NULL DEFAULT 1, idem_key TEXT UNIQUE, cancel_reason TEXT, updated_by TEXT, rescheduled_from TEXT,
-  google_event_id TEXT, google_etag TEXT);
+  google_event_id TEXT, google_etag TEXT, wa_consent INTEGER);
 
 CREATE TABLE IF NOT EXISTS encounters(
   id TEXT PRIMARY KEY,
@@ -205,6 +205,30 @@ CREATE TABLE IF NOT EXISTS integration_logs(
   id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, service TEXT NOT NULL, action TEXT NOT NULL,
   outcome TEXT NOT NULL, ref_id TEXT, detail TEXT);
 
+-- Integrações externas (Fases 3 e 4). Tokens sempre cifrados (AES-GCM) com chave que fica só nos segredos do Worker
+CREATE TABLE IF NOT EXISTS integration_accounts(
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, provider TEXT NOT NULL,
+  account_email TEXT, calendar_id TEXT NOT NULL DEFAULT 'primary', refresh_token TEXT, access_token TEXT, access_exp INTEGER,
+  status TEXT NOT NULL CHECK(status IN ('ativo','revogado','erro')), last_sync_at TEXT, last_error TEXT,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(user_id, provider));
+CREATE TABLE IF NOT EXISTS oauth_states(
+  state TEXT PRIMARY KEY, user_id TEXT NOT NULL, verifier TEXT NOT NULL, expires_at INTEGER NOT NULL);
+-- horários ocupados na agenda externa do profissional (só início e fim, sem título nem detalhes)
+CREATE TABLE IF NOT EXISTS external_busy(
+  professional_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, date TEXT NOT NULL,
+  start_time TEXT NOT NULL, end_time TEXT NOT NULL, ext_id TEXT);
+-- mensagens do WhatsApp (enviadas e recebidas). job_id único garante um envio por tarefa
+CREATE TABLE IF NOT EXISTS wa_messages(
+  id TEXT PRIMARY KEY, direction TEXT NOT NULL CHECK(direction IN ('out','in')), job_id TEXT UNIQUE,
+  appointment_id TEXT, user_id TEXT, phone TEXT NOT NULL, kind TEXT, template TEXT, body TEXT,
+  status TEXT NOT NULL, wamid TEXT UNIQUE, error TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+-- preferências de comunicação do paciente (autorização para WhatsApp)
+CREATE TABLE IF NOT EXISTS comm_prefs(
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, whatsapp INTEGER, pos_consulta INTEGER,
+  source TEXT, updated_at TEXT NOT NULL);
+-- números que pediram para não receber mensagens automáticas (SAIR / PARAR)
+CREATE TABLE IF NOT EXISTS wa_optout(phone TEXT PRIMARY KEY, at TEXT NOT NULL);
+
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS rate_limits(key TEXT PRIMARY KEY, n INTEGER NOT NULL, window INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS admin_setup(id INTEGER PRIMARY KEY CHECK(id = 1), used_at TEXT NOT NULL);
@@ -213,6 +237,9 @@ CREATE INDEX IF NOT EXISTS ix_users_role ON users(role, status);
 CREATE INDEX IF NOT EXISTS ix_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS ix_tokens_user ON auth_tokens(user_id, purpose);
 CREATE INDEX IF NOT EXISTS ix_pp_phone ON patient_profiles(phone);
+CREATE INDEX IF NOT EXISTS ix_busy ON external_busy(professional_id, date);
+CREATE INDEX IF NOT EXISTS ix_wa_phone ON wa_messages(phone, created_at);
+CREATE INDEX IF NOT EXISTS ix_wa_appt ON wa_messages(appointment_id);
 CREATE INDEX IF NOT EXISTS ix_pp_cpf ON patient_profiles(cpf);
 CREATE INDEX IF NOT EXISTS ix_pp_name ON patient_profiles(full_name);
 CREATE INDEX IF NOT EXISTS ix_appt_prof ON appointments(professional_id, date);

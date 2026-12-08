@@ -60,6 +60,9 @@ export async function agendaApi(db, u, rota, met, b, url, origem, falha) {
     const consultas = db.q(`SELECT * FROM appointments WHERE date BETWEEN ? AND ? AND professional_id IN (${marcas}) ORDER BY date, time`, de, ate, ...ids).map(pub);
     const bloqueios = db.q(`SELECT * FROM schedule_blocks WHERE date BETWEEN ? AND ? AND removed_at IS NULL AND (professional_id IS NULL OR professional_id IN (${marcas})) ORDER BY date, start_time`, de, ate, ...ids)
       .map(x => ({ id: x.id, data: x.date, inicio: x.start_time, fim: x.end_time, motivo: x.reason || "", profissional_id: x.professional_id, clinica: !x.professional_id, podeRemover: admin || x.professional_id === u.id }));
+    // compromissos da Google Agenda do profissional (só início e fim, sem título)
+    const externos = db.q(`SELECT professional_id, date, start_time, end_time FROM external_busy WHERE date BETWEEN ? AND ? AND professional_id IN (${marcas}) ORDER BY date, start_time`, de, ate, ...ids)
+      .map(x => ({ profissional_id: x.professional_id, data: x.date, inicio: x.start_time, fim: x.end_time }));
     const disponibilidade = Object.fromEntries(ids.map(id => [id, Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(w => [w, db.q("SELECT start_time i, end_time f FROM availability WHERE professional_id=? AND weekday=? ORDER BY start_time", id, w).map(r => [r.i, r.f])]))]));
     // indicadores do dia escolhido
     const doDia = db.q(`SELECT status FROM appointments WHERE date=? AND professional_id IN (${marcas})`, dia, ...ids);
@@ -69,7 +72,7 @@ export async function agendaApi(db, u, rota, met, b, url, origem, falha) {
     return {
       hoje: hojeBR(), dia, podeEditar, admin,
       profissionais: (admin ? profsVisiveis() : [eu]).map(profPub),
-      consultas, bloqueios, disponibilidade, regras: { passoMin: regras(db).passoMin },
+      consultas, bloqueios, externos, disponibilidade, regras: { passoMin: regras(db).passoMin },
       indicadores: { consultas: doDia.filter(x => x.status !== "cancelada").length, confirmadas: conta(["confirmada", "chegou", "em_atendimento", "realizada"]),
         aguardando: conta(["agendada", "aguardando_confirmacao", "reagendamento_solicitado"]), canceladas: conta(["cancelada"]), faltas: conta(["falta"]), disponiveis },
       situacoes: SITUACOES, canais: CANAIS, transicoes: TRANSICOES
@@ -125,7 +128,9 @@ export async function agendaApi(db, u, rota, met, b, url, origem, falha) {
     }
     const chave = typeof b.chave === "string" && /^[0-9a-f-]{36}$/.test(b.chave) ? b.chave : null;
     const r = criarConsulta(db, u, { profId: p.id, pacienteId, nome, telefone: tel, email, data, hora, servico: s, notas: txt(b.notas, 300) || null,
-      canal: admin ? "admin" : "profissional", chave, foraDoHorario: b.foraDoHorario === true, status: b.confirmada === false ? "agendada" : "confirmada" });
+      canal: admin ? "admin" : "profissional", chave, foraDoHorario: b.foraDoHorario === true, status: b.confirmada === false ? "agendada" : "confirmada", waConsent: b.whatsapp === true });
+    // autorização dada na recepção vale para as próximas consultas (o paciente pode desligar no portal ou com SAIR)
+    if (!r.repetido && pacienteId && b.whatsapp === true) db.run("INSERT OR IGNORE INTO comm_prefs(user_id,whatsapp,source,updated_at) VALUES(?,1,'recepcao',?)", pacienteId, new Date().toISOString());
     if (!r.repetido) {
       if (pacienteId) db.notificar(pacienteId, "Consulta marcada", `${nomeServico(db, s)} com ${p.nome} em ${data.split("-").reverse().join("/")} às ${hora}`, "consultas");
       if (admin) db.notificar(p.id, "Nova consulta na sua agenda", `${data.split("-").reverse().join("/")} às ${hora}`, "agenda");
