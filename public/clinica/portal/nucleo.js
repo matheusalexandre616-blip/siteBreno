@@ -8,6 +8,8 @@ export const destinoDe = papel => ROTAS_PAPEL[papel] || "/clinica/";
 export async function api(caminho, { metodo = "GET", dados, corpo, headers = {} } = {}) {
   const h = { ...headers };
   if (metodo !== "GET") h["x-corpus"] = "1";
+  const portal = location.pathname.match(/^\/clinica\/(paciente|profissional|admin)\//)?.[1];
+  if (portal) h["x-corpus-portal"] = portal; // cada portal usa a própria sessão
   if (dados !== undefined) h["content-type"] = "application/json";
   let r;
   try { r = await fetch(API + caminho, { method: metodo, credentials: "same-origin", cache: "no-store", headers: h, body: dados !== undefined ? JSON.stringify(dados) : corpo }); }

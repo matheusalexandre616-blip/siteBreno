@@ -20,7 +20,7 @@ async function call(quem, caminho, { metodo = "GET", dados, headers = {}, corpo 
   if (dados !== undefined) h["content-type"] = "application/json";
   const r = await fetch(API + caminho, { method: metodo, headers: h, body: corpo ?? (dados !== undefined ? JSON.stringify(dados) : undefined), redirect: "manual" });
   const sc = r.headers.get("set-cookie");
-  if (sc && quem) { const m = sc.match(/__Host-corpus_s=([^;]*)/); if (m) sess[quem] = m[1] ? `__Host-corpus_s=${m[1]}` : undefined; }
+  if (sc && quem) { const m = sc.match(/(__Host-corpus_[a-z])=([^;]*)/); if (m) sess[quem] = m[2] ? `${m[1]}=${m[2]}` : undefined; }
   const tipo = r.headers.get("content-type") || "";
   return { status: r.status, body: tipo.includes("json") ? await r.json() : await r.text() };
 }
