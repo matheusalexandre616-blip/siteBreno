@@ -226,6 +226,13 @@ CREATE TABLE IF NOT EXISTS wa_messages(
 CREATE TABLE IF NOT EXISTS comm_prefs(
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, whatsapp INTEGER, pos_consulta INTEGER,
   source TEXT, updated_at TEXT NOT NULL);
+-- conversas do WhatsApp (Central de mensagens e Corpus Assistente). bot=0 quando a equipe assume
+CREATE TABLE IF NOT EXISTS wa_conversas(
+  id TEXT PRIMARY KEY, phone TEXT NOT NULL UNIQUE, user_id TEXT, nome TEXT,
+  estado TEXT NOT NULL CHECK(estado IN ('aberta','aguardando','humano','resolvida')), bot INTEGER NOT NULL DEFAULT 1,
+  assumido_por TEXT, nao_lidas INTEGER NOT NULL DEFAULT 0, ultima_in TEXT, ultima_out TEXT, pendente_desde TEXT,
+  resp_total_ms INTEGER NOT NULL DEFAULT 0, resp_n INTEGER NOT NULL DEFAULT 0, proposta TEXT, proposta_em TEXT,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 -- números que pediram para não receber mensagens automáticas (SAIR / PARAR)
 CREATE TABLE IF NOT EXISTS wa_optout(phone TEXT PRIMARY KEY, at TEXT NOT NULL);
 

@@ -4,7 +4,7 @@
 //  - Profissional: conectar a própria Google Agenda.
 //  - Paciente: autorizar (ou não) mensagens pelo WhatsApp.
 // Nenhuma credencial passa por aqui: o servidor só informa o NOME do segredo que falta.
-import { api, h, ic, dataHoraBR, telBR, toast, msg, enviando, campo, valores, vazio, cabecalho, card } from "/clinica/portal/nucleo.js";
+import { api, h, ic, dataHoraBR, telBR, toast, msg, enviando, campo, valores, vazio, cabecalho, card, modal } from "/clinica/portal/nucleo.js";
 
 const etq = (txt, cls) => h("span", { class: "etq " + cls }, txt);
 const SIT_WA = { enviando: "etq-amar", enviada: "etq-azul", entregue: "etq-verde", lida: "etq-verde", falhou: "etq-alerta", recebida: "etq-cinza" };
@@ -15,7 +15,7 @@ function copiavel(rotulo, valor) {
 const faltam = lista => lista.length ? h("p", { class: "ig-falta" }, ic("alerta"), h("span", {}, "Falta cadastrar nos segredos do Worker (Cloudflare): ", lista.map((s, i) => [i ? ", " : "", h("code", {}, s)]))) : null;
 
 // ================================================================== ADMINISTRAÇÃO
-const EST = { aba: "mensagens", filtro: "todas" };
+const EST = { aba: "conversas", filtro: "todas", conv: "" };
 export async function telaMensagens(el, { aoErro } = {}) {
   let est;
   try { est = await api("/integracoes/estado"); } catch (e) { if (!aoErro?.(e)) el.replaceChildren(cabecalho("Mensagens e integrações"), h("p", { class: "rot" }, e.message)); return; }
@@ -39,16 +39,74 @@ export async function telaMensagens(el, { aoErro } = {}) {
       h("p", { class: "rot" }, est.email.configurado ? "O paciente com e-mail recebe o convite com o arquivo da agenda (.ics)." : "Sem e-mail, o paciente adiciona a consulta à agenda pelo portal ou pelo link que a equipe envia."),
       !est.email.configurado ? faltam(["RESEND_API_KEY", "EMAIL_REMETENTE"]) : null)));
   const corpo = h("div");
-  const abas = [["mensagens", "Mensagens"], ["automacoes", "Automações e modelos"], ["falhas", `Falhas${est.falhas ? ` (${est.falhas})` : ""}`]];
+  const abas = [["conversas", "Conversas"], ["mensagens", "Mensagens"], ["automacoes", "Automações e modelos"], ["falhas", `Falhas${est.falhas ? ` (${est.falhas})` : ""}`]];
   const seg = h("div", { class: "seg mb", role: "tablist" });
   const desenhar = async () => {
     seg.replaceChildren(...abas.map(([v, r]) => h("button", { role: "tab", "aria-pressed": String(EST.aba === v), onclick: () => { EST.aba = v; desenhar(); } }, r)));
     corpo.replaceChildren(h("p", { class: "rot" }, "Carregando…"));
-    try { corpo.replaceChildren(await (EST.aba === "mensagens" ? abaMensagens(desenhar) : EST.aba === "automacoes" ? abaAutomacoes(w) : abaFalhas(desenhar))); }
+    try { corpo.replaceChildren(await (EST.aba === "conversas" ? abaConversas(desenhar) : EST.aba === "mensagens" ? abaMensagens(desenhar) : EST.aba === "automacoes" ? abaAutomacoes(w) : abaFalhas(desenhar))); }
     catch (e) { if (aoErro?.(e)) return; corpo.replaceChildren(h("p", { class: "rot" }, e.message)); }
   };
   el.replaceChildren(cabecalho("Mensagens e integrações", "WhatsApp Business, Google Agenda e e-mail. Nada é enviado sem a integração configurada e sem a autorização do paciente."), resumo, seg, corpo);
   desenhar();
+}
+
+// ------------------------------------------------------------------ conversas e Corpus Assistente (Fase 5)
+const ESTADO_CONV = { aberta: ["Com o assistente", "etq-azul"], aguardando: ["Aguardando paciente", "etq-cinza"], humano: ["Com a equipe", "etq-amar"], resolvida: ["Resolvida", "etq-verde"] };
+async function abaConversas(redesenhar) {
+  const d = await api("/integracoes/conversas" + (EST.conv ? "?estado=" + EST.conv : ""));
+  const a = d.assistente, aviso = h("div");
+  const liga = h("input", { type: "checkbox", checked: a.ativo }), base = h("input", { type: "checkbox", checked: a.baseLegal });
+  const salvar = async () => {
+    try { await api("/integracoes/assistente", { metodo: "PUT", dados: { ativo: liga.checked, baseLegal: base.checked } }); toast(liga.checked ? "Corpus Assistente ligado." : "Configuração salva."); redesenhar(); }
+    catch (e) { liga.checked = false; msg(aviso, e.message); }
+  };
+  liga.addEventListener("change", salvar); base.addEventListener("change", () => { if (!base.checked) liga.checked = false; salvar(); });
+  const assistente = card("Corpus Assistente", "zap", h("div", { class: "ig-est" }, aviso,
+    a.ativo ? etq("Ligado: responde e agenda pelo WhatsApp", "etq-verde") : etq("Desligado: as mensagens ficam para a equipe", "etq-cinza"),
+    faltam(a.faltando), !a.whatsapp ? h("p", { class: "ig-falta" }, ic("info"), "Precisa do WhatsApp Business configurado.") : null,
+    h("label", { class: "check" }, base, h("span", {}, "A clínica avaliou a base legal (LGPD) e o contrato com o provedor de IA (Anthropic) para tratar as mensagens dos pacientes.")),
+    h("label", { class: "check" }, liga, h("span", {}, "Ligar o Corpus Assistente")),
+    h("p", { class: "rot" }, `Modelo: ${a.modelo}. O assistente só usa dados do sistema (endereço, profissionais, serviços, horários livres) e nunca diagnostica, prescreve ou interpreta exames. Agendamentos só são gravados quando o paciente responde SIM. Dúvidas de saúde vão para a equipe.`)));
+  const filtros = h("div", { class: "seg seg-sm mb", role: "tablist" }, [["", `Todas`], ["aberta", `Com o assistente (${d.contagem.aberta})`], ["aguardando", `Aguardando paciente (${d.contagem.aguardando})`], ["humano", `Com a equipe (${d.contagem.humano})`], ["resolvida", `Resolvidas (${d.contagem.resolvida})`]]
+    .map(([v, r]) => h("button", { role: "tab", "aria-pressed": String(EST.conv === v), onclick: () => { EST.conv = v; redesenhar(); } }, r)));
+  const lista = d.conversas.length ? h("ul", { class: "lista ig-convs" }, d.conversas.map(c => h("li", {}, h("button", { class: "item ig-conv" + (c.naoLidas ? " branco" : ""), onclick: () => abrirConversa(c.id, redesenhar) },
+    h("span", { class: "av" }, (c.nome || "?").slice(0, 1).toUpperCase()),
+    h("div", { class: "corpo" }, h("b", {}, c.nome, c.cadastrado ? null : h("small", {}, " · sem cadastro")),
+      h("span", { class: "meta" }, c.ultima ? `${c.ultima.direcao === "in" ? "" : "Você: "}${c.ultima.texto}` : "", c.ultima ? h("span", {}, dataHoraBR(c.ultima.em)) : null)),
+    h("div", { class: "ig-conv-dir" }, etq(...ESTADO_CONV[c.estado]), c.naoLidas ? h("span", { class: "ig-badge", "aria-label": `${c.naoLidas} não lidas` }, String(c.naoLidas)) : null)))))
+    : vazio("chat", "Nenhuma conversa por aqui", "As mensagens que os pacientes mandam para o WhatsApp da clínica aparecem nesta lista.");
+  return h("div", { class: "ig-pilha" }, assistente,
+    h("section", { class: "card" }, h("div", { class: "card-t" }, ic("chat"), h("h3", {}, "Conversas do WhatsApp"),
+      h("div", { class: "acao" }, h("small", { class: "rot" }, `${d.contagem.naoLidas} não lida(s)${d.tempoMedioMin != null ? ` · resposta média em ${String(d.tempoMedioMin).replace(".", ",")} min` : ""}`))), filtros, lista));
+}
+
+async function abrirConversa(id, redesenhar) {
+  const corpo = h("div", { class: "ig-chat-wrap" });
+  let m;
+  const montar = async () => {
+    let d; try { d = await api(`/integracoes/conversas/${id}`); } catch (e) { corpo.replaceChildren(h("p", { class: "rot" }, e.message)); return; }
+    const c = d.conversa, aviso = h("div");
+    const acao = (rot, ico, caminho, ok) => h("button", { class: "bt bt-sec bt-sm", onclick: async e => { try { await enviando(e.currentTarget, () => api(`/integracoes/conversas/${id}/${caminho}`, { metodo: "POST", dados: {} })); toast(ok); montar(); redesenhar(); } catch (err) { msg(aviso, err.message); } } }, ic(ico), rot);
+    const chat = h("div", { class: "ig-chat", role: "log" }, d.mensagens.map(x => h("div", { class: "ig-bal " + (x.direcao === "in" ? "in" : "out") + (x.tipo === "assistente" ? " robo" : "") },
+      x.direcao === "out" ? h("small", {}, x.tipo === "assistente" ? "Corpus Assistente" : x.tipo === "equipe" ? "Equipe" : x.tipo === "resposta" ? "Resposta automática" : "Mensagem automática") : null,
+      h("p", {}, x.texto || "[sem texto]"), h("small", {}, dataHoraBR(x.em), x.situacao === "falhou" ? " · falhou" : ""))));
+    const caixa = h("textarea", { name: "texto", rows: 2, maxlength: 1500, placeholder: d.janelaAberta ? "Escreva a resposta" : "Janela de 24 h fechada: só modelos aprovados podem ser enviados", disabled: !d.janelaAberta });
+    const f = h("form", { class: "ig-resp" }, caixa, h("button", { class: "bt bt-pri", type: "submit", disabled: !d.janelaAberta }, "Enviar"));
+    f.addEventListener("submit", async e => { e.preventDefault(); if (!caixa.value.trim()) return;
+      try { await enviando(f.querySelector("[type=submit]"), () => api(`/integracoes/conversas/${id}/responder`, { metodo: "POST", dados: { texto: caixa.value } })); caixa.value = ""; toast("Mensagem enviada."); setTimeout(montar, 900); redesenhar(); } catch (err) { msg(aviso, err.message); } });
+    corpo.replaceChildren(aviso,
+      h("div", { class: "ig-chat-cab" }, h("div", {}, h("b", {}, c.nome), h("small", {}, telBR(c.telefone.replace(/^55/, "")))), etq(...ESTADO_CONV[c.estado]),
+        c.proposta ? etq("Proposta de horário aguardando SIM", "etq-amar") : null),
+      chat,
+      h("div", { class: "acoes-linha" },
+        c.robo ? acao("Assumir atendimento", "user", "assumir", "Você assumiu a conversa. O assistente fica em pausa.") : acao("Devolver ao assistente", "zap", "devolver", "Conversa devolvida ao assistente."),
+        c.estado !== "resolvida" ? acao("Marcar como resolvida", "ok", "resolver", "Conversa resolvida.") : null),
+      f, h("small", { class: "rot" }, "Ao responder por aqui, você assume a conversa e o assistente para de responder nela."));
+    chat.scrollTop = chat.scrollHeight;
+  };
+  m = modal("Conversa no WhatsApp", null, corpo, { largo: true, aoFechar: redesenhar });
+  await montar();
 }
 
 async function abaMensagens(redesenhar) {

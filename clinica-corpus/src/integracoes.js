@@ -17,6 +17,7 @@
 
 import { CLINICA } from "../../public/clinica/js/clinica.js";
 import { instante } from "../../public/clinica/js/slots.js";
+import { conversaRecebida, registrarSaida, assistenteResponder, conversasApi } from "./assistente.js";
 import { ABERTAS, SITUACOES, nomeServico, mudarSituacao, historico, enfileirar, logIntegracao, canaisPadrao, toMin, fromMin } from "./agenda-motor.js";
 
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -362,7 +363,7 @@ export async function waEnviarModelo(db, env, a, modelo, job) {
 // resposta livre (só depois de o paciente escrever: janela de atendimento de 24 h da Meta)
 export async function waEnviarTexto(db, env, job) {
   if (!waAtivo(env)) return { ignorado: "WhatsApp Business não configurado" };
-  const { para, texto } = JSON.parse(job.payload || "{}");
+  const { para, texto, autor } = JSON.parse(job.payload || "{}");
   if (!para || !texto) return { ignorado: "mensagem vazia" };
   const ultima = db.um("SELECT created_at FROM wa_messages WHERE direction='in' AND phone=? ORDER BY created_at DESC LIMIT 1", para);
   if (!ultima || Date.parse(ultima.created_at) < Date.now() - 24 * 3600e3) return { ignorado: "fora da janela de 24 h do WhatsApp" };
@@ -370,8 +371,8 @@ export async function waEnviarTexto(db, env, job) {
   if (ja && ja.status !== "falhou" && ja.status !== "enviando") return { enviado: "WhatsApp" };
   const id = ja?.id || uid(), t = agora();
   if (!ja) db.run("INSERT INTO wa_messages(id,direction,job_id,appointment_id,phone,kind,body,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
-    id, "out", job.id, job.ref_id || null, para, "resposta", texto, "enviando", t, t);
-  try { const wamid = await waPost(env, { to: para, type: "text", text: { body: texto } }); db.run("UPDATE wa_messages SET status='enviada', wamid=?, updated_at=? WHERE id=?", wamid, agora(), id); }
+    id, "out", job.id, job.ref_id || null, para, autor || "resposta", texto, "enviando", t, t);
+  try { const wamid = await waPost(env, { to: para, type: "text", text: { body: texto } }); db.run("UPDATE wa_messages SET status='enviada', wamid=?, updated_at=? WHERE id=?", wamid, agora(), id); registrarSaida(db, para); }
   catch (e) { db.run("UPDATE wa_messages SET status='falhou', error=?, updated_at=? WHERE id=?", String(e.message).slice(0, 300), agora(), id); throw e; }
   return { enviado: "WhatsApp" };
 }
@@ -402,7 +403,7 @@ export async function webhookWhatsApp(db, env, request, url) {
     const v = ch.value || {};
     if (env.WHATSAPP_PHONE_NUMBER_ID && v.metadata?.phone_number_id && v.metadata.phone_number_id !== env.WHATSAPP_PHONE_NUMBER_ID) continue;
     for (const st of v.statuses || []) statusMensagem(db, st);
-    for (const m of v.messages || []) mensagemRecebida(db, m, v.contacts || []);
+    for (const m of v.messages || []) mensagemRecebida(db, env, m, v.contacts || []);
   }
   return texto("ok");
 }
@@ -415,7 +416,7 @@ function statusMensagem(db, st) {
     logIntegracao(db, "whatsapp", "entrega", "falhou", m.id, erro);
   } else if ((ORDEM_STATUS[novo] ?? 0) > (ORDEM_STATUS[m.status] ?? 0)) db.run("UPDATE wa_messages SET status=?, updated_at=? WHERE id=?", novo, agora(), m.id);
 }
-function mensagemRecebida(db, m, contatos) {
+function mensagemRecebida(db, env, m, contatos) {
   if (!m.id || db.um("SELECT 1 FROM wa_messages WHERE wamid=?", m.id)) return; // reenvio da Meta: já processado
   const de = String(m.from || "").replace(/\D/g, ""); if (!de) return;
   const corpo = m.type === "text" ? m.text?.body : m.type === "button" ? m.button?.text : m.type === "interactive" ? (m.interactive?.button_reply?.title || m.interactive?.list_reply?.title) : `[${m.type}]`;
@@ -458,7 +459,9 @@ function mensagemRecebida(db, m, contatos) {
     }
     return;
   }
-  // mensagem livre: fica na Central de mensagens para a equipe (a Fase 5 adiciona o Corpus Assistente)
+  // mensagem livre: Corpus Assistente (se ligado) ou equipe, pela Central de mensagens
+  const quem = conversaRecebida(db, env, { tel: de, userId: pac?.user_id, nomePerfil, texto: corpo, wamid: m.id, waAtivo: waAtivo(env) });
+  if (quem !== "equipe") return;
   const recente = db.um("SELECT 1 FROM wa_messages WHERE direction='in' AND phone=? AND id<>? AND created_at > ?", de, id, new Date(Date.now() - 3600e3).toISOString());
   if (!recente) for (const ad of db.admins()) db.notificar(ad.id, "Nova mensagem no WhatsApp", nomePerfil ? `De ${nomePerfil}` : "Veja na Central de mensagens", "mensagens");
 }
@@ -486,7 +489,8 @@ export function canais(env) {
     ...base,
     mensagem: (db, a, modelo, job) => waEnviarModelo(db, env, a, modelo, job),
     texto: (db, job) => waEnviarTexto(db, env, job),
-    agendaExterna: (db, a) => googleSincronizar(db, env, a)
+    agendaExterna: (db, a) => googleSincronizar(db, env, a),
+    assistente: (db, job) => assistenteResponder(db, env, job)
   };
 }
 
@@ -549,7 +553,7 @@ export async function integracoesApi(db, env, u, rota, met, b, url, origem) {
     db.audit(u, "mensagens_listadas", { tipo: "wa_messages" });
     return {
       contagem: { enviadas: cont.enviadas || 0, falhas: cont.falhas || 0, recebidas: cont.recebidas || 0 },
-      mensagens: lista.map(m => ({ id: m.id, direcao: m.direction, quem: m.full_name || m.guest_name || "", telefone: m.phone, tipo: AUTOMACOES[m.kind]?.nome || ({ resposta: "Resposta automática", teste: "Teste", botao: "Botão", text: "Texto", texto: "Texto" })[m.kind] || m.kind,
+      mensagens: lista.map(m => ({ id: m.id, direcao: m.direction, quem: m.full_name || m.guest_name || "", telefone: m.phone, tipo: AUTOMACOES[m.kind]?.nome || ({ resposta: "Resposta automática", assistente: "Corpus Assistente", equipe: "Resposta da equipe", teste: "Teste", botao: "Botão", text: "Texto", texto: "Texto" })[m.kind] || m.kind,
         modelo: m.template, texto: m.body, situacao: m.status, rotulo: ROT_WA[m.status] || m.status, erro: m.error, quando: m.created_at, consulta: m.appointment_id ? { id: m.appointment_id, data: m.date, hora: m.time } : null })),
       tarefasFalhas: db.q("SELECT j.id, j.kind, j.ref_id, j.last_error, j.attempts, j.updated_at FROM jobs j WHERE j.status='falhou' ORDER BY j.updated_at DESC LIMIT 50")
     };
@@ -579,6 +583,9 @@ export async function integracoesApi(db, env, u, rota, met, b, url, origem) {
     try { const r = await googleBuscarOcupados(db, env, u.id); return { ok: true, ...r }; }
     catch (e) { db.run("UPDATE integration_accounts SET last_error=? WHERE user_id=? AND provider='google'", String(e.message).slice(0, 200), u.id); fal("integracao", 502, "O Google não respondeu agora. Tente de novo em instantes."); }
   }
+
+  // ----- conversas do WhatsApp e Corpus Assistente (Fase 5)
+  if (rota.startsWith("/integracoes/conversas") || rota === "/integracoes/assistente") return conversasApi(db, env, u, rota, met, b, url, { waAtivo: waAtivo(env) });
 
   // ----- preferências de comunicação do paciente
   if (rota === "/integracoes/preferencias" && u.role === "patient") {
