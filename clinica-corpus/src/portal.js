@@ -33,7 +33,15 @@ import { validarPreConsulta, abrirPreConsulta, gravarPreConsulta, preConsultaPub
 import { canais, rotinas, proximaRotina, integracoesApi, webhookWhatsApp, googleRetornoOAuth } from "./integracoes.js";
 
 export const TERMO_VERSAO = "2026-12-03";
-const COOKIE = "__Host-corpus_s";
+const COOKIE = "__Host-corpus_s"; // cookie antigo (uma sessão para todos os portais), aceito até expirar
+// uma sessão por portal: entrar como paciente numa aba não derruba a sessão do profissional em outra
+const COOKIES = { patient: "__Host-corpus_p", professional: "__Host-corpus_e", admin: "__Host-corpus_a" };
+const PORTAL_PAPEL = { paciente: "patient", profissional: "professional", admin: "admin" };
+// o portal informa qual sessão usar (cabeçalho). Sem ele, a rota indica a preferida e qualquer outra vale
+// (assim uma tentativa de outro perfil continua sendo negada e auditada)
+const papelDaRequisicao = (request, rota = "") => PORTAL_PAPEL[request.headers.get("x-corpus-portal")] || null;
+const papelDaRota = rota => rota.startsWith("/paciente/") ? "patient" : rota.startsWith("/prof/") ? "professional" : rota.startsWith("/admin/") ? "admin" : null;
+const cookieSessao = (papel, tok, max) => `${COOKIES[papel] || COOKIE}=${tok}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${max}`;
 const IDLE = { patient: 60 * 60e3, professional: 30 * 60e3, admin: 30 * 60e3 };
 const ABS_MS = 12 * 60 * 60e3;
 const CHUNK = 1024 * 1024;
@@ -215,8 +223,8 @@ export class PortalDB extends DurableObject {
   }
   async agendamentoDoSite(cookie, d) {
     const p = this.profPorSlug(d.profissional); if (!p || !SERVICOS[d.servico]) return { erro: "dados_invalidos" };
-    const u = await this.usuarioDaSessao(cookie);
-    const pac = u && u.role === "patient" ? u.id : null;
+    const u = await this.usuarioDaSessao(cookie, "patient");
+    const pac = u ? u.id : null;
     let id;
     try { ({ id } = criarConsulta(this, u || { id: null, role: "visitante" }, { profId: p.id, pacienteId: pac, nome: d.nome, telefone: d.telefone, email: d.email || null,
       data: d.data, hora: d.hora, servico: d.servico, notas: d.obs || null, canal: "site", publico: true, waConsent: true })); }
@@ -256,23 +264,30 @@ export class PortalDB extends DurableObject {
   }
 
   // --------------------------------------------------------------- sessão
-  async usuarioDaSessao(cookie) {
-    const m = (cookie || "").match(/(?:^|;\s*)__Host-corpus_s=([A-Za-z0-9_-]{40,60})/);
-    if (!m) return null;
-    const th = await sha(m[1]), now = Date.now();
-    const s = this.um("SELECT * FROM sessions WHERE token_hash=?", th); if (!s) return null;
-    const u = this.um("SELECT * FROM users WHERE id=?", s.user_id);
-    if (!u || u.status !== "active" || now - s.seen > IDLE[u.role] || now - s.created > ABS_MS) { this.run("DELETE FROM sessions WHERE token_hash=?", th); return null; }
-    if (now - s.seen > 30e3) this.run("UPDATE sessions SET seen=? WHERE token_hash=?", now, th);
-    u._sessao = th;
-    return u;
+  // sessões válidas presentes no cookie (no máximo uma por portal, mais a antiga)
+  async sessoesDoCookie(cookie, papel = null) {
+    const nomes = papel ? [COOKIES[papel], COOKIE] : [...Object.values(COOKIES), COOKIE], out = [];
+    for (const nome of nomes) {
+      const m = (cookie || "").match(new RegExp(`(?:^|;\\s*)${nome}=([A-Za-z0-9_-]{40,60})`));
+      if (!m) continue;
+      const th = await sha(m[1]), now = Date.now();
+      const s = this.um("SELECT * FROM sessions WHERE token_hash=?", th); if (!s) continue;
+      const u = this.um("SELECT * FROM users WHERE id=?", s.user_id);
+      if (!u || u.status !== "active" || now - s.seen > IDLE[u.role] || now - s.created > ABS_MS) { this.run("DELETE FROM sessions WHERE token_hash=?", th); continue; }
+      if (papel && u.role !== papel) continue; // cookie antigo de outro portal: ignora, não apaga
+      if (now - s.seen > 30e3) this.run("UPDATE sessions SET seen=? WHERE token_hash=?", now, th);
+      u._sessao = th; u._cookie = nome;
+      out.push(u);
+    }
+    return out;
   }
+  async usuarioDaSessao(cookie, papel = null) { return (await this.sessoesDoCookie(cookie, papel))[0] || null; }
   async abrirSessao(u) {
     const tok = novoToken(), now = Date.now();
     this.run("DELETE FROM sessions WHERE seen < ?", now - ABS_MS);
     this.run("INSERT INTO sessions VALUES(?,?,?,?)", await sha(tok), u.id, now, now);
     this.run("UPDATE users SET last_login_at=?, failed_logins=0, locked_until=0 WHERE id=?", agora(), u.id);
-    return `${COOKIE}=${tok}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${ABS_MS / 1000}`;
+    return cookieSessao(u.role || "patient", tok, ABS_MS / 1000);
   }
   async emitirToken(userId, finalidade, horas, criador) {
     const tok = novoToken();
@@ -361,10 +376,14 @@ export class PortalDB extends DurableObject {
     if (rota === "/auth/definir-senha" && met === "POST") return this.definirSenha(b, ipc);
     if (rota === "/auth/admin-inicial" && met === "POST") return this.adminInicial(b, ipc);
 
-    const u = await this.usuarioDaSessao(request.headers.get("cookie"));
+    const papelReq = papelDaRequisicao(request, rota);
+    const pref = papelReq || papelDaRota(rota);
+    const todas = await this.sessoesDoCookie(request.headers.get("cookie"), papelReq);
+    const u = todas.find(x => x.role === pref) || todas[0] || null;
     if (rota === "/auth/logout" && met === "POST") {
       if (u) { this.run("DELETE FROM sessions WHERE token_hash=?", u._sessao); this.audit(u, "logout"); }
-      return json({ ok: true }, 200, { "set-cookie": `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0` });
+      const nome = u?._cookie || COOKIES[papelReq] || COOKIE;
+      return json({ ok: true }, 200, { "set-cookie": `${nome}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0` });
     }
     if (!u) falha("nao_autenticado", 401);
     if (rota === "/auth/eu" && met === "GET") return json(this.eu(u));
@@ -601,7 +620,7 @@ export class PortalDB extends DurableObject {
   }
   async baixar(tok, request) {
     const l = this.um("SELECT * FROM download_links WHERE token_hash=?", await sha(tok));
-    const u = await this.usuarioDaSessao(request.headers.get("cookie"));
+    const u = l ? (await this.sessoesDoCookie(request.headers.get("cookie"))).find(x => x.id === l.user_id) : null;
     const txtResp = (t, s) => new Response(t, { status: s, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
     if (!l || l.used || l.expires < Date.now() || !u || u.id !== l.user_id) return txtResp("Link expirado. Volte ao portal e abra o documento de novo.", 410);
     const doc = this.um("SELECT * FROM documents WHERE id=?", l.document_id);

@@ -17,7 +17,7 @@ async function call(quem, caminho, { metodo = "GET", dados, headers = {}, raiz =
   if (dados !== undefined) h["content-type"] = "application/json";
   const r = await fetch((raiz ? BASE : API) + caminho, { method: metodo, headers: h, body: dados !== undefined ? JSON.stringify(dados) : undefined, redirect: "manual" });
   const sc = r.headers.get("set-cookie");
-  if (sc && quem) { const m = sc.match(/__Host-corpus_s=([^;]*)/); if (m) sess[quem] = m[1] ? `__Host-corpus_s=${m[1]}` : undefined; }
+  if (sc && quem) { const m = sc.match(/(__Host-corpus_[a-z])=([^;]*)/); if (m) sess[quem] = m[2] ? `${m[1]}=${m[2]}` : undefined; }
   const tipo = r.headers.get("content-type") || "";
   return { status: r.status, body: tipo.includes("json") ? await r.json() : await r.text() };
 }
@@ -163,4 +163,18 @@ test("N05 · pré-consulta opcional pelo site (link de uso restrito) e pelo port
   assert.equal(r.status, 404, "outro paciente não alcança a consulta");
   r = await call("viviane", `/agenda/consultas/${ctx.ap_breno}`);
   assert.equal(r.status, 403, "outro profissional não lê a pré-consulta");
+});
+
+test("N06 · paciente e profissional logados no mesmo navegador não derrubam um ao outro", async () => {
+  // o mesmo navegador guarda os dois cookies (um por portal)
+  const juntos = `${sess.breno}; ${sess.eps}`;
+  assert.notEqual(sess.breno.split("=")[0], sess.eps.split("=")[0], "cookies diferentes por portal");
+  let r = await call(null, "/agenda/dados?de=2026-12-01&ate=2026-12-07", { headers: { cookie: juntos, "x-corpus-portal": "profissional" } });
+  assert.equal(r.status, 200, "Minha agenda continua abrindo");
+  r = await call(null, "/paciente/consultas", { headers: { cookie: juntos, "x-corpus-portal": "paciente" } });
+  assert.equal(r.status, 200, "Minhas consultas continua abrindo");
+  r = await call(null, "/auth/eu", { headers: { cookie: juntos, "x-corpus-portal": "paciente" } });
+  assert.equal(r.body.papel, "patient");
+  r = await call(null, "/auth/eu", { headers: { cookie: juntos, "x-corpus-portal": "profissional" } });
+  assert.equal(r.body.papel, "professional");
 });
