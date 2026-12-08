@@ -189,6 +189,20 @@ abas.forEach((t, i) => {
   });
 });
 
+// ---------- Corpo + Mente + Medida ----------
+const cmmAbas = $$(".cmm-ops [role=tab]"), cmmVis = $(".cmm-vis");
+cmmAbas.forEach((t, i) => {
+  t.addEventListener("click", () => cmmAbas.forEach(x => {
+    const on = x === t, p = $("#" + x.getAttribute("aria-controls"));
+    x.setAttribute("aria-selected", on); x.tabIndex = on ? 0 : -1; p.hidden = !on;
+    if (on && cmmVis) cmmVis.dataset.on = p.dataset.on;
+  }));
+  t.addEventListener("keydown", e => {
+    const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return;
+    e.preventDefault(); const n = cmmAbas[(i + d + cmmAbas.length) % cmmAbas.length]; n.click(); n.focus();
+  });
+});
+
 // ---------- agendamento ----------
 const st = { prof: null, serv: null, mes: null, dia: null, hora: null, dias: {}, demo: false, emprecard: false, plano: false, paciente: false };
 const passos = $$(".agd-passos li");
@@ -336,10 +350,18 @@ $("#horasGrid").addEventListener("click", e => {
   if (st.paciente) $("#agdForm [name=vinculo][value=paciente]").checked = true;
   const obs = $("#agdForm [name=observacoes]");
   obs.value = st.obsPend || "";
+  mostrarContexto();
   $("#formErro").textContent = "";
   etapa(4);
   $("#agd").scrollIntoView({ behavior: "smooth", block: "start" });
 });
+
+// observação que veio da calculadora ou do guia: aparece no resumo e segue para o profissional
+function mostrarContexto() {
+  const box = $("#agdContexto"), v = $("#agdForm [name=observacoes]").value;
+  box.hidden = !v; box.querySelector("span").textContent = v ? `Vai junto para o profissional: ${v}` : "";
+}
+$("#agdContextoX").addEventListener("click", () => { $("#agdForm [name=observacoes]").value = ""; st.obsPend = ""; mostrarContexto(); });
 
 // máscara do telefone
 $("#agdForm [name=telefone]").addEventListener("input", e => {
@@ -375,7 +397,7 @@ $("#agdForm").addEventListener("submit", async e => {
     if (!(r.headers.get("content-type") || "").includes("json")) throw new Error("sem_api");
     const d = await r.json();
     if (d.erro) { erro.textContent = ERROS[d.erro] || "Não foi possível agendar. Tente novamente."; if (d.erro === "horario_indisponivel") setTimeout(() => { etapa(3); carregarMes(); }, 1800); }
-    else { ok = true; demo = Boolean(d.demo); }
+    else { ok = true; demo = Boolean(d.demo); st.checkin = d.checkin || null; }
   } catch { ok = true; demo = true; }
   bt.disabled = false; bt.textContent = "Confirmar agendamento";
   if (ok) sucesso(dados, demo);
@@ -389,6 +411,7 @@ function sucesso(d, demo) {
   const msg = [
     `Olá, ${primeiroNome(p)}! Agendei pelo site da Clínica Corpus:`,
     ``, `*${s.nome}*`, `${quando.replace(/^./, c => c.toUpperCase())}`, `Nome: ${d.nome}`,
+    d.observacoes ? d.observacoes : "",
     d.emprecard ? "Sou beneficiário(a) Emprecard." : "", d.plano ? "Tenho plano de saúde (desconto de 50%)." : "", d.paciente ? "Já sou paciente da clínica." : "É a minha primeira vez na clínica.",
     ``, `Pode confirmar, por favor?`
   ].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
@@ -400,11 +423,33 @@ function sucesso(d, demo) {
   $("#okCal").href = "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: titulo, dates: `${z(ini)}/${z(fim)}`, location: local, details: `Dúvidas: WhatsApp ${CLINICA.whatsappExibicao}` });
   const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Clinica Corpus//PT-BR", "BEGIN:VEVENT", `UID:${Date.now()}@clinicacorpus`, `DTSTAMP:${z(new Date())}`, `DTSTART:${z(ini)}`, `DTEND:${z(fim)}`, `SUMMARY:${titulo}`, `LOCATION:${local.replace(/,/g, "\\,")}`, "BEGIN:VALARM", "TRIGGER:-PT2H", "ACTION:DISPLAY", "DESCRIPTION:Lembrete", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
   $("#okIcs").href = "data:text/calendar;charset=utf-8," + encodeURIComponent(ics);
+  prepararPreConsulta();
   etapa(5);
   passos.forEach(li => { li.classList.remove("on"); li.classList.add("feito"); });
   $("#agd").scrollIntoView({ behavior: "smooth", block: "start" });
 }
-$("#agdNovo").addEventListener("click", () => { $("#agdForm").reset(); st.emprecard = false; st.plano = false; st.paciente = false; st.servPend = null; st.obsPend = ""; filtrarProfs(null); etapa(1); });
+// pré-consulta opcional: só aparece quando a consulta foi gravada de verdade (o servidor devolve o link)
+function prepararPreConsulta() {
+  const f = $("#preCons"); f.reset(); $("#preErro").textContent = ""; $("#preOk").hidden = true;
+  f.hidden = !st.checkin;
+}
+$("#prePular").addEventListener("click", () => { $("#preCons").hidden = true; });
+$("#preCons").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target, erro = $("#preErro"), bt = $("#preEnviar");
+  const dados = { checkin: st.checkin, objetivo: f.objetivo.value.trim(), medicamentos: f.medicamentos.value.trim(), exames: f.exames.value, observacoes: f.observacoes.value.trim() };
+  if (!dados.objetivo && !dados.medicamentos && !dados.exames && !dados.observacoes) return erro.textContent = "Preencha ao menos um campo ou toque em \"Agora não\".";
+  if (!f.aceite.checked) return erro.textContent = "Marque a autorização para enviar.";
+  erro.textContent = ""; bt.disabled = true; bt.textContent = "Enviando…";
+  try {
+    const r = await fetch("api/pre-consulta", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(dados) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d.erro) erro.textContent = d.erro === "link_invalido" ? "Este agendamento não aceita mais pré-consulta. Fale com a clínica pelo WhatsApp." : "Não foi possível enviar agora. Tente de novo.";
+    else { f.hidden = true; $("#preOk").hidden = false; }
+  } catch { erro.textContent = "Sem conexão. Tente de novo."; }
+  bt.disabled = false; bt.textContent = "Enviar pré-consulta";
+});
+$("#agdNovo").addEventListener("click", () => { st.checkin = null; $("#agdForm").reset(); st.emprecard = false; st.plano = false; st.paciente = false; st.servPend = null; st.obsPend = ""; filtrarProfs(null); etapa(1); });
 
 // ---------- contadores animados ----------
 function contar(el) {

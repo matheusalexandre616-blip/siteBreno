@@ -9,6 +9,7 @@ import {
   criarConsulta, remarcar, mudarSituacao, icsConsulta, linkGoogle, linkConvite, reprocessar, rotuloTarefa
 } from "./agenda-motor.js";
 import { instante } from "../../public/clinica/js/slots.js";
+import { preConsultaPub, preConsultaFeita } from "./pre-consulta.js";
 
 const dataOk = d => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d + "T12:00:00Z"));
 const horaOk = h => typeof h === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(h);
@@ -45,7 +46,7 @@ export async function agendaApi(db, u, rota, met, b, url, origem, falha) {
       paciente_id: a.patient_id, convidado: !a.patient_id, telefone: tel || "", email: a.patient_id ? "" : (a.guest_email || ""), profissional_id: a.professional_id, profissional: p?.nome || "",
       especialidade: p?.especialidade || "", disciplina: DISC[p?.disciplina] || "", notas: a.notes || "", versao: a.version, motivoCancelamento: a.cancel_reason || "",
       remarcadaDe: a.rescheduled_from || "", pacienteFoto: a.patient_id ? db.temFoto(a.patient_id) : null,
-      atendimento: admin ? null : db.um("SELECT id, status FROM encounters WHERE appointment_id=?", a.id) };
+      atendimento: admin ? null : db.um("SELECT id, status FROM encounters WHERE appointment_id=?", a.id), preConsultaFeita: preConsultaFeita(db, a.id) };
   };
   const profPub = p => ({ id: p.id, nome: p.nome, especialidade: p.especialidade, disciplina: DISC[p.disciplina] || "", foto: p.foto, status: p.status,
     servicos: p.servicos.filter(s => db.um("SELECT active FROM services WHERE id=?", s)?.active).map(s => ({ id: s, nome: nomeServico(db, s), min: duracao(db, s), intervalo: intervalo(db, s) })) });
@@ -82,8 +83,11 @@ export async function agendaApi(db, u, rota, met, b, url, origem, falha) {
   if (mDet && met === "GET") {
     const a = consulta(mDet[1]);
     db.audit(u, "consulta_visualizada", { tipo: "appointment", id: a.id, paciente: a.patient_id });
+    // conteúdo da pré-consulta: só o profissional da consulta (a recepção vê apenas se foi preenchida)
+    const pre = admin ? null : preConsultaPub(db, a.id);
+    if (pre) db.audit(u, "pre_consulta_visualizada", { tipo: "appointment", id: a.id, paciente: a.patient_id });
     const nomeAtor = (id, role) => !id ? (role === "visitante" ? "Visitante do site" : "Sistema") : role === "professional" ? db.prof(id)?.nome : role === "patient" ? "Paciente" : role === "admin" ? "Recepção" : "Sistema";
-    return { consulta: pub(a),
+    return { consulta: pub(a), preConsulta: pre,
       historico: db.q("SELECT * FROM appointment_history WHERE appointment_id=? ORDER BY id DESC LIMIT 60", a.id).map(h => ({ em: h.at, acao: h.action, quem: nomeAtor(h.actor_id, h.actor_role), detalhe: h.detail ? JSON.parse(h.detail) : {} })),
       tarefas: db.q("SELECT id, kind, status, run_at, attempts, last_error, result FROM jobs WHERE ref_id=? ORDER BY run_at DESC LIMIT 30", a.id)
         .map(j => ({ id: j.id, tipo: j.kind, nome: rotuloTarefa(j.kind), status: j.status, quando: new Date(j.run_at).toISOString(), tentativas: j.attempts, erro: j.last_error || "", resultado: j.result ? JSON.parse(j.result) : null })),

@@ -168,7 +168,8 @@ async function postAgendar(request, env, ctx) {
     catch (e) { console.error("agenda_interna", e?.name); return json({ erro: "agenda_indisponivel" }, 502); }
     if (interno?.erro) return json({ erro: interno.erro }, interno.erro === "horario_indisponivel" ? 409 : 400);
   }
-  if (!googleOk(p, env)) return json({ ok: true, demo: !db });
+  const checkin = interno?.checkin || undefined;
+  if (!googleOk(p, env)) return json({ ok: true, demo: !db, checkin });
 
   const cal = agendaDe(p, env);
   try {
@@ -191,12 +192,22 @@ async function postAgendar(request, env, ctx) {
     }, env);
     const [y, m, d] = b.data.split("-");
     ctx.waitUntil(avisarProfissional(p, `Novo agendamento pelo site: ${s.nome} em ${d}/${m}/${y} às ${b.hora}. Paciente: ${nome}, WhatsApp ${tel}.`, env));
-    return json({ ok: true });
+    return json({ ok: true, checkin });
   } catch (e) {
     console.error(e);
     if (interno?.id) await db.cancelarDoSite(interno.id).catch(() => {});
     return json({ erro: "agenda_indisponivel" }, 502);
   }
+}
+
+// pré-consulta opcional enviada depois do agendamento, com o link devolvido em /api/agendar
+async function postPreConsulta(request, env) {
+  const db = agendaInterna(env); if (!db) return json({ erro: "indisponivel" }, 503);
+  if (!(request.headers.get("content-type") || "").includes("application/json")) return json({ erro: "json_invalido" }, 400);
+  let b; try { b = await request.json(); } catch { return json({ erro: "json_invalido" }, 400); }
+  const r = await db.preConsultaDoSite(String(b.checkin || ""), b);
+  if (r.erro) return json({ erro: r.erro }, r.erro === "limite" ? 429 : r.erro === "link_invalido" ? 403 : 400);
+  return json({ ok: true });
 }
 
 export default {
@@ -207,6 +218,7 @@ export default {
     if (rota === "/api/mes" && request.method === "GET") return getMes(url, env);
     if (rota === "/api/agendar" && request.method === "POST") return postAgendar(request, env, ctx);
     if (rota === "/api/avaliacoes" && request.method === "GET") return getAvaliacoes(env);
+    if (rota === "/api/pre-consulta" && request.method === "POST") return postPreConsulta(request, env);
     if (rota.startsWith("/api/")) return json({ erro: "nao_encontrado" }, 404);
     return env.ASSETS.fetch(request);
   }
