@@ -1,6 +1,7 @@
 // CORPUS CONNECT · Painel administrativo (indicadores, contas, agenda, permissões e auditoria; sem acesso ao conteúdo clínico)
 import { api, h, ic, foto, iniciais, dataBR, dataHoraBR, mesCurto, idade, telBR, hoje, somaDias, etqStatus, toast, msg, enviando, modal, confirmar,
   mostrarLink, campo, valores, vazio, esqueleto, exigirSessao, montarShell, cabecalho, card, kpi, protegido, trocarSenha } from "/clinica/portal/nucleo.js";
+import { configurarCalendario, telaCalendario } from "/clinica/portal/calendario.js";
 
 const ITENS = [
   { titulo: "Gestão" },
@@ -24,6 +25,7 @@ const sessao = e => { if (e.status === 401) { location.replace("/clinica/admin/l
 (async () => {
   EU = await exigirSessao("admin", "admin"); if (!EU) return;
   shell = montarShell({ ambiente: "admin", portal: "admin", eu: EU, itens: ITENS, celular: ["inicio", "pacientes", "agenda", "profissionais"], tag: "Administração", aoNavegar: abrir });
+  configurarCalendario({ shell, eu: EU, admin: true });
 })();
 
 async function abrir(id, el, args) {
@@ -196,34 +198,8 @@ function editarProf(p, d) {
   });
 }
 
-// ================================================================== AGENDA
-const FAG = { de: hoje(), dias: 7, prof: "" };
-async function agenda(el) {
-  const [{ profissionais: profs }, { consultas }] = await Promise.all([api("/admin/profissionais"), api(`/admin/agenda?de=${FAG.de}&ate=${somaDias(FAG.de, FAG.dias - 1)}&profissional=${encodeURIComponent(FAG.prof)}`)]);
-  const mudar = (st, c) => P(async () => {
-    if (st === "cancelada" && !await confirmar("Cancelar consulta?", `${c.paciente} · ${dataBR(c.data)} às ${c.hora}. Paciente e profissional são avisados no portal.`, "Cancelar consulta", true)) return;
-    await api(`/admin/agenda/${c.id}/status`, { metodo: "POST", dados: { status: st } }); toast("Consulta atualizada."); shell.ir();
-  });
-  const dias = [...new Set(consultas.map(c => c.data))];
-  el.replaceChildren(
-    cabecalho("Agenda da clínica", "Todas as consultas, de todos os profissionais. Confirme pedidos e trate reagendamentos.", h("button", { class: "bt bt-lin", onclick: P(() => disponibilidade(profs)) }, ic("relogio"), "Horários livres")),
-    h("section", { class: "card" },
-      h("div", { class: "filtros" },
-        h("button", { class: "bt bt-lin bt-icone", "aria-label": "Anterior", onclick: () => { FAG.de = somaDias(FAG.de, -FAG.dias); shell.ir(); } }, ic("seta")),
-        h("input", { type: "date", valor: FAG.de, "aria-label": "A partir de", onchange: e => { if (e.target.value) { FAG.de = e.target.value; shell.ir(); } } }),
-        h("button", { class: "bt bt-lin bt-icone", "aria-label": "Próximo", onclick: () => { FAG.de = somaDias(FAG.de, FAG.dias); shell.ir(); } }, ic("setad")),
-        h("select", { "aria-label": "Período", onchange: e => { FAG.dias = Number(e.target.value); shell.ir(); } }, [[1, "1 dia"], [7, "7 dias"], [30, "30 dias"]].map(([v, r]) => h("option", { value: v, selected: FAG.dias === v }, r))),
-        h("select", { "aria-label": "Profissional", onchange: e => { FAG.prof = e.target.value; shell.ir(); } }, h("option", { value: "" }, "Todos os profissionais"), profs.map(p => h("option", { value: p.id, selected: FAG.prof === p.id }, p.nome)))),
-      dias.length ? dias.map(d => h("div", { class: "mb" }, h("h3", { class: "rot" }, new Date(d + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })),
-        h("ul", { class: "lista" }, consultas.filter(c => c.data === d).map(c => h("li", { class: "item branco" }, h("span", { class: "hora" }, c.hora),
-          h("div", { class: "corpo" }, h("b", {}, c.paciente || "Paciente"), h("span", { class: "meta" }, h("span", {}, c.servicoNome), h("span", {}, c.profissional), c.telefone ? h("span", {}, telBR(c.telefone)) : null,
-            h("span", {}, { site: "pelo site", paciente: "pela área do paciente", profissional: "pelo profissional" }[c.origem] || ""))),
-          h("div", { class: "dir" }, etqStatus(c.status),
-            ["agendada", "reagendamento_solicitado"].includes(c.status) ? h("button", { class: "bt bt-sec bt-xs", onclick: mudar("confirmada", c) }, "Confirmar") : null,
-            ["agendada", "confirmada", "reagendamento_solicitado"].includes(c.status) ? h("button", { class: "bt bt-perigo bt-xs", onclick: mudar("cancelada", c) }, "Cancelar") : null))))))
-        : vazio("cal", "Nenhuma consulta no período")));
-  el.querySelectorAll("h3.rot").forEach(x => { x.style.margin = "6px 0 10px"; x.style.textTransform = "capitalize"; });
-}
+// ================================================================== AGENDA (Corpus Intelligence: calendario.js)
+async function agenda(el) { return telaCalendario(el); }
 async function disponibilidade(profs) {
   const res = h("div");
   const pr = h("select", { name: "p" }, profs.filter(p => p.agendaOnline).map(p => h("option", { value: p.id }, p.nome)));

@@ -100,7 +100,7 @@ export const hoje = (d = 0) => new Date(Date.now() - 3 * 3600e3 + d * 864e5).toI
 export const somaDias = (iso, n) => new Date(Date.parse(iso + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 export const tamanho = b => b > 1048576 ? (b / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
 export const numBR = v => v == null || v === "" ? "–" : String(v).replace(".", ",");
-export const STATUS = { agendada: ["Agendada", "etq"], confirmada: ["Confirmada", "etq etq-verde"], realizada: ["Realizada", "etq etq-cinza"], cancelada: ["Cancelada", "etq etq-alerta"], reagendamento_solicitado: ["Reagendamento solicitado", "etq etq-amar"] };
+export const STATUS = { agendada: ["Agendada", "etq"], aguardando_confirmacao: ["Aguardando confirmação", "etq etq-amar"], confirmada: ["Confirmada", "etq etq-verde"], chegou: ["Paciente chegou", "etq etq-roxo"], em_atendimento: ["Em atendimento", "etq etq-esc"], realizada: ["Realizada", "etq etq-cinza"], cancelada: ["Cancelada", "etq etq-alerta"], reagendamento_solicitado: ["Reagendamento", "etq etq-amar"], falta: ["Falta", "etq etq-alerta"] };
 export const etqStatus = s => h("span", { class: (STATUS[s] || [s, "etq"])[1] }, (STATUS[s] || [s])[0]);
 export const avatar = (nome, f, cls = "av") => f ? h("img", { src: foto(f), alt: "", class: cls === "av" ? "" : cls, loading: "lazy" }) : h("span", { class: cls, "aria-hidden": "true" }, iniciais(nome));
 
