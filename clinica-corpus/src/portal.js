@@ -25,6 +25,9 @@ import { ADMIN_SETUP } from "./portal-seed.js";
 import { PROVISORIO } from "./portal-provisorio.js";
 import { emailAtivo, enviarEmail } from "./portal-email.js";
 import { nutriProfissional, nutriPaciente, fotoDiario, salvarFotoDiario, icalAgenda } from "./portal-nutri.js";
+import { migrarAgenda, conflito, livres, duracao, nomeServico, criarConsulta, mudarSituacao, historico, processarFila, canaisPadrao,
+  icsConsulta, linkGoogle, assinaturaConvite, ABERTAS, SITUACOES } from "./agenda-motor.js";
+import { agendaApi } from "./agenda-api.js";
 
 export const TERMO_VERSAO = "2026-12-03";
 const COOKIE = "__Host-corpus_s";
@@ -149,6 +152,21 @@ export class PortalDB extends DurableObject {
       if (!this.cfg("aprovacao_manual", false)) this.sql.exec("UPDATE users SET status='active' WHERE role='patient' AND status='pending_approval' AND password_hash IS NOT NULL");
       this.sql.exec("INSERT INTO settings VALUES('autoaprovacao_v1', 'true')");
     }
+    // Corpus Intelligence: agenda com 9 situações, serviços, horário de atendimento, bloqueios, histórico e fila
+    migrarAgenda(this, ctx);
+  }
+
+  // --------------------------------------------------------------- fila de tarefas (alarme do Durable Object)
+  async garantirAlarme() {
+    const prox = this.um("SELECT MIN(run_at) t FROM jobs WHERE status='pendente'")?.t;
+    if (!prox) return;
+    const atual = await this.ctx.storage.getAlarm();
+    if (!atual || atual > prox) await this.ctx.storage.setAlarm(Math.max(prox, Date.now() + 500));
+  }
+  async alarm() {
+    try { await processarFila(this, canaisPadrao(this.env)); }
+    catch (e) { console.error("fila_erro", e?.name, String(e?.message || "").slice(0, 120)); }
+    await this.garantirAlarme();
   }
 
   // --------------------------------------------------------------- base
@@ -193,22 +211,27 @@ export class PortalDB extends DurableObject {
     const p = this.profPorSlug(d.profissional); if (!p || !SERVICOS[d.servico]) return { erro: "dados_invalidos" };
     const u = await this.usuarioDaSessao(cookie);
     const pac = u && u.role === "patient" ? u.id : null;
-    if (this.conflita(p.id, d.data, d.hora, SERVICOS[d.servico].min)) return { erro: "horario_indisponivel" };
-    const id = uid();
-    this.run(`INSERT INTO appointments(id,patient_id,professional_id,guest_name,guest_phone,guest_email,date,time,duration_min,service,status,notes,source,created_by,created_at)
-      VALUES(?,?,?,?,?,?,?,?,?,?,'agendada',?,'site',?,?)`, id, pac, p.id, pac ? null : d.nome, pac ? null : d.telefone, pac ? null : (d.email || null),
-      d.data, d.hora, SERVICOS[d.servico].min, d.servico, d.obs || null, pac, agora());
+    let id;
+    try { ({ id } = criarConsulta(this, u || { id: null, role: "visitante" }, { profId: p.id, pacienteId: pac, nome: d.nome, telefone: d.telefone, email: d.email || null,
+      data: d.data, hora: d.hora, servico: d.servico, notas: d.obs || null, canal: "site", publico: true })); }
+    catch (e) { if (e.codigo) return { erro: e.codigo === "dados_invalidos" ? "dados_invalidos" : "horario_indisponivel" }; throw e; }
+    await this.garantirAlarme();
     this.notificar(p.id, "Novo agendamento pelo site", `${dBR(d.data)} às ${d.hora}`, "agenda");
     if (pac) this.notificar(pac, "Consulta agendada", `${SERVICOS[d.servico].nome} com ${p.nome}`, "consultas");
     this._ip = null;
     this.audit(u || { id: null, role: "visitante" }, "agendamento_site", { tipo: "appointment", id, paciente: pac });
     return { ok: true, id };
   }
-  cancelarDoSite(id) { this.run("UPDATE appointments SET status='cancelada', notes=COALESCE(notes,'') || ' [falha ao gravar na Google Agenda]' WHERE id=? AND source='site'", id); }
-  conflita(profId, data, hora, dur, ignorar = "") {
-    const s = instante(data, hora).getTime(), e = s + dur * 60e3;
-    return this.q("SELECT id, time, duration_min FROM appointments WHERE professional_id=? AND date=? AND status<>'cancelada' AND id<>?", profId, data, ignorar)
-      .some(a => { const as = instante(data, a.time).getTime(); return s < as + a.duration_min * 60e3 && e > as; });
+  cancelarDoSite(id) {
+    const a = this.um("SELECT * FROM appointments WHERE id=? AND source='site'", id);
+    if (a && a.status !== "cancelada") mudarSituacao(this, null, a, "cancelada", { motivo: "falha ao gravar na Google Agenda" });
+  }
+  conflita(profId, data, hora, dur, ignorar = "", servico = null) { return Boolean(conflito(this, profId, data, hora, dur, servico, ignorar)); }
+  // horários livres de um mês para o site (horário de atendimento, bloqueios, intervalos e consultas do banco)
+  mesLivre(slug, servico, dias) {
+    const p = this.profPorSlug(slug); if (!p || p.status === "suspended" || !p.servicos.includes(servico)) return {};
+    const out = {}; for (const d of dias) { const l = livres(this, p.id, servico, d, { publico: true }); if (l.length) out[d] = l; }
+    return out;
   }
 
   // --------------------------------------------------------------- sessão
@@ -253,9 +276,9 @@ export class PortalDB extends DurableObject {
 
   // --------------------------------------------------------------- entrada
   async fetch(request) {
-    try { return await this.rota(request); }
+    try { const r = await this.rota(request); if (this._fila) { this._fila = false; await this.garantirAlarme(); } return r; }
     catch (e) {
-      if (e instanceof Erro) return json({ erro: e.codigo, mensagem: e.message }, e.status);
+      if (e instanceof Erro || (e?.codigo && e?.status)) return json({ erro: e.codigo, mensagem: e.message }, e.status);
       console.error("portal_erro", e?.name || "Error", String(e?.message || "").slice(0, 120).replace(/[^\w\s:.()-]/g, ""));
       return json({ erro: "interno", mensagem: "Erro inesperado. Tente de novo em instantes." }, 500);
     }
@@ -275,6 +298,14 @@ export class PortalDB extends DurableObject {
     // agenda do profissional para o Google Agenda (link privado de assinatura)
     const mIcal = rota.match(/^\/ical\/([a-f0-9]{64})\.ics$/);
     if (mIcal && met === "GET") { this.limite("ical:" + ipc, 120, 60 * 60e3); return icalAgenda(this, mIcal[1]); }
+    // convite público de uma consulta (arquivo .ics assinado, para Apple Calendar, Outlook e outros)
+    const mConv = rota.match(/^\/convite\/([0-9a-f-]{36})\/([A-Za-z0-9_-]{24})\.ics$/);
+    if (mConv && met === "GET") {
+      this.limite("convite:" + ipc, 60, 60 * 60e3);
+      const a = this.um("SELECT * FROM appointments WHERE id=?", mConv[1]);
+      if (!a || !iguais(enc.encode(await assinaturaConvite(this, a.id)), enc.encode(mConv[2]))) return new Response("Convite não encontrado.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+      return new Response(icsConsulta(this, a), { headers: { "content-type": "text/calendar; charset=utf-8", "content-disposition": "inline; filename=consulta-clinica-corpus.ics", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+    }
 
     if (met !== "GET") {
       const o = request.headers.get("origin");
@@ -327,7 +358,13 @@ export class PortalDB extends DurableObject {
     // fotos do diário alimentar
     if (mDiarioFoto && met === "GET" && (u.role === "patient" || u.role === "professional")) return fotoDiario(this, u, mDiarioFoto[1], falha);
     if (mDiarioFoto && met === "PUT" && u.role === "patient" && rota.startsWith("/paciente/")) return json(await salvarFotoDiario(this, u, mDiarioFoto[1], request, falha));
+    const mPacIcs = rota.match(/^\/paciente\/consultas\/([^/]+)\/ics$/);
+    if (mPacIcs && met === "GET" && u.role === "patient") {
+      const a = this.um("SELECT * FROM appointments WHERE id=? AND patient_id=?", mPacIcs[1], u.id); if (!a) falha("nao_encontrado", 404);
+      return new Response(icsConsulta(this, a), { headers: { "content-type": "text/calendar; charset=utf-8", "content-disposition": "attachment; filename=consulta-clinica-corpus.ics", "cache-control": "no-store" } });
+    }
     if (rota.startsWith("/paciente/")) { if (u.role !== "patient") return this.negado(u, rota); return json(await this.paciente(u, rota, met, b, url)); }
+    if (rota.startsWith("/agenda/")) { const r = await agendaApi(this, u, rota, met, b, url, origem, falha); return r instanceof Response ? r : json(r); }
     if (rota.startsWith("/prof/")) { if (u.role !== "professional") return this.negado(u, rota); return json(await this.profissional(u, rota, met, b, url, request, origem)); }
     if (rota.startsWith("/admin/")) { if (u.role !== "admin") return this.negado(u, rota); return json(await this.admin(u, rota, met, b, url, origem)); }
     falha("nao_encontrado", 404);
@@ -584,13 +621,14 @@ export class PortalDB extends DurableObject {
         objetivo: s.objective || "", alergias: s.allergies || "", medicamentos: s.medications || "", condicoes: s.conditions || "", contato_emergencia: s.emergency_contact || "",
         desde: u.created_at, exclusao_solicitada_em: p.deletion_requested_at || "", foto: this.temFoto(id) };
     };
-    const consultaPub = a => { const p = this.prof(a.professional_id); return { id: a.id, data: a.date, hora: a.time, duracao: a.duration_min, servico: SERVICOS[a.service]?.nome || a.service, status: a.status, profissional: p?.nome, especialidade: p?.especialidade, foto: p?.foto, notas: a.notes || "" }; };
+    const consultaPub = a => { const p = this.prof(a.professional_id); return { id: a.id, data: a.date, hora: a.time, duracao: a.duration_min, servico: nomeServico(this, a.service), status: a.status, situacao: SITUACOES[a.status], profissional: p?.nome, especialidade: p?.especialidade, foto: p?.foto, notas: a.notes || "",
+      google: ABERTAS.includes(a.status) ? linkGoogle(this, a) : null }; };
     const meusProfs = () => this.q("SELECT DISTINCT professional_id FROM (SELECT professional_id FROM patient_professional_relationships WHERE patient_id=? UNION SELECT professional_id FROM appointments WHERE patient_id=? AND status<>'cancelada')", id, id)
       .map(r => this.prof(r.professional_id)).filter(Boolean).map(p => ({ id: p.id, nome: p.nome, especialidade: p.especialidade, registro: p.registro, foto: p.foto, areas: p.areas,
         atendimentos: this.um("SELECT COUNT(*) n FROM encounters WHERE patient_id=? AND professional_id=? AND status='finalizado'", id, p.id).n }));
 
     if (rota === "/paciente/painel" && met === "GET") {
-      const prox = this.um("SELECT * FROM appointments WHERE patient_id=? AND status IN ('agendada','confirmada','reagendamento_solicitado') AND date>=? ORDER BY date, time LIMIT 1", id, hojeBR());
+      const prox = this.um("SELECT * FROM appointments WHERE patient_id=? AND status IN ('agendada','aguardando_confirmacao','confirmada','reagendamento_solicitado') AND date>=? ORDER BY date, time LIMIT 1", id, hojeBR());
       const ult = this.um("SELECT * FROM encounters WHERE patient_id=? AND status='finalizado' ORDER BY date DESC, time DESC LIMIT 1", id);
       const docs = this.um("SELECT COUNT(*) n FROM documents WHERE patient_id=? AND visibility='paciente' AND removed_at IS NULL", id).n;
       const resp = ult ? this.prof(ult.professional_id) : (prox ? this.prof(prox.professional_id) : null);
@@ -599,7 +637,7 @@ export class PortalDB extends DurableObject {
         responsavel: resp ? { nome: resp.nome, especialidade: resp.especialidade, foto: resp.foto, registro: resp.registro } : null,
         documentos: docs, naoLidas: this.um("SELECT COUNT(*) n FROM notifications WHERE user_id=? AND read_at IS NULL", id).n,
         agendaveis: this.q("SELECT p.user_id FROM professional_profiles p JOIN users u ON u.id=p.user_id WHERE u.status<>'suspended' ORDER BY p.rowid").map(r => this.prof(r.user_id))
-          .filter(p => p.agendaOnline).map(p => ({ slug: p.slug, nome: p.nome, especialidade: p.especialidade, foto: p.foto, servicos: p.servicos.map(s => ({ id: s, nome: SERVICOS[s].nome, min: SERVICOS[s].min })) })) };
+          .filter(p => p.agendaOnline).map(p => ({ slug: p.slug, nome: p.nome, especialidade: p.especialidade, foto: p.foto, servicos: p.servicos.filter(s => this.um("SELECT active FROM services WHERE id=?", s)?.active).map(s => ({ id: s, nome: nomeServico(this, s), min: duracao(this, s) })) })) };
     }
     if (rota === "/paciente/perfil" && met === "GET") return { perfil: perfil() };
     if (rota === "/paciente/foto/remover" && met === "POST") {
@@ -625,32 +663,34 @@ export class PortalDB extends DurableObject {
     if (rota === "/paciente/horarios" && met === "GET") {
       const p = this.profPorSlug(url.searchParams.get("profissional")), s = url.searchParams.get("servico"), data = url.searchParams.get("data") || "";
       if (!p || !p.agendaOnline || !p.servicos.includes(s) || !dataOk(data) || p.status === "suspended") falha("dados_invalidos");
-      const base = PROFISSIONAIS.find(x => x.id === p.slug);
-      return { horarios: candidatos(base, s, data).filter(h => !this.conflita(p.id, data, h, SERVICOS[s].min)) };
+      return { horarios: livres(this, p.id, s, data, { publico: true }) };
     }
     if (rota === "/paciente/consultas" && met === "POST") {
       this.limite("agp:" + id, 10, 60 * 60e3);
       const p = this.profPorSlug(b.profissional), s = b.servico, data = txt(b.data, 10), hora = txt(b.hora, 5);
       if (!p || !p.agendaOnline || !p.servicos.includes(s) || p.status === "suspended") falha("dados_invalidos");
-      if (!dataOk(data) || !candidatos(PROFISSIONAIS.find(x => x.id === p.slug), s, data).includes(hora)) falha("dados_invalidos", 400, "Horário fora da agenda.");
-      if (this.conflita(p.id, data, hora, SERVICOS[s].min)) falha("conflito", 409);
-      const aid = uid();
-      this.run("INSERT INTO appointments(id,patient_id,professional_id,date,time,duration_min,service,status,notes,source,created_by,created_at) VALUES(?,?,?,?,?,?,?,'agendada',?,'paciente',?,?)",
-        aid, id, p.id, data, hora, SERVICOS[s].min, s, txt(b.notas, 300) || null, id, agora());
+      if (!dataOk(data) || !horaOk(hora) || !livres(this, p.id, s, data, { publico: true }).includes(hora)) {
+        if (dataOk(data) && horaOk(hora) && this.conflita(p.id, data, hora, duracao(this, s), "", s)) falha("conflito", 409);
+        falha("dados_invalidos", 400, "Horário fora da agenda.");
+      }
+      const chave = typeof b.chave === "string" && /^[0-9a-f-]{36}$/.test(b.chave) ? b.chave : null;
+      const { id: aid, repetido } = criarConsulta(this, u, { profId: p.id, pacienteId: id, data, hora, servico: s, notas: txt(b.notas, 300) || null, canal: "paciente", publico: true, chave });
+      if (repetido) return { ok: true, id: aid };
       this.notificar(p.id, "Nova consulta agendada", `${dBR(data)} às ${hora}`, "agenda");
-      this.notificar(id, "Consulta agendada", `${SERVICOS[s].nome} com ${p.nome} em ${dBR(data)} às ${hora}. A clínica confirma pelo WhatsApp.`, "consultas");
+      this.notificar(id, "Consulta agendada", `${nomeServico(this, s)} com ${p.nome} em ${dBR(data)} às ${hora}. A clínica confirma pelo WhatsApp.`, "consultas");
       this.audit(u, "consulta_agendada", { tipo: "appointment", id: aid, paciente: id });
       return { ok: true, id: aid };
     }
-    const mc = rota.match(/^\/paciente\/consultas\/([^/]+)\/(cancelar|reagendar)$/);
+    const mc = rota.match(/^\/paciente\/consultas\/([^/]+)\/(cancelar|reagendar|confirmar)$/);
     if (mc && met === "POST") {
       const a = this.um("SELECT * FROM appointments WHERE id=? AND patient_id=?", mc[1], id);
       if (!a) { this.audit(u, "consulta_negada", { tipo: "appointment", id: isId(mc[1]) ? mc[1] : null, resultado: "negado" }); falha("nao_encontrado", 404); }
-      if (!["agendada", "confirmada", "reagendamento_solicitado"].includes(a.status)) falha("dados_invalidos", 400, "Esta consulta não pode mais ser alterada.");
-      const novo = mc[2] === "cancelar" ? "cancelada" : "reagendamento_solicitado";
-      this.run("UPDATE appointments SET status=?, notes=TRIM(COALESCE(notes,'') || ?), updated_at=? WHERE id=?", novo, b.motivo ? `\n[Paciente] ${txt(b.motivo, 200)}` : "", agora(), a.id);
-      this.notificar(a.professional_id, novo === "cancelada" ? "Consulta cancelada pelo paciente" : "Paciente pediu reagendamento", `${dBR(a.date)} às ${a.time}`, "agenda");
-      this.audit(u, novo === "cancelada" ? "consulta_cancelada" : "reagendamento_solicitado", { tipo: "appointment", id: a.id, paciente: id });
+      if (!ABERTAS.includes(a.status) || (mc[2] === "confirmar" && a.status === "reagendamento_solicitado")) falha("dados_invalidos", 400, "Esta consulta não pode mais ser alterada.");
+      const novo = { cancelar: "cancelada", reagendar: "reagendamento_solicitado", confirmar: "confirmada" }[mc[2]];
+      if (b.motivo) this.run("UPDATE appointments SET notes=TRIM(COALESCE(notes,'') || ?) WHERE id=?", `\n[Paciente] ${txt(b.motivo, 200)}`, a.id);
+      mudarSituacao(this, u, a, novo, { motivo: txt(b.motivo, 200) });
+      this.notificar(a.professional_id, { cancelada: "Consulta cancelada pelo paciente", reagendamento_solicitado: "Paciente pediu reagendamento", confirmada: "Paciente confirmou presença" }[novo], `${dBR(a.date)} às ${a.time}`, "agenda");
+      this.audit(u, { cancelada: "consulta_cancelada", reagendamento_solicitado: "reagendamento_solicitado", confirmada: "presenca_confirmada" }[novo], { tipo: "appointment", id: a.id, paciente: id });
       return { ok: true };
     }
     if (rota === "/paciente/historico" && met === "GET") {
@@ -749,11 +789,11 @@ export class PortalDB extends DurableObject {
       const deHoje = this.q("SELECT * FROM appointments WHERE professional_id=? AND date=? AND status<>'cancelada' ORDER BY time", u.id, hoje).map(consultaProf);
       return { profissional: eu, hoje, indicadores: {
           consultasHoje: deHoje.length,
-          proximos: this.um("SELECT COUNT(*) n FROM appointments WHERE professional_id=? AND date>? AND date<=? AND status IN ('agendada','confirmada','reagendamento_solicitado')", u.id, hoje, hojeBR(7)).n,
+          proximos: this.um("SELECT COUNT(*) n FROM appointments WHERE professional_id=? AND date>? AND date<=? AND status IN ('agendada','aguardando_confirmacao','confirmada','reagendamento_solicitado')", u.id, hoje, hojeBR(7)).n,
           pacientesAtendidos: this.um("SELECT COUNT(*) n FROM patient_professional_relationships WHERE professional_id=?", u.id).n,
           pendentes: this.um("SELECT COUNT(*) n FROM encounters WHERE professional_id=? AND status='rascunho'", u.id).n },
         agendaHoje: deHoje,
-        proximas: this.q("SELECT * FROM appointments WHERE professional_id=? AND date>? AND status IN ('agendada','confirmada','reagendamento_solicitado') ORDER BY date, time LIMIT 8", u.id, hoje).map(consultaProf),
+        proximas: this.q("SELECT * FROM appointments WHERE professional_id=? AND date>? AND status IN ('agendada','aguardando_confirmacao','confirmada','reagendamento_solicitado') ORDER BY date, time LIMIT 8", u.id, hoje).map(consultaProf),
         rascunhos: this.q("SELECT id, patient_id, date, service FROM encounters WHERE professional_id=? AND status='rascunho' ORDER BY date DESC LIMIT 10", u.id).map(e => ({ id: e.id, paciente: this.nomePaciente(e.patient_id), data: e.date, servico: SERVICOS[e.service]?.nome || e.service })),
         naoLidas: this.um("SELECT COUNT(*) n FROM notifications WHERE user_id=? AND read_at IS NULL", u.id).n };
     }
@@ -769,10 +809,8 @@ export class PortalDB extends DurableObject {
       if (b.paciente_id) this.acessoPaciente(u, b.paciente_id);
       const nome = txt(b.nome, 100), tel = txt(b.telefone, 30).replace(/\D/g, "");
       if (!b.paciente_id && (nome.length < 3 || !telOk(tel))) falha("dados_invalidos", 400, "Informe o paciente (nome e telefone).");
-      if (this.conflita(u.id, data, hora, SERVICOS[s].min)) falha("conflito", 409);
-      const aid = uid();
-      this.run("INSERT INTO appointments(id,patient_id,professional_id,guest_name,guest_phone,date,time,duration_min,service,status,notes,source,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,'confirmada',?,'profissional',?,?)",
-        aid, b.paciente_id || null, u.id, b.paciente_id ? null : nome, b.paciente_id ? null : tel, data, hora, SERVICOS[s].min, s, txt(b.notas, 300) || null, u.id, agora());
+      const { id: aid } = criarConsulta(this, u, { profId: u.id, pacienteId: b.paciente_id || null, nome, telefone: tel, data, hora, servico: s, notas: txt(b.notas, 300) || null,
+        canal: "profissional", status: "confirmada", foraDoHorario: true });
       if (b.paciente_id) this.notificar(b.paciente_id, "Consulta marcada", `${SERVICOS[s].nome} com ${eu.nome} em ${dBR(data)} às ${hora}`, "consultas");
       this.audit(u, "consulta_criada", { tipo: "appointment", id: aid, paciente: b.paciente_id || null });
       return { ok: true, id: aid };
@@ -781,9 +819,8 @@ export class PortalDB extends DurableObject {
     if (ms && met === "POST") {
       const a = this.um("SELECT * FROM appointments WHERE id=?", ms[1]);
       if (!a || a.professional_id !== u.id) { this.audit(u, "agenda_alheia_negada", { tipo: "appointment", id: a ? a.id : null, resultado: "negado" }); falha("proibido", 403); }
-      if (!["confirmada", "cancelada", "reagendamento_solicitado", "agendada"].includes(b.status)) falha("dados_invalidos", 400, "Para marcar como realizada, registre o atendimento.");
       if (a.status === "realizada") falha("dados_invalidos", 400, "Consulta já realizada.");
-      this.run("UPDATE appointments SET status=?, updated_at=? WHERE id=?", b.status, agora(), a.id);
+      mudarSituacao(this, u, a, String(b.status || ""), { motivo: txt(b.motivo, 200) });
       if (a.patient_id) this.notificar(a.patient_id, b.status === "confirmada" ? "Consulta confirmada" : b.status === "cancelada" ? "Consulta cancelada" : "Consulta atualizada", `${dBR(a.date)} às ${a.time}`, "consultas");
       this.audit(u, "consulta_status_" + b.status, { tipo: "appointment", id: a.id, paciente: a.patient_id });
       return { ok: true };
@@ -795,7 +832,7 @@ export class PortalDB extends DurableObject {
       let rows = this.q(`SELECT r.patient_id, r.status rel, r.since,
           (SELECT MAX(date) FROM encounters e WHERE e.patient_id=r.patient_id AND e.professional_id=r.professional_id) ultimo,
           (SELECT COUNT(*) FROM encounters e WHERE e.patient_id=r.patient_id AND e.professional_id=r.professional_id) total,
-          (SELECT MIN(date || ' ' || time) FROM appointments a WHERE a.patient_id=r.patient_id AND a.professional_id=r.professional_id AND a.date>=? AND a.status IN ('agendada','confirmada','reagendamento_solicitado')) proxima
+          (SELECT MIN(date || ' ' || time) FROM appointments a WHERE a.patient_id=r.patient_id AND a.professional_id=r.professional_id AND a.date>=? AND a.status IN ('agendada','aguardando_confirmacao','confirmada','reagendamento_solicitado')) proxima
         FROM patient_professional_relationships r WHERE r.professional_id=?`, hoje, u.id)
         .map(r => { const p = this.um("SELECT full_name, birth_date FROM patient_profiles WHERE user_id=?", r.patient_id), alg = this.um("SELECT allergies FROM patient_health WHERE user_id=?", r.patient_id)?.allergies;
           const ativo = r.ultimo && (Date.parse(hoje) - Date.parse(r.ultimo)) / 864e5 <= 180;
@@ -909,7 +946,11 @@ export class PortalDB extends DurableObject {
         this.run("UPDATE encounters SET status='finalizado', finalized_at=? WHERE id=?", agora(), e.id);
         if (rec.template === "nutricao" && ["peso", "altura", "gordura", "massa_magra", "cintura", "quadril"].some(k => dados[k] != null))
           this.run("INSERT INTO measurements VALUES(?,?,?,?,?,?,?,?,?,?,?)", uid(), e.patient_id, e.id, u.id, e.date, dados.peso ?? null, dados.altura ?? null, dados.gordura ?? null, dados.massa_magra ?? null, dados.cintura ?? null, dados.quadril ?? null);
-        if (e.appointment_id) this.run("UPDATE appointments SET status='realizada', updated_at=? WHERE id=?", agora(), e.appointment_id);
+        if (e.appointment_id) {
+          const ap = this.um("SELECT status FROM appointments WHERE id=?", e.appointment_id);
+          this.run("UPDATE appointments SET status='realizada', version=version+1, updated_at=?, updated_by=? WHERE id=?", agora(), u.id, e.appointment_id);
+          if (ap && ap.status !== "realizada") historico(this, u, e.appointment_id, "situacao", { de: ap.status, para: "realizada", motivo: "atendimento finalizado" });
+        }
         if (e.released_to_patient) this.notificar(e.patient_id, "Novas informações do seu atendimento", `${eu.nome} liberou orientações do atendimento de ${dBR(e.date)}.`, "historico");
         this.audit(u, "atendimento_finalizado", { tipo: "encounter", id: e.id, paciente: e.patient_id });
         return { ok: true };
@@ -1148,15 +1189,17 @@ export class PortalDB extends DurableObject {
     if (rota === "/admin/disponibilidade" && met === "GET") {
       const p = this.prof(url.searchParams.get("profissional")), data = url.searchParams.get("data");
       if (!p || !dataOk(data)) falha("dados_invalidos");
-      const base = PROFISSIONAIS.find(x => x.id === p.slug); if (!base) return { servico: "", horarios: [] };
-      const s = base.servicos[0];
-      return { servico: SERVICOS[s].nome, horarios: candidatos(base, s, data, new Date(0), { antecedenciaMinHoras: 0, diasAFrente: 99999, passoMin: 30 }).map(h => ({ hora: h, livre: !this.conflita(p.id, data, h, SERVICOS[s].min) })) };
+      const s = p.servicos[0]; if (!s) return { servico: "", horarios: [] };
+      const livresDia = livres(this, p.id, s, data, { agoraMs: 0 });
+      const todos = this.q("SELECT start_time i, end_time f FROM availability WHERE professional_id=? AND weekday=?", p.id, new Date(data + "T12:00:00Z").getUTCDay());
+      const hs = []; for (const j of todos) for (let m = +j.i.slice(0, 2) * 60 + +j.i.slice(3); m + duracao(this, s) <= +j.f.slice(0, 2) * 60 + +j.f.slice(3); m += 30) hs.push(String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"));
+      return { servico: nomeServico(this, s), horarios: hs.sort().map(h => ({ hora: h, livre: livresDia.includes(h) })) };
     }
     const mag = rota.match(/^\/admin\/agenda\/([^/]+)\/status$/);
     if (mag && met === "POST") {
       const a = this.um("SELECT * FROM appointments WHERE id=?", mag[1]); if (!a) falha("nao_encontrado", 404);
-      if (!["agendada", "confirmada", "cancelada", "reagendamento_solicitado"].includes(b.status) || a.status === "realizada") falha("dados_invalidos");
-      this.run("UPDATE appointments SET status=?, updated_at=? WHERE id=?", b.status, agora(), a.id);
+      if (a.status === "realizada") falha("dados_invalidos");
+      mudarSituacao(this, u, a, String(b.status || ""), { motivo: txt(b.motivo, 200) });
       if (a.patient_id) this.notificar(a.patient_id, b.status === "confirmada" ? "Consulta confirmada" : b.status === "cancelada" ? "Consulta cancelada pela clínica" : "Consulta atualizada", `${dBR(a.date)} às ${a.time}`, "consultas");
       this.notificar(a.professional_id, "Agenda alterada pela administração", `${dBR(a.date)} às ${a.time}: ${b.status}`, "agenda");
       this.audit(u, "admin_consulta_" + b.status, { tipo: "appointment", id: a.id, paciente: a.patient_id });

@@ -56,8 +56,10 @@ CREATE TABLE IF NOT EXISTS appointments(
   professional_id TEXT NOT NULL REFERENCES users(id),
   guest_name TEXT, guest_phone TEXT, guest_email TEXT,
   date TEXT NOT NULL, time TEXT NOT NULL, duration_min INTEGER NOT NULL, service TEXT NOT NULL,
-  status TEXT NOT NULL CHECK(status IN ('agendada','confirmada','realizada','cancelada','reagendamento_solicitado')),
-  notes TEXT, source TEXT NOT NULL, created_by TEXT, created_at TEXT NOT NULL, updated_at TEXT);
+  status TEXT NOT NULL CHECK(status IN ('agendada','aguardando_confirmacao','confirmada','chegou','em_atendimento','realizada','reagendamento_solicitado','cancelada','falta')),
+  notes TEXT, source TEXT NOT NULL, created_by TEXT, created_at TEXT NOT NULL, updated_at TEXT,
+  version INTEGER NOT NULL DEFAULT 1, idem_key TEXT UNIQUE, cancel_reason TEXT, updated_by TEXT, rescheduled_from TEXT,
+  google_event_id TEXT, google_etag TEXT);
 
 CREATE TABLE IF NOT EXISTS encounters(
   id TEXT PRIMARY KEY,
@@ -170,6 +172,39 @@ CREATE TABLE IF NOT EXISTS finance_entries(
   method TEXT NOT NULL, status TEXT NOT NULL,
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL, removed_at TEXT);
 
+-- Corpus Intelligence · agenda: serviços (duração e intervalo), horário de atendimento, bloqueios e histórico
+CREATE TABLE IF NOT EXISTS services(
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, duration_min INTEGER NOT NULL CHECK(duration_min BETWEEN 5 AND 480),
+  buffer_min INTEGER NOT NULL DEFAULT 0 CHECK(buffer_min BETWEEN 0 AND 120), active INTEGER NOT NULL DEFAULT 1, updated_at TEXT);
+
+CREATE TABLE IF NOT EXISTS availability(
+  professional_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  weekday INTEGER NOT NULL CHECK(weekday BETWEEN 0 AND 6), start_time TEXT NOT NULL, end_time TEXT NOT NULL,
+  PRIMARY KEY(professional_id, weekday, start_time));
+
+-- professional_id NULL = bloqueio da clínica inteira (feriado, reforma)
+CREATE TABLE IF NOT EXISTS schedule_blocks(
+  id TEXT PRIMARY KEY, professional_id TEXT REFERENCES users(id),
+  date TEXT NOT NULL, start_time TEXT NOT NULL, end_time TEXT NOT NULL, reason TEXT,
+  created_by TEXT, created_at TEXT NOT NULL, removed_at TEXT);
+
+CREATE TABLE IF NOT EXISTS appointment_history(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, appointment_id TEXT NOT NULL REFERENCES appointments(id),
+  at TEXT NOT NULL, actor_id TEXT, actor_role TEXT, action TEXT NOT NULL, detail TEXT);
+
+-- Fila de tarefas (lembretes, mensagens, convites, sincronização). dedupe_key impede tarefa repetida.
+CREATE TABLE IF NOT EXISTS jobs(
+  id TEXT PRIMARY KEY, kind TEXT NOT NULL, ref_id TEXT, run_at INTEGER NOT NULL,
+  status TEXT NOT NULL CHECK(status IN ('pendente','executando','concluido','falhou','cancelado','ignorado')),
+  attempts INTEGER NOT NULL DEFAULT 0, max_attempts INTEGER NOT NULL DEFAULT 5,
+  dedupe_key TEXT UNIQUE NOT NULL, payload TEXT, result TEXT, last_error TEXT,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+
+-- Registro técnico das integrações (sem dados clínicos)
+CREATE TABLE IF NOT EXISTS integration_logs(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, service TEXT NOT NULL, action TEXT NOT NULL,
+  outcome TEXT NOT NULL, ref_id TEXT, detail TEXT);
+
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS rate_limits(key TEXT PRIMARY KEY, n INTEGER NOT NULL, window INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS admin_setup(id INTEGER PRIMARY KEY CHECK(id = 1), used_at TEXT NOT NULL);
@@ -197,7 +232,12 @@ CREATE INDEX IF NOT EXISTS ix_audit_actor ON audit_logs(actor_id);
 CREATE INDEX IF NOT EXISTS ix_nut_prof ON nutrition_items(professional_id, patient_id, kind);
 CREATE INDEX IF NOT EXISTS ix_nut_pac ON nutrition_items(patient_id, released);
 CREATE INDEX IF NOT EXISTS ix_diario_pac ON food_diary(patient_id, date);
-CREATE INDEX IF NOT EXISTS ix_fin_prof ON finance_entries(professional_id, date)
+CREATE INDEX IF NOT EXISTS ix_fin_prof ON finance_entries(professional_id, date);
+CREATE INDEX IF NOT EXISTS ix_blocks ON schedule_blocks(date, professional_id);
+CREATE INDEX IF NOT EXISTS ix_hist_appt ON appointment_history(appointment_id);
+CREATE INDEX IF NOT EXISTS ix_jobs_fila ON jobs(status, run_at);
+CREATE INDEX IF NOT EXISTS ix_jobs_ref ON jobs(ref_id, status);
+CREATE INDEX IF NOT EXISTS ix_intlog ON integration_logs(service, at)
 `;
 
 // Papéis e permissões (negado por padrão: só o que está listado é permitido)
