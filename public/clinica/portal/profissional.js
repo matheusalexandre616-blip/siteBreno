@@ -6,6 +6,7 @@ import { configurarConsultorio, telaFinanceiro, telaMensagens, telaArtes, cartao
 import { configurarCalendario, telaCalendario, abrirConsulta, novaConsulta as novaConsultaCal } from "/clinica/portal/calendario.js";
 import { cardGoogleProf } from "/clinica/portal/integracoes-ui.js";
 import { abaInstrumentos } from "/clinica/portal/instrumentos-ui.js";
+import { INSTRUMENTOS, instrumentosDe } from "/clinica/portal/instrumentos.js";
 import { configurar as configurarNutri, estado as NUTRI, abaNutricao, abaDiario, editorFerramenta, telaCalculadoras, telaAlimentos, telaBiblioteca, telaRelatorios, zap } from "/clinica/portal/nutri.js";
 
 const ITENS_BASE = [
@@ -72,7 +73,7 @@ async function inicio(el) {
   el.replaceChildren(
     h("section", { class: "hero-prof" },
       h("img", { class: "hero-foto", src: foto(PROF.foto), alt: "" }),
-      h("div", { class: "hero-tx" }, h("p", { class: "tag" }, [PROF.especialidade, PROF.registro].filter(Boolean).join(" · ")),
+      h("div", { class: "hero-tx" }, h("p", { class: "tag" }, [PROF.especialidade, PROF.registro || (PROF.areas || []).filter(a => a !== PROF.especialidade).slice(0, 3).join(", ")].filter(Boolean).join(" · ")),
         h("h2", {}, `${saud}, ${primeiro(PROF.nome)}`),
         h("p", {}, ind.consultasHoje ? `Você tem ${ind.consultasHoje} consulta${ind.consultasHoje === 1 ? "" : "s"} hoje${ind.pendentes ? ` e ${ind.pendentes} registro${ind.pendentes === 1 ? "" : "s"} para finalizar` : ""}.` : ind.pendentes ? `Agenda livre hoje. ${ind.pendentes} registro${ind.pendentes === 1 ? "" : "s"} aguardando finalização.` : "Agenda livre hoje. Tudo em dia por aqui."),
         h("div", { class: "acoes" }, h("button", { class: "bt bt-pri", onclick: () => novoAtendimento() }, ic("mais"), "Registrar atendimento"),
@@ -88,6 +89,7 @@ async function inicio(el) {
       kpi("Próximos 7 dias", String(ind.proximos), "cal", "verde", "Agendadas ou confirmadas", () => location.hash = "#agenda"),
       kpi("Pacientes atendidos", String(ind.pacientesAtendidos), "users", "bege", "Com atendimento registrado", () => location.hash = "#pacientes"),
       kpi("Registros pendentes", String(ind.pendentes), "clipboard", ind.pendentes ? "amar" : "", ind.pendentes ? "Rascunhos para finalizar" : "Tudo em dia", () => location.hash = "#atendimentos")),
+    cardInstrumentos(),
     h("div", { class: "grade g-21" },
       card("Agenda de hoje", "relogio", d.agendaHoje.length ? h("ul", { class: "lista cal-dia" }, d.agendaHoje.map(c => itemConsulta(c, { destaque: c === prox }))) : vazio("cal", "Nenhuma consulta hoje", "Consultas marcadas pelo site, pela clínica ou por você aparecem aqui."),
         h("a", { class: "bt bt-ghost bt-sm", href: "#agenda" }, "Abrir agenda")),
@@ -163,6 +165,19 @@ async function pacientes(el) {
     const sub = lista.querySelector("h3.rot"); if (sub) sub.style.margin = "22px 0 10px";
   }
   await carregar();
+}
+
+// instrumentos da área de cada profissional (abrem pela ficha do paciente, aba Acompanhamento)
+function cardInstrumentos() {
+  const { meus } = instrumentosDe(PROF);
+  if (!meus.length) return null;
+  const psi = PROF.disciplina === "psicanalise";
+  return card(psi ? "Acompanhamento psicanalítico" : "Instrumentos da sua área", psi ? "cadeado" : "clipboard",
+    h("div", {}, h("div", { class: "ins-atalhos" }, meus.map(k => h("a", { class: "ins-atalho", href: "#pacientes" },
+      h("span", { class: "ins-ic" }, ic(INSTRUMENTOS[k].icone || "clipboard")), h("span", {}, h("b", {}, INSTRUMENTOS[k].nome), h("small", {}, INSTRUMENTOS[k].curto))))),
+      h("p", { class: "cx-nota" }, psi ? "Registros confidenciais: só você tem acesso. Abra pela ficha do paciente, na aba Acompanhamento psicanalítico."
+        : "Abra pela ficha do paciente, na aba Acompanhamento. Cada registro fica só com você e forma a evolução do paciente.")),
+    h("a", { class: "bt bt-ghost bt-sm", href: "#pacientes" }, "Meus pacientes"));
 }
 
 // ficha do paciente
