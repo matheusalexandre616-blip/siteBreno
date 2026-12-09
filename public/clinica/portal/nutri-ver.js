@@ -91,7 +91,7 @@ export function totaisPlano(c) {
 export function verPlano(c, opts = {}) {
   const paciente = Boolean(opts.paciente);
   const { porRefeicao, dia } = totaisPlano(c);
-  const qual = c.modo === "qualitativo";
+  const qual = c.modo === "qualitativo" || (paciente && c.kcalPaciente === false);
   const meta = c.meta || {};
   return h("div", { class: "nv" },
     c.rotina ? h("p", { class: "nv-nota" }, h("b", {}, "Rotina: "), c.rotina) : null,
@@ -263,9 +263,10 @@ export function itemDiario(x, { prof = false, aoComentar, remover } = {}) {
   return h("li", { class: "item branco diario-it" },
     x.foto ? h("button", { type: "button", class: "diario-foto", "aria-label": "Ampliar foto", onclick: () => modal(REFEICOES[x.refeicao] || "Refeição", `${dataBR(x.data)}${x.hora ? " às " + x.hora : ""}`, h("img", { class: "diario-grande", src: fotoUrl, alt: "Foto da refeição" }), { largo: true }) },
       h("img", { src: fotoUrl, alt: "", loading: "lazy" })) : h("span", { class: "ferr-ic c-bege" }, ic(x.refeicao === "outro" && !x.texto && x.agua ? "info" : "clipboard")),
-    h("div", { class: "corpo" }, h("b", {}, !x.texto && !x.foto && x.agua ? "Água" : REFEICOES[x.refeicao] || "Refeição", x.hora ? h("small", {}, " · " + x.hora) : null),
+    h("div", { class: "corpo" }, h("b", {}, !x.texto && !x.foto && !x.planoRef && x.agua ? "Água" : REFEICOES[x.refeicao] || "Refeição", x.hora ? h("small", {}, " · " + x.hora) : null),
       x.texto ? h("span", { class: "diario-tx" }, x.texto) : null,
       h("span", { class: "meta" }, x.agua ? h("span", {}, `Água: ${x.agua} ml`) : null, x.sensacao ? h("span", {}, `Como se sentiu: ${x.sensacao}`) : null),
+      x.planoRef ? h("span", { class: "etq etq-verde sem-ponto" }, "Refeição do plano concluída") : null,
       x.comentario ? h("div", { class: "adendo" }, h("small", {}, `Retorno de ${x.comentadoPor || "profissional"}`), h("div", {}, x.comentario)) : null),
     h("div", { class: "dir" },
       prof ? h("button", { class: "bt bt-lin bt-xs", onclick: aoComentar }, ic("chat"), x.comentario ? "Editar retorno" : "Comentar") : null,

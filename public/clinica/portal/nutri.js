@@ -507,7 +507,9 @@ async function edPlano(c, ctx) {
   const syncCompras = () => { st.compras = compraLiga.checked ? { dias: Math.min(31, Math.max(1, Math.round(nv(compraDias.value) || 7))) } : null; };
   compraLiga.addEventListener("change", syncCompras); compraDias.addEventListener("input", syncCompras);
   const subsLiga = h("input", { type: "checkbox", checked: st.subsAuto !== false, onchange: e => { st.subsAuto = e.target.checked; estado.sujo = true; } });
-  const blocoSubs = rec ? null : fs("Substituições automáticas", h("label", { class: "check" }, subsLiga, h("span", {}, "Mostrar ao paciente opções equivalentes de cada alimento (mesmo grupo e energia parecida)")),
+  const kcalLiga = h("input", { type: "checkbox", checked: st.kcalPaciente !== false, onchange: e => { st.kcalPaciente = e.target.checked; estado.sujo = true; } });
+  const blocoSubs = rec ? null : fs("O que o paciente vê", h("label", { class: "check" }, subsLiga, h("span", {}, "Mostrar ao paciente opções equivalentes de cada alimento (mesmo grupo e energia parecida)")),
+    h("label", { class: "check" }, kcalLiga, h("span", {}, "Mostrar calorias e macronutrientes por refeição no app do paciente")),
     h("p", { class: "rot" }, "No método por alimentos, o paciente toca no alimento e vê as trocas com as quantidades. O campo Substituições de cada refeição continua valendo para orientações suas."));
   const blocoCompras = rec ? null : fs("Lista de compras", h("div", { class: "filtros" }, h("label", { class: "check" }, compraLiga, h("span", {}, "Gerar lista de compras a partir dos alimentos do plano")), h("label", { class: "ed-data" }, h("span", {}, "Dias"), compraDias)),
     h("p", { class: "rot" }, "Disponível no método por alimentos. Aparece no PDF e na área do paciente."));
@@ -587,7 +589,7 @@ async function edPlano(c, ctx) {
     coletar: () => ({ ...structuredClone(st), peso: ctx.corpo.peso ?? null, sexo: ctx.corpo.sexo || "", idade: ctx.corpo.idade ?? null }),
     aplicar: (conteudo) => { const novo = structuredClone(conteudo || {}); Object.keys(st).forEach(k => delete st[k]); Object.assign(st, VAZIO(), novo); st.meta ||= {}; st.receitas ||= [];
       orient.value = st.orientacoes || ""; obs.value = st.obs || ""; rotina.value = st.rotina || ""; recom.value = st.recomendacoes || "";
-      compraLiga.checked = Boolean(st.compras); subsLiga.checked = st.subsAuto !== false; compraDias.value = String(st.compras?.dias || 7);
+      compraLiga.checked = Boolean(st.compras); subsLiga.checked = st.subsAuto !== false; kcalLiga.checked = st.kcalPaciente !== false; compraDias.value = String(st.compras?.dias || 7);
       marcaModo(); preencheMetas(); pintarReceitas(); pintarTudo(); }
   };
 }

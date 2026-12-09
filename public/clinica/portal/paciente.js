@@ -2,6 +2,8 @@
 import { CATEGORIAS_DOC } from "/clinica/portal/modelos.js";
 import { telaPlano, telaDiario } from "/clinica/portal/paciente-nutri.js";
 import { cardPrefsPaciente } from "/clinica/portal/integracoes-ui.js";
+import { telaHoje, telaDiarioCompras, telaEvolucao, preConsultaFluxo } from "/clinica/portal/paciente-app.js";
+import { telaChat } from "/clinica/portal/chat-ui.js";
 import { API, api, h, ic, foto, iniciais, primeiro, dataBR, dataHoraBR, dataExtenso, mesCurto, telBR, hoje, somaDias, tamanho, numBR, etqStatus, toast, msg, enviando, modal, confirmar,
   campo, senhaInput, valores, soDigitos, mascaraTel, mascaraCpf, cpfValido, vazio, grafico, exigirSessao, montarShell, cabecalho, card, abrirDocumento, protegido, trocarSenha } from "/clinica/portal/nucleo.js";
 
@@ -14,12 +16,17 @@ const ACOES = { prontuario_visualizado: "abriu a sua ficha", registro_clinico_vi
   ferramentas_visualizadas: "consultou as suas avaliações e planos", ferramenta_registrada: "registrou uma avaliação ou plano", ferramenta_atualizada: "atualizou uma avaliação ou plano",
   ferramenta_removida: "removeu um registro de avaliação ou plano", diario_comentado: "comentou o seu diário alimentar", liberacao_desfeita: "ocultou um material da sua área" };
 
+// app mobile-first: 4 abas inferiores (Hoje, Diário & Compras, Evolução, Chat) e "Mais" com todo o resto
 const ITENS = [
+  { titulo: "Meu dia a dia" },
+  { id: "hoje", rotulo: "Hoje", icone: "casa" },
+  { id: "diario", rotulo: "Diário & Compras", curto: "Diário", icone: "editar" },
+  { id: "evolucao", rotulo: "Evolução", icone: "grafico" },
+  { id: "chat", rotulo: "Chat", icone: "chat" },
   { titulo: "Minha área" },
-  { id: "inicio", rotulo: "Início", icone: "casa" },
+  { id: "inicio", rotulo: "Visão geral", icone: "hist" },
   { id: "consultas", rotulo: "Minhas consultas", curto: "Consultas", icone: "cal" },
-  { id: "plano", rotulo: "Meu plano", curto: "Plano", icone: "clipboard" },
-  { id: "diario", rotulo: "Diário alimentar", curto: "Diário", icone: "editar" },
+  { id: "plano", rotulo: "Meu plano completo", curto: "Plano", icone: "clipboard" },
   { id: "historico", rotulo: "Meu histórico", curto: "Histórico", icone: "hist" },
   { id: "documentos", rotulo: "Meus documentos", curto: "Documentos", icone: "docs" },
   { id: "profissionais", rotulo: "Meus profissionais", icone: "equipe" },
@@ -34,13 +41,20 @@ const P = fn => protegido("paciente", fn);
 
 (async () => {
   EU = await exigirSessao("patient", "paciente"); if (!EU) return;
-  shell = montarShell({ ambiente: "pac", portal: "paciente", eu: EU, itens: ITENS, celular: ["inicio", "consultas", "plano", "diario"], tag: "Área do Paciente", aoNavegar: abrir });
+  shell = montarShell({ ambiente: "pac", portal: "paciente", eu: EU, itens: ITENS, celular: ["hoje", "diario", "evolucao", "chat"], tag: "Área do Paciente", aoNavegar: abrir });
+  contarChat();
 })();
 
-async function abrir(id, el) {
-  const telas = { inicio, consultas, historico, documentos, profissionais, perfil, notificacoes, privacidade, plano: e => telaPlano(e, EU), diario: telaDiario };
+async function abrir(id, el, args = []) {
+  const ctx = { EU, shell };
+  const telas = { inicio, consultas, historico, documentos, profissionais, perfil, notificacoes, privacidade, plano: e => telaPlano(e, EU),
+    hoje: e => telaHoje(e, ctx), diario: e => telaDiarioCompras(e, args), evolucao: e => telaEvolucao(e, ctx),
+    chat: e => telaChat(e, args, { papel: "paciente", contadores: n => shell.contadores("chat", n) }) };
   await telas[id](el);
 }
+// mensagens não lidas no ícone do Chat
+async function contarChat() { try { const { naoLidas } = await api("/paciente/chat"); shell.contadores("chat", naoLidas); } catch { /* sem conexão */ } }
+setInterval(() => { if (shell && document.visibilityState === "visible" && shell.atual !== "chat") contarChat(); }, 60e3);
 
 // ------------------------------------------------------------------ início
 const ATIVAS = ["agendada", "aguardando_confirmacao", "confirmada", "reagendamento_solicitado"];
@@ -137,27 +151,7 @@ const mudarConsulta = (c, acao) => P(async () => {
 })();
 
 // pré-consulta opcional (objetivo, medicamentos, exames e observações), só para o profissional da consulta
-const EXAMES_PRE = [["sim", "Sim, vou levar"], ["nao", "Não tenho"], ["nao_sei", "Ainda não sei"]];
-const preConsulta = c => P(async () => {
-  const { preConsulta: atual } = await api(`/paciente/consultas/${c.id}/pre-consulta`);
-  const v = atual || {};
-  const obj = h("input", { maxlength: 300, value: v.objetivo || "", placeholder: "Ex.: entender meu metabolismo" });
-  const med = h("textarea", { rows: 2, maxlength: 600, placeholder: "Nome e dose, se souber" }, v.medicamentos || "");
-  const ex = h("select", {}, h("option", { value: "" }, "—"), EXAMES_PRE.map(([k, r]) => h("option", { value: k, selected: v.exames === k }, r)));
-  const obs = h("textarea", { rows: 2, maxlength: 800 }, v.observacoes || "");
-  const aceite = h("input", { type: "checkbox", checked: Boolean(atual) });
-  const erro = h("div"), bt = h("button", { class: "bt bt-pri", type: "submit" }, "Enviar pré-consulta");
-  const m = modal("Pré-consulta", `${c.servico} com ${c.profissional}, ${dataBR(c.data)} às ${c.hora}. Opcional, leva menos de 1 minuto.`, h("form", { onsubmit: async e => {
-    e.preventDefault(); msg(erro, "");
-    if (!aceite.checked) return msg(erro, "Marque a autorização para enviar.");
-    await enviando(bt, async () => {
-      try { await api(`/paciente/consultas/${c.id}/pre-consulta`, { metodo: "PUT", dados: { objetivo: obj.value, medicamentos: med.value, exames: ex.value, observacoes: obs.value } }); m.fechar(); toast("Pré-consulta enviada. Obrigado!"); }
-      catch (er) { msg(erro, er.message); }
-    });
-  } }, campo("Seu principal objetivo", obj), campo("Medicamentos ou suplementos em uso", med), campo("Vai levar exames recentes?", ex), campo("Observações", obs),
-    h("label", { class: "check" }, aceite, h("span", {}, "Autorizo o envio destas informações de saúde só para o profissional que vai me atender, para preparar a consulta.")),
-    erro, h("div", { class: "modal-acoes" }, h("button", { type: "button", class: "bt bt-lin", onclick: () => m.fechar() }, "Agora não"), bt)));
-})();
+const preConsulta = c => preConsultaFluxo(c, () => shell.ir());
 
 // ------------------------------------------------------------------ consultas
 async function consultas(el) {
