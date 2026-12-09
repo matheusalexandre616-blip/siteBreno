@@ -4,6 +4,7 @@ import { h, ic, dataBR, numBR, modal, grafico } from "/clinica/portal/nucleo.js"
 import * as C from "/clinica/portal/nutri-calc.js";
 import { ALIMENTOS } from "/clinica/portal/alimentos.js";
 import { QUESTIONARIOS, chave, pontuacao } from "/clinica/portal/questionarios.js";
+import { verResumoExames } from "/clinica/portal/exames-paciente.js";
 
 export const TIPOS = {
   avaliacao: { nome: "Avaliação antropométrica", curto: "Avaliação", icone: "balanca", cor: "azul", desc: "Peso, circunferências, dobras, bioimpedância e composição corporal." },
@@ -18,7 +19,9 @@ export const TIPOS = {
   anamnese: { nome: "Anamnese", curto: "Anamnese", icone: "clipboard", cor: "roxo", desc: "Anamnese completa com o modelo da Corpus ou os seus." },
   questionario: { nome: "Questionário", curto: "Questionários", icone: "chat", cor: "azul", desc: "Rastreamento de sintomas, padrão alimentar, sono e pré-consulta, respondidos pelo paciente." },
   gestante: { nome: "Avaliação de gestante", curto: "Gestante", icone: "coracao", cor: "roxo", desc: "IMC pré-gestacional e ganho de peso esperado por semana." },
-  infantil: { nome: "Avaliação infantil", curto: "Criança", icone: "user", cor: "verde", desc: "Peso, estatura, IMC e classificação pelas curvas da OMS." }
+  infantil: { nome: "Avaliação infantil", curto: "Criança", icone: "user", cor: "verde", desc: "Peso, estatura, IMC e classificação pelas curvas da OMS." },
+  // montado e liberado na aba "Exames" da ficha (não aparece na grade de ferramentas)
+  resumo_exames: { nome: "Resumo dos exames", curto: "Resumo dos exames", icone: "coracao", cor: "verde", desc: "Seus exames explicados em linguagem simples.", fora: true }
 };
 export const REFEICOES = { cafe: "Café da manhã", lanche_manha: "Lanche da manhã", almoco: "Almoço", lanche_tarde: "Lanche da tarde", jantar: "Jantar", ceia: "Ceia", outro: "Outro" };
 export const ROT_MEDIDAS = {
@@ -236,7 +239,7 @@ export function verInfantil(c) {
 export function verItem(tipo, c, opts) {
   return ({ avaliacao: verAvaliacao, gasto: verGasto, plano: verPlano, recordatorio: verPlano, modelo_plano: verPlano, prescricao: verPrescricao, modelo_prescricao: verPrescricao,
     pedido_exames: verPedido, exames: verExames, metas: verMetas, orientacao: verOrientacao, modelo_orientacao: verOrientacao,
-    anamnese: verAnamnese, modelo_anamnese: verAnamnese, questionario: verQuestionario, gestante: verGestante, infantil: verInfantil })[tipo]?.(c || {}, opts) || h("div");
+    anamnese: verAnamnese, modelo_anamnese: verAnamnese, questionario: verQuestionario, gestante: verGestante, infantil: verInfantil, resumo_exames: verResumoExames })[tipo]?.(c || {}, opts) || h("div");
 }
 
 // ---------- impressão (folha A4 com cabeçalho da clínica e do profissional)

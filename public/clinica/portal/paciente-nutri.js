@@ -3,7 +3,7 @@ import { api, h, ic, dataBR, numBR, hoje, somaDias, toast, msg, enviando, modal,
 import { TIPOS, REFEICOES, verItem, imprimir, itemDiario } from "/clinica/portal/nutri-ver.js";
 import { QUESTIONARIOS, chave } from "/clinica/portal/questionarios.js";
 
-const ORDEM = ["plano", "metas", "questionario", "orientacao", "prescricao", "pedido_exames", "avaliacao", "exames", "gestante", "infantil"];
+const ORDEM = ["resumo_exames", "plano", "metas", "questionario", "orientacao", "prescricao", "pedido_exames", "avaliacao", "exames", "gestante", "infantil"];
 const REACOES = [["gostei", "Gostei"], ["dificil", "Achei difícil"], ["trocaria", "Trocaria"]];
 
 export async function telaPlano(el, EU) {

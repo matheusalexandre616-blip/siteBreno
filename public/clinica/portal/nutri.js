@@ -9,7 +9,7 @@ import { TIPOS, REFEICOES, ROT_MEDIDAS, CAMPOS_AV, verItem, imprimir, totaisPlan
 import { QUESTIONARIOS, pontuacao } from "/clinica/portal/questionarios.js";
 
 export const estado = { sujo: false, salvar: null };
-const LIBERAVEIS = ["avaliacao", "plano", "prescricao", "pedido_exames", "exames", "metas", "orientacao", "questionario", "gestante", "infantil"];
+const LIBERAVEIS = ["avaliacao", "plano", "prescricao", "pedido_exames", "exames", "metas", "orientacao", "questionario", "gestante", "infantil", "resumo_exames"];
 const MODELO_DE = { plano: "modelo_plano", prescricao: "modelo_prescricao", orientacao: "modelo_orientacao", anamnese: "modelo_anamnese" };
 const TIPO_DE_MODELO = { modelo_plano: "plano", modelo_prescricao: "prescricao", modelo_orientacao: "orientacao", modelo_anamnese: "anamnese" };
 const NOME_BIB = { modelo_plano: "Modelo de plano alimentar", modelo_prescricao: "Modelo de prescrição", modelo_orientacao: "Material educativo", modelo_anamnese: "Modelo de anamnese", alimento: "Alimento próprio" };
@@ -78,15 +78,16 @@ export async function abaNutricao(area, pac) {
   PAC_ATUAL = d.perfil || pac;
   const pode = d.perfil.vinculado;
   const novo = tipo => () => { location.hash = `#pacientes/${pac.id}/ferramenta/${tipo}/novo`; };
-  const grade = h("div", { class: "ferr-grade" }, Object.entries(TIPOS).map(([k, T]) => {
+  const grade = h("div", { class: "ferr-grade" }, Object.entries(TIPOS).filter(([, T]) => !T.fora).map(([k, T]) => {
     const n = d.itens.filter(i => i.tipo === k).length;
     return h("button", { type: "button", class: "ferr-bt c-" + T.cor, disabled: !pode, onclick: novo(k) }, h("span", { class: "fi" }, ic(T.icone)), h("b", {}, T.curto), h("small", {}, n ? `${n} registro${n === 1 ? "" : "s"}` : "Criar"));
   }));
   const lista = h("div");
   const pinta = () => {
-    const grupos = Object.keys(TIPOS).map(k => [k, d.itens.filter(i => i.tipo === k)]).filter(([, l]) => l.length);
+    const grupos = Object.keys(TIPOS).filter(k => !TIPOS[k].fora).map(k => [k, d.itens.filter(i => i.tipo === k)]).filter(([, l]) => l.length);
     lista.replaceChildren(...(grupos.length ? grupos.map(([k, l]) => h("div", { class: "ferr-grupo" }, h("h4", { class: "rot" }, TIPOS[k].nome),
       k === "avaliacao" && l.length > 1 ? evolucaoAvaliacoes(l) : null,
+      k === "exames" ? h("a", { class: "bt bt-sec bt-sm mb", href: `#pacientes/${pac.id}/exames` }, ic("grafico"), "Abrir a tabela comparativa de exames") : null,
       k === "exames" && l.length > 1 ? evolucaoExames(l) : null,
       h("ul", { class: "lista" }, l.map(i => linhaItem(i, pac, d, pinta)))))
       : [vazio("clipboard", "Nenhuma ferramenta usada ainda", pode ? "Comece por uma avaliação antropométrica ou um plano alimentar." : "Registre um atendimento com este paciente para usar as ferramentas.")]));
@@ -248,6 +249,7 @@ export async function editorFerramenta(el, pid, tipo, id, { biblioteca: bib = fa
   if (pid) { const d = await api("/prof/nutri/paciente/" + encodeURIComponent(pid)); itens = d.itens; perfil = d.perfil; item = id && id !== "novo" ? itens.find(i => i.id === id) : null; if (id !== "novo" && !item) throw Object.assign(new Error("Registro não encontrado."), { status: 404 }); }
   else if (id && id !== "novo") { item = (await api("/prof/nutri/item/" + encodeURIComponent(id))).item; tipo = item.tipo; }
   const tipoVis = TIPO_DE_MODELO[tipo] || tipo;
+  if (pid && tipoVis === "resumo_exames") { location.replace(`#pacientes/${pid}/exames`); return; }
   const T = TIPOS[tipoVis]; if (!T) throw Object.assign(new Error("Ferramenta desconhecida."), { status: 404 });
   const corpo = dadosCorpo(itens, perfil);
   const anterior = ultima(itens.filter(i => i.id !== item?.id), tipoVis);
@@ -704,7 +706,7 @@ function edExames(c, ctx) {
 
 // ---------- leitura do laudo (PDF ou foto), feita no próprio aparelho
 const TIPOS_LAUDO_DOC = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
-async function lerLaudo(arquivo, { st, pid, aplicar }) {
+export async function lerLaudo(arquivo, { st, pid, aplicar }) {
   if (arquivo.size > 25 * 1048576) return toast("Arquivo muito grande (acima de 25 MB).", true);
   const etapa = h("p", { class: "laudo-etapa", role: "status" }, "Preparando a leitura…");
   const barra = h("progress", { class: "laudo-prog", max: 100, value: 0 });
