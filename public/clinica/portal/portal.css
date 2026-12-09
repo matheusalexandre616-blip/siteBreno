@@ -1381,3 +1381,21 @@ button.cx-col-cab{cursor:pointer}button.cx-col-cab:hover{background:var(--azul-c
 .ins-atalho b{display:block;font:700 14px Montserrat,system-ui,sans-serif;color:#0A1F4D}
 .ins-atalho small{font-size:12.5px;color:#56627A}
 .hero-prof~.card:has(.ins-atalhos){margin-bottom:18px}
+/* WebDiet: substituições automáticas, micronutrientes, comparativos */
+.nv-it-subs{display:block!important}
+.nv-it-subs details>summary{display:flex;justify-content:space-between;gap:12px;cursor:pointer;list-style:none}
+.nv-it-subs details>summary::-webkit-details-marker{display:none}
+.nv-trocar{display:block;font-size:12px;color:var(--azul,#1F5FD6);font-weight:600}
+.nv-it-subs details[open] .nv-trocar{opacity:.6}
+.nv-subs-auto{list-style:none;margin:8px 0 4px;padding:8px 10px;background:#EAF1FD;border-radius:10px;display:grid;gap:4px}
+.nv-subs-auto li{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;border:0!important;padding:0!important}
+.nv-micros{margin-top:16px}
+.ferr-evol-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.comp-tab td:first-child{white-space:nowrap}
+.comp-fotos{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.comp-fotos figure{margin:0;text-align:center}
+.comp-fotos .av-foto-img{aspect-ratio:3/4;border-radius:12px;background:#EAF1FD;display:grid;place-items:center;overflow:hidden}
+.comp-fotos img{width:100%;height:100%;object-fit:cover}
+.comp-fotos figcaption{font-size:13px;color:var(--tx2);margin-top:6px}
+.al-nome{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;text-decoration:underline dotted}
+@media print{.nv-trocar,.nv-subs-auto{display:none!important}}
