@@ -43,7 +43,8 @@ export async function telaPlano(el, EU) {
 }
 
 export async function telaDiario(el) {
-  const { diario } = await api("/paciente/diario");
+  const [{ diario }, lemb] = await Promise.all([api("/paciente/diario"), api("/paciente/lembretes").catch(() => null)]);
+  const metaAgua = lemb?.agua?.metaMl || 0;
   const dias = [...new Set(diario.map(x => x.data))];
   const aguaDia = dia => diario.filter(x => x.data === dia).reduce((t, x) => t + (x.agua || 0), 0);
   const recarregar = () => telaDiario(el);
@@ -52,7 +53,8 @@ export async function telaDiario(el) {
   el.replaceChildren(
     cabecalho("Diário alimentar", "Registre as suas refeições com foto e a água do dia. Os profissionais que atendem você acompanham e podem deixar um retorno.",
       h("button", { class: "bt bt-pri", onclick: () => novoRegistro(recarregar) }, ic("mais"), "Registrar refeição")),
-    h("section", { class: "card mb agua-card" }, h("div", { class: "agua-l" }, h("span", { class: "ferr-ic c-azul" }, ic("info")), h("div", {}, h("small", {}, "Água hoje"), h("b", {}, `${numBR((hojeAgua / 1000).toFixed(2).replace(/0$/, ""))} L`))),
+    h("section", { class: "card mb agua-card" }, h("div", { class: "agua-l" }, h("span", { class: "ferr-ic c-azul" }, ic("info")), h("div", {}, h("small", {}, "Água hoje"), h("b", {}, `${numBR(Math.round(hojeAgua / 100) / 10)} L${metaAgua ? ` de ${numBR(metaAgua / 1000)} L` : ""}`),
+        h("a", { class: "agua-meta", href: "#lembretes" }, metaAgua ? (hojeAgua >= metaAgua ? "Meta do dia cumprida" : "Lembretes de água") : "Definir meta e lembretes"))),
       h("div", { class: "agua-bts" }, [200, 300, 500].map(ml => h("button", { class: "bt bt-sec bt-sm", onclick: async ev => { try { await enviando(ev.currentTarget, () => api("/paciente/diario", { metodo: "POST", dados: { data: hoje(), hora: horaAgora(), refeicao: "outro", agua: ml } })); toast(`+${ml} ml registrados.`); recarregar(); } catch (e) { toast(e.message, true); } } }, `+${ml} ml`)))),
     dias.length ? dias.map(dia => h("div", { class: "diario-dia" }, h("h4", { class: "rot" }, `${dia === hoje() ? "Hoje" : dataBR(dia)}${aguaDia(dia) ? ` · água ${numBR(aguaDia(dia))} ml` : ""}`),
       h("ul", { class: "lista" }, diario.filter(x => x.data === dia).map(x => itemDiario(x, { remover: remover(x) })))))

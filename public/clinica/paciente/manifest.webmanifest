@@ -1,0 +1,16 @@
+{
+  "name": "Clínica Corpus · Área do Paciente",
+  "short_name": "Corpus",
+  "description": "Plano alimentar, diário, consultas e lembretes da Clínica Corpus.",
+  "lang": "pt-BR",
+  "id": "/clinica/paciente/",
+  "start_url": "/clinica/paciente/dashboard/",
+  "scope": "/clinica/paciente/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0A1F4D",
+  "icons": [
+    { "src": "/clinica/img/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/clinica/img/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
