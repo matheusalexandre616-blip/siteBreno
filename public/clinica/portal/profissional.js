@@ -41,12 +41,15 @@ const etqAtend = s => s === "rascunho" ? h("span", { class: "etq etq-amar" }, "R
 
 addEventListener("beforeunload", e => { if (sujo || NUTRI.sujo) { e.preventDefault(); e.returnValue = ""; } });
 const ehNutri = () => PROF.disciplina !== "psicanalise";
+// ferramentas de nutrição liberadas para todos os profissionais (pedido do usuário em 09/12/2026).
+// Elas ficam isoladas por profissional no servidor e não alcançam o acompanhamento psicanalítico.
+const temFerramentasNutri = () => true;
 
 (async () => {
   EU = await exigirSessao("professional", "profissional"); if (!EU) return;
   PROF = EU.profissional;
   configurarNutri(PROF, P); configurarConsultorio(PROF);
-  const ITENS = ITENS_BASE.filter(i => !i.nutri || ehNutri());
+  const ITENS = ITENS_BASE.filter(i => !i.nutri || temFerramentasNutri());
   shell = montarShell({ ambiente: "prof", portal: "profissional", eu: EU, itens: ITENS, celular: ["inicio", "agenda", "pacientes", "atendimentos"],
     tag: "Área do Profissional", aoNavegar: abrir });
   configurarCalendario({ shell, eu: EU, admin: false, aoRegistrar: registrarDaConsulta });
@@ -186,7 +189,7 @@ async function ficha(el, id, abaInicial) {
   const p = d.paciente, s = d.saude;
   const meta = [idade(p.nascimento) && `${idade(p.nascimento)} (${dataBR(p.nascimento)})`, telBR(p.telefone), p.email, `Código ${p.codigo}`].filter(Boolean);
   const acesso = p.semConta ? h("span", { class: "etq etq-cinza" }, "Sem acesso ao portal") : p.temAcesso ? h("span", { class: "etq etq-verde" }, "Usa o portal") : h("span", { class: "etq etq-amar" }, "Conta pendente");
-  const abas = [["atend", "Atendimentos", d.atendimentos.length], ["acomp", ehNutri() ? "Acompanhamento" : "Acompanhamento psicanalítico", null], ...(ehNutri() ? [["nutricao", "Nutrição", null], ["diario", "Diário alimentar", null]] : []), ["evol", "Evolução", d.medidas.length], ["cons", "Consultas", d.consultas.length], ["docs", "Documentos", d.documentos.length]];
+  const abas = [["atend", "Atendimentos", d.atendimentos.length], ["acomp", ehNutri() ? "Acompanhamento" : "Acompanhamento psicanalítico", null], ...(temFerramentasNutri() ? [["nutricao", "Nutrição", null], ["diario", "Diário alimentar", null]] : []), ["evol", "Evolução", d.medidas.length], ["cons", "Consultas", d.consultas.length], ["docs", "Documentos", d.documentos.length]];
   if (d.compartilhados.length) abas.push(["comp", "Compartilhados comigo", d.compartilhados.length]);
   const area = h("div");
   const barra = h("div", { class: "abas", role: "tablist" }, abas.map(([k, r, n]) => h("button", { role: "tab", "aria-selected": "false", dados: { aba: k }, onclick: () => aba(k) }, n == null ? r : `${r} (${n})`)));
