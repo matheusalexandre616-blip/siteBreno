@@ -1399,3 +1399,25 @@ button.cx-col-cab{cursor:pointer}button.cx-col-cab:hover{background:var(--azul-c
 .comp-fotos figcaption{font-size:13px;color:var(--tx2);margin-top:6px}
 .al-nome{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;text-decoration:underline dotted}
 @media print{.nv-trocar,.nv-subs-auto{display:none!important}}
+/* V2: lembretes de refeição e água */
+.lb-aparelho{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.lb-aparelho>div:first-child{display:grid;gap:2px}
+.lb-bts{display:flex;gap:8px;flex-wrap:wrap}
+.lb-passos ol{margin:8px 0 8px 20px;padding:0;display:grid;gap:4px}
+.lb-refs{display:grid;gap:8px;margin-top:10px}
+.lb-ref{display:grid;grid-template-columns:auto 1fr 110px auto;gap:8px;align-items:center}
+.lb-ref input[type=time],.lb-ref input:not([type]){min-width:0}
+.lb-sw{position:relative;display:inline-flex;width:44px;height:26px;flex:none}
+.lb-sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
+.lb-sw i{width:100%;height:100%;border-radius:20px;background:var(--azul-cl2);transition:.2s}
+.lb-sw i::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(10,31,77,.3);transition:.2s}
+.lb-sw input:checked+i{background:var(--azul)}
+.lb-sw input:checked+i::after{transform:translateX(18px)}
+.lb-sw input:focus-visible+i{outline:2px solid var(--azul2);outline-offset:2px}
+.lb-linha{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-weight:600}
+.lb-agua{display:grid;gap:8px;margin-top:6px;justify-items:start}
+.lb-agua-barra{width:100%;height:10px;border-radius:10px;background:var(--azul-cl);overflow:hidden}
+.lb-agua-barra i{display:block;height:100%;background:linear-gradient(90deg,var(--azul2),var(--azul));border-radius:10px}
+.lb-acoes{display:flex;justify-content:flex-end}
+.agua-meta{display:block;font-size:12.5px;font-weight:600}
+@media (max-width:560px){.lb-ref{grid-template-columns:auto 1fr 96px auto}.lb-acoes .bt{width:100%;justify-content:center}}

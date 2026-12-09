@@ -31,6 +31,7 @@ import { agendaApi } from "./agenda-api.js";
 import { instrumentosApi } from "./instrumentos.js";
 import { validarPreConsulta, abrirPreConsulta, gravarPreConsulta, preConsultaPub } from "./pre-consulta.js";
 import { canais, rotinas, proximaRotina, integracoesApi, webhookWhatsApp, googleRetornoOAuth } from "./integracoes.js";
+import { migrarLembretes, lembretesApi, apagarLembretes, proximoLembrete, enviarLembretes } from "./lembretes.js";
 
 export const TERMO_VERSAO = "2026-12-03";
 const COOKIE = "__Host-corpus_s"; // cookie antigo (uma sessão para todos os portais), aceito até expirar
@@ -165,12 +166,14 @@ export class PortalDB extends DurableObject {
     }
     // Corpus Intelligence: agenda com 9 situações, serviços, horário de atendimento, bloqueios, histórico e fila
     migrarAgenda(this, ctx);
+    // V2: lembretes de refeição e água por notificação no celular
+    migrarLembretes(this);
   }
 
   // --------------------------------------------------------------- fila de tarefas (alarme do Durable Object)
   async garantirAlarme() {
     const tarefa = this.um("SELECT MIN(run_at) t FROM jobs WHERE status='pendente'")?.t, rotina = proximaRotina(this, this.env);
-    const prox = Math.min(tarefa || Infinity, rotina ?? Infinity);
+    const prox = Math.min(tarefa || Infinity, rotina ?? Infinity, proximoLembrete(this) ?? Infinity);
     if (!Number.isFinite(prox)) return;
     const atual = await this.ctx.storage.getAlarm();
     if (!atual || atual > prox) await this.ctx.storage.setAlarm(Math.max(prox, Date.now() + 500));
@@ -180,6 +183,8 @@ export class PortalDB extends DurableObject {
     catch (e) { console.error("fila_erro", e?.name, String(e?.message || "").slice(0, 120)); }
     try { await rotinas(this, this.env); }
     catch (e) { console.error("rotina_erro", e?.name, String(e?.message || "").slice(0, 120)); }
+    try { await enviarLembretes(this, this.env); }
+    catch (e) { console.error("lembretes_erro", e?.name, String(e?.message || "").slice(0, 120)); }
     await this.garantirAlarme();
   }
 
@@ -415,6 +420,11 @@ export class PortalDB extends DurableObject {
       const v = validarPreConsulta(b); if (v.erro) falha("dados_invalidos", 400, "Preencha ao menos um campo.");
       gravarPreConsulta(this, u, a, v.d, "paciente");
       return json({ ok: true });
+    }
+    if (rota.startsWith("/paciente/lembretes") || rota.startsWith("/paciente/push/")) {
+      if (u.role !== "patient") return this.negado(u, rota);
+      const r = await lembretesApi(this, this.env, u, rota, met, b, falha); if (r) { if (this._fila) { this._fila = false; await this.garantirAlarme(); } return json(r); }
+      falha("nao_encontrado", 404);
     }
     if (rota.startsWith("/paciente/")) { if (u.role !== "patient") return this.negado(u, rota); return json(await this.paciente(u, rota, met, b, url)); }
     if (rota.startsWith("/agenda/")) { const r = await agendaApi(this, u, rota, met, b, url, origem, falha); return r instanceof Response ? r : json(r); }
@@ -776,6 +786,7 @@ export class PortalDB extends DurableObject {
     }
     if (rota === "/paciente/exclusao" && met === "POST") {
       this.run("UPDATE patient_profiles SET deletion_requested_at=? WHERE user_id=?", agora(), id);
+      apagarLembretes(this, id);
       for (const a of this.admins()) this.notificar(a.id, "Pedido de exclusão de dados (LGPD)", this.nomePaciente(id), "pacientes");
       this.audit(u, "exclusao_solicitada", { tipo: "user", id, paciente: id });
       return { ok: true };
@@ -1155,7 +1166,7 @@ export class PortalDB extends DurableObject {
         if (b.acao === "reativar" && r.status !== "suspended") falha("dados_invalidos", 400, "Esta conta não está suspensa.");
         if (b.acao === "reativar" && !this.um("SELECT password_hash FROM users WHERE id=?", r.user_id).password_hash) falha("dados_invalidos", 400, "Paciente sem conta online: gere um convite de primeiro acesso.");
         this.run("UPDATE users SET status=? WHERE id=?", novo, r.user_id);
-        if (novo === "suspended") this.run("DELETE FROM sessions WHERE user_id=?", r.user_id);
+        if (novo === "suspended") { this.run("DELETE FROM sessions WHERE user_id=?", r.user_id); apagarLembretes(this, r.user_id); }
         if (b.acao === "aprovar") this.notificar(r.user_id, "Cadastro aprovado", "Bem-vindo(a) à Área do Paciente da Clínica Corpus.", "inicio");
         this.audit(u, "paciente_" + b.acao, { tipo: "user", id: r.user_id, paciente: r.user_id });
         return { ok: true };
