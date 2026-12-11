@@ -229,6 +229,9 @@ export async function abaExames(area, pac, { demo = false, prof = null } = {}) {
       const dados = { tipo: "resumo_exames", titulo: "Resumo dos seus exames", data: ultData > hoje() ? hoje() : ultData, conteudo: conteudo(), liberar };
       if (D.resumoItem) await api(`/prof/nutri/item/${D.resumoItem.id}`, { metodo: "PUT", dados });
       else { const r = await api(`/prof/nutri/paciente/${encodeURIComponent(pac.id)}`, { metodo: "POST", dados }); D.resumoItem = { id: r.id }; }
+      // resumo liberado fecha os pedidos que já tinham resultados lançados
+      if (liberar) { try { const { pedidos } = await api(`/prof/exames/paciente/${encodeURIComponent(pac.id)}`);
+        for (const p of pedidos.filter(p => p.fluxo.status === "resultados")) await api(`/prof/exames/${p.id}/etapa`, { metodo: "POST", dados: { status: "concluido", nota: "resumo liberado ao paciente" } }); } catch {} }
       toast(liberar ? "Resumo liberado. O paciente recebe um aviso na área dele." : liberado ? "Resumo ocultado do paciente." : "Resumo salvo. Só você vê.");
       recarregar();
     }
@@ -325,6 +328,7 @@ export async function abaExames(area, pac, { demo = false, prof = null } = {}) {
     chips,
     h("div", { class: "exl-leg" }, badge("otimo"), h("small", {}, "dentro da meta clínica"), badge("subotimo"), h("small", {}, "na faixa do laboratório, fora da meta"), badge("alterado"), h("small", {}, "fora da faixa do laboratório")),
     tab, resumo));
+  if (sessionStorage.getItem("corpus_ir_resumo")) { sessionStorage.removeItem("corpus_ir_resumo"); setTimeout(() => area.querySelector(".exl-resumo")?.scrollIntoView({ behavior: "smooth", block: "start" }), 300); }
   pintar();
 }
 
