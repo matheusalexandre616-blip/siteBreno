@@ -7,16 +7,20 @@
 // grava quem tem vínculo (atendimento registrado) ou consulta marcada. O paciente só vê o que foi
 // liberado a ele. Toda operação fica na auditoria.
 // ============================================================================
+import { fotoIaDisponivel } from "./foto-ia.js";
+import { resultadosDoPedido } from "./exames-fluxo.js";
 
 // tipos por paciente e tipos de biblioteca (sem paciente)
 export const TIPOS_PACIENTE = {
   avaliacao: "Avaliação antropométrica", gasto: "Gasto energético", plano: "Plano alimentar", recordatorio: "Recordatório alimentar",
-  prescricao: "Prescrição de suplementos", pedido_exames: "Pedido de exames", exames: "Resultados de exames", metas: "Metas", orientacao: "Orientações",
-  anamnese: "Anamnese", questionario: "Questionário", gestante: "Avaliação de gestante", infantil: "Avaliação infantil"
+  prescricao: "Prescrição de suplementos", manipulado: "Prescrição de manipulados", pedido_exames: "Pedido de exames", exames: "Resultados de exames", metas: "Metas", orientacao: "Orientações",
+  anamnese: "Anamnese", questionario: "Questionário", gestante: "Avaliação de gestante", infantil: "Avaliação infantil",
+  // painel de exames: metas clínicas e observações por biomarcador (só do profissional) e resumo em linguagem simples (liberável)
+  biomarcadores: "Metas e observações de exames", resumo_exames: "Resumo dos exames"
 };
-export const TIPOS_BIBLIOTECA = { modelo_plano: "Modelo de plano alimentar", modelo_prescricao: "Modelo de prescrição", modelo_orientacao: "Material educativo", modelo_anamnese: "Modelo de anamnese", alimento: "Alimento próprio" };
+export const TIPOS_BIBLIOTECA = { modelo_plano: "Modelo de plano alimentar", modelo_prescricao: "Modelo de prescrição", modelo_orientacao: "Material educativo", modelo_anamnese: "Modelo de anamnese", alimento: "Alimento próprio", medida: "Medida caseira", equivalentes: "Tabela de equivalentes" };
 // o que pode ser liberado ao paciente
-const LIBERAVEIS = ["avaliacao", "plano", "prescricao", "pedido_exames", "exames", "metas", "orientacao", "questionario", "gestante", "infantil"];
+const LIBERAVEIS = ["avaliacao", "plano", "prescricao", "manipulado", "pedido_exames", "exames", "metas", "orientacao", "questionario", "gestante", "infantil", "resumo_exames"];
 const DADOS_MAX = 50000;
 const DIARIO_FOTO_MAX = 600 * 1024;
 const REFEICOES = ["cafe", "lanche_manha", "almoco", "lanche_tarde", "jantar", "ceia", "outro"];
@@ -71,6 +75,7 @@ export async function nutriProfissional(db, u, rota, met, b, url, falha) {
       const id = crypto.randomUUID(), libera = Boolean(b.liberar) && LIBERAVEIS.includes(v.kind);
       db.run("INSERT INTO nutrition_items(id,patient_id,professional_id,kind,title,data,date,released,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)", id, pac, u.id, v.kind, v.titulo, v.json, v.data, libera ? 1 : 0, agora(), agora());
       db.audit(u, "ferramenta_registrada", { tipo: v.kind, id, paciente: pac });
+      if (v.kind === "exames") resultadosDoPedido(db, u, JSON.parse(v.json).pedidoId);
       if (libera) avisarPaciente(db, u, pac, v.kind, v.titulo);
       return { ok: true, id };
     }
@@ -91,6 +96,7 @@ export async function nutriProfissional(db, u, rota, met, b, url, falha) {
       const libera = r.patient_id && LIBERAVEIS.includes(r.kind) ? (b.liberar === undefined ? r.released : b.liberar ? 1 : 0) : 0;
       db.run("UPDATE nutrition_items SET title=?, date=?, data=?, released=?, updated_at=? WHERE id=?", v.titulo, v.data, v.json, libera, agora(), r.id);
       db.audit(u, "ferramenta_atualizada", { tipo: r.kind, id: r.id, paciente: r.patient_id });
+      if (r.kind === "exames") resultadosDoPedido(db, u, novo.pedidoId);
       if (libera && !r.released) avisarPaciente(db, u, r.patient_id, r.kind, v.titulo);
       return { ok: true };
     }
@@ -123,11 +129,23 @@ export async function nutriProfissional(db, u, rota, met, b, url, falha) {
     return { itens: db.q("SELECT * FROM nutrition_items WHERE professional_id=? AND patient_id IS NULL AND removed_at IS NULL ORDER BY kind, title", u.id).map(r => itemPub(r)) };
   if (rota === "/prof/biblioteca" && met === "POST") {
     const v = validarItem(b, TIPOS_BIBLIOTECA, falha);
-    if (db.um("SELECT COUNT(*) n FROM nutrition_items WHERE professional_id=? AND patient_id IS NULL AND removed_at IS NULL", u.id).n >= 1500) falha("dados_invalidos", 400, "Biblioteca cheia. Remova itens antigos.");
+    if (db.um("SELECT COUNT(*) n FROM nutrition_items WHERE professional_id=? AND patient_id IS NULL AND removed_at IS NULL", u.id).n >= 6000) falha("dados_invalidos", 400, "Biblioteca cheia. Remova itens antigos.");
     const id = crypto.randomUUID();
     db.run("INSERT INTO nutrition_items(id,patient_id,professional_id,kind,title,data,date,released,created_at,updated_at) VALUES(?,NULL,?,?,?,?,?,0,?,?)", id, u.id, v.kind, v.titulo, v.json, v.data, agora(), agora());
     db.audit(u, "biblioteca_item_criado", { tipo: v.kind, id });
     return { ok: true, id };
+  }
+  // importação em lote de planilha (alimentos e medidas caseiras), até 400 por chamada
+  if (rota === "/prof/biblioteca/lote" && met === "POST") {
+    const itens = Array.isArray(b.itens) ? b.itens : [];
+    if (!itens.length || itens.length > 400) falha("dados_invalidos", 400, "Envie de 1 a 400 itens por vez.");
+    const vs = itens.map(it => { if (!["alimento", "medida"].includes(String(it?.tipo))) falha("dados_invalidos", 400, "Só alimentos e medidas podem ser importados em lote."); return validarItem(it, TIPOS_BIBLIOTECA, falha); });
+    const n = db.um("SELECT COUNT(*) n FROM nutrition_items WHERE professional_id=? AND patient_id IS NULL AND removed_at IS NULL", u.id).n;
+    if (n + vs.length > 6000) falha("dados_invalidos", 400, "Biblioteca cheia (limite de 6.000 itens). Remova itens antigos.");
+    const t = agora();
+    for (const v of vs) db.run("INSERT INTO nutrition_items(id,patient_id,professional_id,kind,title,data,date,released,created_at,updated_at) VALUES(?,NULL,?,?,?,?,?,0,?,?)", crypto.randomUUID(), u.id, v.kind, v.titulo, v.json, v.data, t, t);
+    db.audit(u, "biblioteca_importada", { tipo: "lote", id: null });
+    return { ok: true, criados: vs.length };
   }
   // diário alimentar: retorno do profissional
   const md = rota.match(/^\/prof\/diario\/([^/]+)\/comentario$/);
@@ -256,9 +274,27 @@ function avisarPaciente(db, u, pac, kind, titulo) {
   db.notificar(pac, `Novo: ${TIPOS_PACIENTE[kind] || "material"}`, `${titulo} · ${db.prof(u.id)?.nome || ""}`, "plano");
 }
 function diarioDoPaciente(db, pac, dias) {
-  return db.q("SELECT id, date, time, meal, text, water_ml, feeling, photo_mime, comment, comment_by, commented_at, created_at, plan_ref FROM food_diary WHERE patient_id=? AND date>=? ORDER BY date DESC, time DESC, created_at DESC LIMIT 300", pac, hojeBR(-dias))
-    .map(d => ({ id: d.id, data: d.date, hora: d.time, refeicao: d.meal, texto: d.text || "", agua: d.water_ml, sensacao: d.feeling || "", foto: Boolean(d.photo_mime),
+  return db.q("SELECT id, date, time, meal, text, water_ml, feeling, photo_mime, items, steps, comment, comment_by, commented_at, created_at, plan_ref FROM food_diary WHERE patient_id=? AND date>=? ORDER BY date DESC, time DESC, created_at DESC LIMIT 300", pac, hojeBR(-dias))
+    .map(d => ({ id: d.id, data: d.date, hora: d.time, refeicao: d.meal, texto: d.text || "", agua: d.water_ml, sensacao: d.feeling || "", foto: Boolean(d.photo_mime), itens: lerItensDiario(d.items), passos: d.steps ?? null,
       comentario: d.comment || "", comentadoPor: d.comment_by ? db.prof(d.comment_by)?.nome || "" : "", comentadoEm: d.commented_at, em: d.created_at, planoRef: d.plan_ref || null }));
+}
+
+// alimentos do diário (vindos da tabela, do plano ou da foto analisada): só números e textos curtos
+const NUTRI_DIARIO = ["kcal", "cho", "ptn", "lip", "fib"];
+function lerItensDiario(j) { try { const l = JSON.parse(j || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } }
+export function limparItensDiario(lista, falha) {
+  if (lista == null) return [];
+  if (!Array.isArray(lista) || lista.length > 30) falha("dados_invalidos", 400, "Lista de alimentos inválida (máximo 30).");
+  return lista.map(i => {
+    const g = Number(i?.g);
+    if (!txt(i?.nome, 80) || !(g > 0 && g <= 3000)) falha("dados_invalidos", 400, "Cada alimento precisa de nome e quantidade em gramas (até 3 kg).");
+    const o = { nome: txt(i.nome, 80), g: Math.round(g * 10) / 10 };
+    if (i.aid) o.aid = txt(i.aid, 60);
+    if (i.med) o.med = txt(i.med, 60);
+    if (["tabela", "plano", "foto"].includes(i.origem)) o.origem = i.origem;
+    for (const k of NUTRI_DIARIO) { const v = Number(i[k]); if (i[k] != null && i[k] !== "" && Number.isFinite(v) && v >= 0 && v <= 10000) o[k] = Math.round(v * 10) / 10; }
+    return o;
+  });
 }
 
 // foto do diário: o próprio paciente ou profissional com acesso a ele
@@ -295,7 +331,7 @@ export function nutriPaciente(db, u, rota, met, b, falha) {
       .map(r => { const p = db.prof(r.professional_id); return itemPub(r, { profissional: p?.nome || "", registro: p?.registro || "", especialidade: p?.especialidade || "" }); });
     return { itens };
   }
-  if (rota === "/paciente/diario" && met === "GET") return { diario: diarioDoPaciente(db, id, 120) };
+  if (rota === "/paciente/diario" && met === "GET") return { diario: diarioDoPaciente(db, id, 120), fotoIA: fotoIaDisponivel(db, db.env || {}) };
   // interações do paciente em itens liberados: responder questionário, check-in de meta, reação a refeição
   const mx = rota.match(/^\/paciente\/plano\/([^/]+)\/(responder|checkin|reagir)$/);
   if (mx && met === "POST") {
@@ -345,11 +381,25 @@ export function nutriPaciente(db, u, rota, met, b, falha) {
       if (!pl || Number(m[2]) >= (JSON.parse(pl.data).refeicoes || []).length) falha("dados_invalidos", 400, "Refeição do plano não encontrada.");
       planoRef = `${m[1]}:${Number(m[2])}`;
     }
-    if (!texto && !agua && !b.temFoto && !planoRef) falha("dados_invalidos", 400, "Descreva o que comeu, adicione uma foto ou registre a água.");
+    const itens = limparItensDiario(b.itens, falha);
+    const passos = b.passos === "" || b.passos == null ? null : Math.round(Number(b.passos));
+    if (passos != null && !(passos >= 0 && passos <= 100000)) falha("dados_invalidos", 400, "Número de passos inválido.");
+    if (!texto && !agua && !b.temFoto && !itens.length && passos == null && !planoRef) falha("dados_invalidos", 400, "Descreva o que comeu, adicione uma foto ou registre a água.");
     const did = crypto.randomUUID();
-    db.run("INSERT INTO food_diary(id,patient_id,date,time,meal,text,water_ml,feeling,plan_ref,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)", did, id, data, hora, ref, texto || null, agua, txt(b.sensacao, 40) || null, planoRef, agora());
+    db.run("INSERT INTO food_diary(id,patient_id,date,time,meal,text,water_ml,feeling,items,steps,plan_ref,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", did, id, data, hora, ref, texto || null, agua, txt(b.sensacao, 40) || null, itens.length ? JSON.stringify(itens) : null, passos, planoRef, agora());
     db.audit(u, "diario_registrado", { tipo: "food_diary", id: did, paciente: id });
     return { ok: true, id: did };
+  }
+  // alimentos de um registro já salvo (ex.: depois de conferir a análise da foto)
+  const mi = rota.match(/^\/paciente\/diario\/([^/]+)\/itens$/);
+  if (mi && met === "POST") {
+    const d = isId(mi[1]) ? db.um("SELECT id FROM food_diary WHERE id=? AND patient_id=?", mi[1], id) : null;
+    if (!d) falha("nao_encontrado", 404);
+    db.limite("diario:" + id, 80, 24 * 3600e3);
+    const itens = limparItensDiario(b.itens, falha);
+    db.run("UPDATE food_diary SET items=? WHERE id=?", itens.length ? JSON.stringify(itens) : null, d.id);
+    db.audit(u, "diario_itens", { tipo: "food_diary", id: d.id, paciente: id });
+    return { ok: true };
   }
   const mr = rota.match(/^\/paciente\/diario\/([^/]+)\/remover$/);
   if (mr && met === "POST") {

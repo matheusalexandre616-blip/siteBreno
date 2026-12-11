@@ -1,0 +1,96 @@
+// Corpus Connect · Central de exames: pedido → coleta → laudo do paciente → análise → resultados → concluído.
+// LOCAL. Rode depois de portal.test.mjs (mesmo TESTE_R), com o wrangler dev ligado.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+const BASE = process.env.BASE || "http://127.0.0.1:8787";
+const API = BASE + "/clinica/api/portal";
+if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(BASE)) throw new Error("Testes só rodam em ambiente local.");
+const R = process.env.TESTE_R || "demo";
+const sess = {};
+async function call(quem, caminho, { metodo = "GET", dados, corpo, tipo } = {}) {
+  const h = {};
+  if (sess[quem]) h.cookie = sess[quem];
+  if (metodo !== "GET") h["x-corpus"] = "1";
+  if (dados !== undefined) h["content-type"] = "application/json";
+  if (tipo) h["content-type"] = tipo;
+  const r = await fetch(API + caminho, { method: metodo, headers: h, body: corpo ?? (dados !== undefined ? JSON.stringify(dados) : undefined), redirect: "manual" });
+  const sc = r.headers.get("set-cookie");
+  if (sc) { const m = sc.match(/(__Host-corpus_[a-z])=([^;]*)/); if (m) sess[quem] = m[2] ? `${m[1]}=${m[2]}` : undefined; }
+  return { status: r.status, body: (r.headers.get("content-type") || "").includes("json") ? await r.json() : await r.text() };
+}
+const ctx = {};
+const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+
+test("E01 · logins e paciente", async () => {
+  for (const s of ["breno", "valeria"]) assert.equal((await call(s, "/auth/login", { metodo: "POST", dados: { portal: "profissional", email: `${s}${R}@corpus.invalid`, senha: `Senha${s}2026x` } })).status, 200, s);
+  assert.equal((await call("alfa", "/auth/login", { metodo: "POST", dados: { portal: "paciente", email: `alfa${R}@teste.invalid`, senha: "novaSenha2" } })).status, 200);
+  const p = await call("breno", "/prof/pacientes");
+  ctx.alfa = p.body.pacientes.find(x => /alfa/i.test(x.nome))?.id; assert.ok(ctx.alfa);
+});
+
+test("E02 · pedido liberado chega ao paciente com preparo e etapas", async () => {
+  let r = await call("breno", `/prof/nutri/paciente/${ctx.alfa}`, { metodo: "POST", dados: { tipo: "pedido_exames", titulo: "Check-up nutricional", data: hoje, liberar: true,
+    conteudo: { exames: ["Hemograma completo", "Ferritina"], avaliacoes: ["bioimpedancia"], jejum: "Jejum de 8 horas.", preparo: "Venha com roupa leve.", prazo: "" } } });
+  assert.equal(r.status, 200); ctx.ped = r.body.id;
+  r = await call("breno", `/prof/nutri/paciente/${ctx.alfa}`, { metodo: "POST", dados: { tipo: "pedido_exames", titulo: "Rascunho", data: hoje, conteudo: { exames: ["TSH"] } } });
+  ctx.rascunho = r.body.id;
+  r = await call("alfa", "/paciente/exames");
+  assert.equal(r.status, 200);
+  const p = r.body.pedidos.find(x => x.id === ctx.ped);
+  assert.ok(p); assert.equal(p.fluxo.status, "solicitado"); assert.deepEqual(p.conteudo.avaliacoes, ["bioimpedancia"]);
+  assert.ok(!r.body.pedidos.some(x => x.id === ctx.rascunho), "rascunho não liberado não aparece");
+  r = await call("alfa", `/paciente/exames/${ctx.rascunho}/etapa`, { metodo: "POST", dados: { acao: "agendar", data: hoje } });
+  assert.equal(r.status, 404);
+});
+
+test("E03 · paciente marca a coleta e envia o laudo; profissional recebe", async () => {
+  let r = await call("alfa", `/paciente/exames/${ctx.ped}/etapa`, { metodo: "POST", dados: { acao: "agendar", data: hoje, laboratorio: "Lab Centro" } });
+  assert.equal(r.status, 200);
+  r = await call("alfa", `/paciente/exames/${ctx.ped}/etapa`, { metodo: "POST", dados: { acao: "coletei", data: "2099-01-01" } });
+  assert.equal(r.status, 400, "coleta no futuro é recusada");
+  r = await call("alfa", `/paciente/exames/${ctx.ped}/etapa`, { metodo: "POST", dados: { acao: "coletei", data: hoje } });
+  assert.equal(r.status, 200);
+  r = await call("alfa", `/paciente/exames/${ctx.ped}/laudo`, { metodo: "PUT", corpo: Buffer.from("não é pdf"), tipo: "application/pdf" });
+  assert.equal(r.status, 415);
+  r = await call("alfa", `/paciente/exames/${ctx.ped}/laudo`, { metodo: "PUT", corpo: PDF, tipo: "application/pdf" });
+  assert.equal(r.status, 200); ctx.doc = r.body.id;
+  r = await call("breno", "/prof/exames/central");
+  const p = r.body.pedidos.find(x => x.id === ctx.ped);
+  assert.equal(p.fluxo.status, "laudo"); assert.equal(p.fluxo.laboratorio, "Lab Centro"); assert.equal(p.laudos.length, 1);
+  assert.ok(p.fluxo.eventos.some(e => e.quem === "paciente" && e.acao === "coletei"));
+  // o profissional do pedido abre o laudo; outro profissional não
+  r = await call("breno", `/documentos/${ctx.doc}/link`, { metodo: "POST", dados: {} });
+  assert.equal(r.status, 200);
+  r = await call("valeria", `/documentos/${ctx.doc}/link`, { metodo: "POST", dados: {} });
+  assert.equal(r.status, 403);
+  r = await call("valeria", "/prof/exames/central");
+  assert.ok(!r.body.pedidos.some(x => x.id === ctx.ped));
+  r = await call("valeria", `/prof/exames/${ctx.ped}/etapa`, { metodo: "POST", dados: { status: "concluido" } });
+  assert.equal(r.status, 403);
+  // o paciente vê o próprio laudo
+  r = await call("alfa", `/documentos/${ctx.doc}/link`, { metodo: "POST", dados: {} });
+  assert.equal(r.status, 200);
+});
+
+test("E04 · análise, resultados ligados ao pedido e conclusão", async () => {
+  let r = await call("breno", `/prof/exames/${ctx.ped}/etapa`, { metodo: "POST", dados: { status: "analise" } });
+  assert.equal(r.status, 200);
+  r = await call("alfa", `/paciente/exames/${ctx.ped}/etapa`, { metodo: "POST", dados: { acao: "coletei", data: hoje } });
+  assert.equal(r.status, 400, "com o profissional, o paciente não muda a etapa");
+  r = await call("breno", `/prof/nutri/paciente/${ctx.alfa}`, { metodo: "POST", dados: { tipo: "exames", titulo: "Resultados", data: hoje, conteudo: { coleta: hoje, pedidoId: ctx.ped, itens: [{ exame: "Ferritina", valor: "80", unidade: "ng/mL" }] } } });
+  assert.equal(r.status, 200);
+  r = await call("breno", `/prof/exames/paciente/${ctx.alfa}`);
+  assert.equal(r.body.pedidos.find(x => x.id === ctx.ped).fluxo.status, "resultados");
+  // editar o pedido não apaga o andamento
+  r = await call("breno", `/prof/nutri/item/${ctx.ped}`, { metodo: "PUT", dados: { titulo: "Check-up nutricional", data: hoje, conteudo: { exames: ["Hemograma completo"] } } });
+  assert.equal(r.status, 200);
+  r = await call("breno", `/prof/exames/${ctx.ped}/etapa`, { metodo: "POST", dados: { status: "concluido" } });
+  assert.equal(r.status, 200);
+  r = await call("alfa", "/paciente/exames");
+  const p = r.body.pedidos.find(x => x.id === ctx.ped);
+  assert.equal(p.fluxo.status, "concluido"); assert.equal(p.laudos.length, 1);
+  r = await call("breno", `/prof/exames/${ctx.ped}/etapa`, { metodo: "POST", dados: { status: "inventado" } });
+  assert.equal(r.status, 400);
+});

@@ -14,14 +14,15 @@ const PAC = { id: "demo-pac-0001", papel: "patient", nome: "Paciente Exemplo", e
 // item do plano a partir do banco de alimentos (valores reais da tabela de referência, quantidades fictícias)
 const it = (aid, g, med) => { const a = ALIMENTOS.find(x => x.id === aid); return { aid, nome: a.n, gr: a.g, g, med, b: { kcal: a.kcal, cho: a.cho, ptn: a.ptn, lip: a.lip, fib: a.fib } }; };
 const PLANO = { id: "demo-plano-0001", tipo: "plano", titulo: "Plano alimentar (exemplo)", data: BR(-12), liberado: true, profissional: PROF.nome, registro: "", especialidade: PROF.especialidade,
-  conteudo: { modo: "calculado", subsAuto: true, kcalPaciente: true, compras: { dias: 7 }, rotina: "Exemplo: trabalho das 8h às 17h, treino às 19h.",
+  conteudo: { modo: "calculado", kcalPaciente: true, compras: { dias: 7 }, rotina: "Exemplo: trabalho das 8h às 17h, treino às 19h.",
     refeicoes: [
-      { tipo: "cafe", nome: "Café da manhã", hora: "07:00", itens: [it("pao-integral", 50, "2 fatias"), it("ovo", 100, "2 unidades"), it("mamao", 150, "1 fatia média"), it("leite-desnatado", 200, "1 copo")] },
+      { tipo: "cafe", nome: "Café da manhã", hora: "07:00", itens: [it("pao-integral", 50, "2 fatias"), it("ovo", 100, "2 unidades"), it("mamao", 150, "1 fatia média"), it("leite-desnatado", 200, "1 copo")],
+        subs: "Exemplo: pão integral por 3 colheres de sopa de cuscuz; mamão por 1 banana prata." },
       { tipo: "lanche_manha", nome: "Lanche da manhã", hora: "10:00", itens: [it("iogurte-natural", 170, "1 pote"), it("aveia", 15, "1 colher de sopa")] },
       { tipo: "almoco", nome: "Almoço", hora: "12:30", itens: [it("arroz-integral", 90, "2 colheres de servir"), it("feijao-carioca", 86, "1 concha"), it("frango-grelhado", 120, "1 filé médio"), it("alface", 30, "1 prato de sobremesa"), it("tomate", 60, "4 rodelas"), it("azeite", 5, "1 colher de chá")],
         subs: "Exemplo: o frango pode ser trocado por peixe grelhado na mesma quantidade." },
       { tipo: "lanche_tarde", nome: "Lanche da tarde", hora: "16:00", itens: [it("banana-prata", 90, "1 unidade"), it("castanha-para", 8, "2 unidades")] },
-      { tipo: "jantar", nome: "Jantar", hora: "19:30", itens: [it("batata-doce", 150, "1 unidade média"), it("tilapia", 120, "1 filé"), it("brocolis", 80, "1 xícara")] },
+      { tipo: "jantar", nome: "Jantar", hora: "19:30", itens: [it("batata-doce", 150, "1 unidade média"), it("tilapia", 120, "1 filé"), it("brocolis", 80, "1 xícara")], subs: "Exemplo: batata-doce por 2 colheres de servir de arroz integral." },
       { tipo: "ceia", nome: "Ceia", hora: "22:00", itens: [it("queijo-minas", 30, "1 fatia")] }
     ],
     orientacoes: "Exemplo de orientação: beba água ao longo do dia e prefira preparações grelhadas, cozidas ou assadas." } };

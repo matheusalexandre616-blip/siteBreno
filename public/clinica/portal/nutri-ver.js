@@ -4,6 +4,7 @@ import { h, ic, dataBR, numBR, modal, grafico } from "/clinica/portal/nucleo.js"
 import * as C from "/clinica/portal/nutri-calc.js";
 import { ALIMENTOS } from "/clinica/portal/alimentos.js";
 import { QUESTIONARIOS, chave, pontuacao } from "/clinica/portal/questionarios.js";
+import { verResumoExames } from "/clinica/portal/exames-paciente.js";
 
 export const TIPOS = {
   avaliacao: { nome: "Avaliação antropométrica", curto: "Avaliação", icone: "balanca", cor: "azul", desc: "Peso, circunferências, dobras, bioimpedância e composição corporal." },
@@ -11,6 +12,7 @@ export const TIPOS = {
   plano: { nome: "Plano alimentar", curto: "Plano alimentar", icone: "clipboard", cor: "bege", desc: "Refeições com alimentos e quantidades, cálculo automático e substituições." },
   recordatorio: { nome: "Recordatório alimentar", curto: "Recordatório", icone: "hist", cor: "roxo", desc: "O que o paciente comeu em um dia típico, com cálculo de consumo." },
   prescricao: { nome: "Prescrição de suplementos", curto: "Prescrição", icone: "editar", cor: "azul", desc: "Suplementos e fórmulas com dose, posologia e duração." },
+  manipulado: { nome: "Prescrição de manipulados", curto: "Manipulados", icone: "editar", cor: "roxo", desc: "Fórmulas manipuladas: ativos e doses, forma farmacêutica, quantidade e posologia." },
   pedido_exames: { nome: "Pedido de exames", curto: "Pedido de exames", icone: "doc", cor: "verde", desc: "Solicitação de exames laboratoriais pronta para imprimir." },
   exames: { nome: "Resultados de exames", curto: "Exames", icone: "auditoria", cor: "amar", desc: "Valores com faixa de referência e evolução entre coletas." },
   metas: { nome: "Metas", curto: "Metas", icone: "ok", cor: "verde", desc: "Metas combinadas com o paciente e o acompanhamento de cada uma." },
@@ -18,22 +20,16 @@ export const TIPOS = {
   anamnese: { nome: "Anamnese", curto: "Anamnese", icone: "clipboard", cor: "roxo", desc: "Anamnese completa com o modelo da Corpus ou os seus." },
   questionario: { nome: "Questionário", curto: "Questionários", icone: "chat", cor: "azul", desc: "Rastreamento de sintomas, padrão alimentar, sono e pré-consulta, respondidos pelo paciente." },
   gestante: { nome: "Avaliação de gestante", curto: "Gestante", icone: "coracao", cor: "roxo", desc: "IMC pré-gestacional e ganho de peso esperado por semana." },
-  infantil: { nome: "Avaliação infantil", curto: "Criança", icone: "user", cor: "verde", desc: "Peso, estatura, IMC e classificação pelas curvas da OMS." }
+  infantil: { nome: "Avaliação infantil", curto: "Criança", icone: "user", cor: "verde", desc: "Peso, estatura, IMC e classificação pelas curvas da OMS." },
+  // montado e liberado na aba "Exames" da ficha (não aparece na grade de ferramentas)
+  resumo_exames: { nome: "Resumo dos exames", curto: "Resumo dos exames", icone: "coracao", cor: "verde", desc: "Seus exames explicados em linguagem simples.", fora: true }
 };
 export const REFEICOES = { cafe: "Café da manhã", lanche_manha: "Lanche da manhã", almoco: "Almoço", lanche_tarde: "Lanche da tarde", jantar: "Jantar", ceia: "Ceia", outro: "Outro" };
 export const ROT_MEDIDAS = {
   peso: ["Peso", "kg"], altura: ["Altura", "cm"], pescoco: ["Pescoço", "cm"], braco: ["Braço", "cm"], cintura: ["Cintura", "cm"], abdomen: ["Abdômen", "cm"],
   quadril: ["Quadril", "cm"], coxa: ["Coxa", "cm"], panturrilha: ["Panturrilha", "cm"],
-  braco_contraido: ["Braço contraído", "cm"], antebraco: ["Antebraço", "cm"], torax: ["Tórax", "cm"], punho: ["Punho", "cm"],
-  diam_umero: ["Diâmetro do úmero", "cm"], diam_punho: ["Diâmetro do punho (biestiloide)", "cm"], diam_femur: ["Diâmetro do fêmur", "cm"],
   bio_gordura: ["% gordura (bioimpedância)", "%"], bio_massa_magra: ["Massa magra (bioimpedância)", "kg"], bio_agua: ["Água corporal", "%"], bio_visceral: ["Gordura visceral", "nível"], bio_tmb: ["TMB do aparelho", "kcal"],
-  bio_musculo: ["Massa muscular esquelética", "kg"], bio_angulo: ["Ângulo de fase", "°"], bio_idade: ["Idade metabólica", "anos"]
-};
-// grupos de campos do formulário de avaliação
-export const CAMPOS_AV = {
-  circ: ["pescoco", "torax", "braco", "braco_contraido", "antebraco", "punho", "cintura", "abdomen", "quadril", "coxa", "panturrilha"],
-  diam: ["diam_umero", "diam_punho", "diam_femur"],
-  bio: ["bio_gordura", "bio_massa_magra", "bio_musculo", "bio_agua", "bio_visceral", "bio_tmb", "bio_angulo", "bio_idade"]
+  bio_musculo: ["Massa muscular", "kg"], bio_ossea: ["Massa óssea", "kg"], bio_proteina: ["Proteína corporal", "%"], bio_idade_met: ["Idade metabólica", "anos"], bio_impedancia: ["Impedância", "Ω"]
 };
 const f1 = v => v == null || v === "" ? "–" : numBR(C.arred(Number(v), 1));
 const f0 = v => v == null || v === "" ? "–" : String(Math.round(Number(v)));
@@ -57,10 +53,7 @@ export function verAvaliacao(c, opts) {
       r.rce ? kp("Cintura/altura", numBR(C.arred(r.rce, 2)), r.riscoRce) : null,
       r.imm ? kp("Índice de massa magra", f1(r.imm) + " kg/m²", "") : null,
       r.img ? kp("Índice de massa gorda", f1(r.img) + " kg/m²", "") : null,
-      r.conicidade ? kp("Índice de conicidade", numBR(C.arred(r.conicidade, 2)), r.riscoConicidade || "") : null,
-      r.massaOssea ? kp("Massa óssea", f1(r.massaOssea) + " kg", "Von Döbeln/Rocha") : null,
-      r.massaMuscular ? kp("Massa muscular", f1(r.massaMuscular) + " kg", "4 componentes") : null),
-    c.aparelho ? h("p", { class: "nv-nota" }, `Bioimpedância: ${c.aparelho}`) : null,
+      r.conicidade ? kp("Índice de conicidade", numBR(C.arred(r.conicidade, 2)), r.riscoConicidade || "") : null),
     opts?.fotos?.length ? h("div", { class: "nv-fotos" }, opts.fotos.map(([rot, url]) => h("figure", {}, h("img", { src: url, alt: rot }), h("figcaption", {}, rot)))) : null,
     opts?.historico?.length > 1 ? h("div", { class: "nv-hist" }, [["peso", "Histórico do peso (kg)", "kg"], ["gordura", "Histórico do % de gordura", "%"]].map(([k, t, un]) => { const g = grafico(opts.historico, k, un); return g ? h("div", {}, h("small", {}, t), g) : null; })) : null,
     med.length ? [tit("Medidas"), linhas(med)] : null,
@@ -74,7 +67,7 @@ export function verGasto(c) {
   const r = c.resultados || {};
   return h("div", { class: "nv" },
     h("div", { class: "nv-kpis" }, r.tmb ? kp("Taxa metabólica basal", f0(r.tmb) + " kcal", C.EQUACOES[c.equacao]?.nome || "") : null,
-      r.get ? kp("Gasto total (GET)", f0(r.get) + " kcal", C.EQUACOES[c.equacao]?.total ? "Equação de gasto total" : `Fator de atividade ${numBR(c.fa)}`) : null,
+      r.get ? kp("Gasto total (GET)", f0(r.get) + " kcal", `Fator de atividade ${numBR(c.fa)}`) : null,
       r.vet ? kp("Valor energético (VET)", f0(r.vet) + " kcal", c.ajuste ? `Ajuste ${c.ajuste > 0 ? "+" : ""}${c.ajuste} kcal` : "Sem ajuste") : null,
       r.agua ? kp("Água sugerida", numBR(C.arred(r.agua / 1000, 1)) + " L/dia", `${c.mlKg || 35} ml/kg`) : null),
     r.macros ? h("div", { class: "tab-wrap" }, h("table", { class: "tabela nv-tab" }, h("thead", {}, h("tr", {}, ["Macronutriente", "g/dia", "% do VET", "g/kg"].map(x => h("th", {}, x)))),
@@ -88,6 +81,13 @@ export function totaisPlano(c) {
   const ref = (c.refeicoes || []).map(r => C.somar((r.itens || []).map(i => C.nutrientesItem(i.b, i.g))));
   return { porRefeicao: ref, dia: C.somar(ref) };
 }
+// cardápio de 7 dias (gerado por trocas de equivalentes e revisado pelo profissional)
+export function verSemana(sem) {
+  const linha = i => h("li", { class: i.trocadoDe ? "trocado" : "" }, h("span", {}, i.nome), h("em", {}, [i.med, `${numBR(i.g)} g`].filter(Boolean).join(" · ")));
+  const ref = r => h("div", { class: "sem-ref" }, h("small", {}, [r.nome || REFEICOES[r.tipo] || "Refeição", r.hora].filter(Boolean).join(" · ")), h("ul", {}, r.itens.map(linha)));
+  const dia = d => h("details", { class: "sem-dia", open: d.dia === 1 ? true : null }, h("summary", {}, h("b", {}, `Dia ${d.dia}`), h("small", {}, `${numBR(Math.round(d.kcal))} kcal`)), d.refeicoes.filter(r => r.itens.length).map(ref));
+  return h("div", { class: "semana-card" }, sem.map(dia));
+}
 export function verPlano(c, opts = {}) {
   const paciente = Boolean(opts.paciente);
   const { porRefeicao, dia } = totaisPlano(c);
@@ -95,47 +95,27 @@ export function verPlano(c, opts = {}) {
   const meta = c.meta || {};
   return h("div", { class: "nv" },
     c.rotina ? h("p", { class: "nv-nota" }, h("b", {}, "Rotina: "), c.rotina) : null,
+    c.modo === "equivalentes" && c.eqTab?.grupos ? (() => { const t = { kcal: 0, cho: 0, ptn: 0, lip: 0 }; for (const r of c.refeicoes || []) for (const [g, n] of Object.entries(r.porcoes || {})) { const G = c.eqTab.grupos[g]; if (G) for (const k in t) t[k] += (Number(n) || 0) * (Number(G[k]) || 0); }
+      return t.kcal ? h("div", { class: "nv-kpis" }, [["Energia", `${f0(t.kcal)} kcal`], ["Carboidratos", `${f0(t.cho)} g`], ["Proteínas", `${f0(t.ptn)} g`], ["Lipídios", `${f0(t.lip)} g`]].map(([r, v]) => kp(r, v, ""))) : null; })() : null,
     !qual && dia.kcal ? h("div", { class: "nv-kpis" }, C.NUTRIENTES.map(([k, rot, un]) => kp(rot, `${f0(dia[k])} ${un}`, !paciente && meta[k] ? `Meta ${f0(meta[k])} ${un}` : ""))) : null,
     (c.refeicoes || []).map((r, i) => paciente && !r.itens?.length && !r.texto && !r.subs && !Object.values(r.porcoes || {}).some(Number) ? null : h("section", { class: "nv-ref" },
       h("div", { class: "nv-ref-t" }, h("b", {}, r.nome || REFEICOES[r.tipo] || "Refeição"), r.hora ? h("span", {}, r.hora) : null, !qual && porRefeicao[i]?.kcal ? h("small", {}, `${f0(porRefeicao[i].kcal)} kcal`) : null,
         !paciente && c.reacoes?.[i] ? h("span", { class: "etq " + (c.reacoes[i] === "gostei" ? "etq-verde" : "etq-amar") }, `Paciente: ${{ gostei: "gostei", dificil: "achei difícil", trocaria: "trocaria" }[c.reacoes[i]]}`) : null),
-      r.itens?.length ? h("ul", { class: "nv-itens" }, r.itens.map(it => itemPlano(it, c.subsAuto !== false && !opts.impressao))) : null,
-      c.modo === "equivalentes" && r.porcoes && Object.values(r.porcoes).some(Number) ? h("ul", { class: "nv-itens" }, Object.entries(r.porcoes).filter(([, n]) => Number(n)).map(([g, n]) => h("li", {}, h("span", {}, C.EQUIV[g]?.[0] || g), h("em", {}, `${numBR(n)} porç${Number(n) === 1 ? "ão" : "ões"}`)))) : null,
+      r.itens?.length ? h("ul", { class: "nv-itens" }, r.itens.map(it => h("li", {}, h("span", {}, it.nome), h("em", {}, [it.med, it.g ? `${numBR(it.g)} g` : ""].filter(Boolean).join(" · "))))) : null,
+      c.modo === "equivalentes" && r.porcoes && Object.values(r.porcoes).some(Number) ? h("ul", { class: "nv-itens" }, Object.entries(r.porcoes).filter(([, n]) => Number(n)).map(([g, n]) => h("li", {}, h("span", {}, c.eqTab?.grupos?.[g]?.nome || C.EQUIV[g]?.[0] || g), h("em", {}, `${numBR(n)} porç${Number(n) === 1 ? "ão" : "ões"}`)))) : null,
       opts?.acoesRefeicao ? opts.acoesRefeicao(r, i) : null,
       r.texto ? h("p", { class: "nv-texto" }, r.texto) : null,
       r.subs ? h("div", { class: "nv-subs" }, h("small", {}, "Substituições"), h("p", {}, r.subs)) : null)),
     c.modo === "equivalentes" ? listaSubstituicao(c) : null,
+    !paciente && c.historico?.length ? h("section", {}, tit("Histórico de trocas por equivalente"), h("ul", { class: "nv-itens" }, [...c.historico].reverse().slice(0, 30).map(x => h("li", {}, h("span", {}, `${x.refeicao ? x.refeicao + ": " : ""}${x.de.nome} → ${x.para.nome}`), h("em", {}, `${numBR(x.de.g)} g → ${numBR(x.para.g)} g · ${x.de.kcal} → ${x.para.kcal} kcal`))))) : null,
     !qual && c.modo !== "equivalentes" && dia.kcal && !paciente ? analisePlano(c, dia) : null,
+    c.semana?.length ? h("section", {}, tit("Cardápio de 7 dias"), h("p", { class: "rot" }, "Opções equivalentes para variar ao longo da semana."), verSemana(c.semana)) : null,
     c.orientacoes ? [tit("Orientações gerais"), texto(c.orientacoes)] : null,
     c.recomendacoes ? [tit("Produtos e marcas recomendados"), texto(c.recomendacoes)] : null,
     (c.receitas || []).filter(r => r.titulo).length ? [tit("Receitas"), h("div", { class: "nv-receitas" }, c.receitas.filter(r => r.titulo).map(r => h("div", { class: "nv-receita" }, h("b", {}, r.titulo), r.rendimento ? h("small", {}, `Rendimento: ${r.rendimento}`) : null,
       r.ingredientes ? [h("small", { class: "nv-rot" }, "Ingredientes"), h("p", { class: "nv-texto" }, r.ingredientes)] : null, r.preparo ? [h("small", { class: "nv-rot" }, "Modo de preparo"), h("p", { class: "nv-texto" }, r.preparo)] : null)))] : null,
     c.compras && c.modo !== "qualitativo" && c.modo !== "equivalentes" ? listaCompras(c) : null,
     paciente ? null : texto(c.obs));
-}
-// item do plano: com substituições automáticas, o paciente toca no alimento e vê as opções equivalentes em energia
-function itemPlano(it, comSubs) {
-  const qtd = [it.med, it.g ? `${numBR(it.g)} g` : ""].filter(Boolean).join(" · ");
-  const subs = comSubs ? C.substitutos({ ...it, gr: it.gr || ALIMENTOS.find(a => a.id === it.aid)?.g }, ALIMENTOS) : [];
-  if (!subs.length) return h("li", {}, h("span", {}, it.nome), h("em", {}, qtd));
-  return h("li", { class: "nv-it-subs" }, h("details", {}, h("summary", {}, h("span", {}, it.nome, h("small", { class: "nv-trocar" }, "ver substituições")), h("em", {}, qtd)),
-    h("ul", { class: "nv-subs-auto" }, subs.map(x => h("li", {}, h("span", {}, x.nome), h("em", {}, [x.med, `${numBR(x.g)} g`].filter(Boolean).join(" · "))))),
-    h("small", { class: "nv-rot" }, "Opções com energia parecida, do mesmo grupo. Troque só dentro desta lista ou como combinado com o profissional.")));
-}
-// micronutrientes do cardápio comparados às DRI de adultos
-export function analiseMicros(c) {
-  const itens = (c.refeicoes || []).flatMap(r => r.itens || []);
-  const { tot, com } = C.somarMicros(itens);
-  if (!com.n) return h("p", { class: "rot" }, "Micronutrientes: adicione alimentos da tabela TACO ao plano para ver vitaminas e minerais.");
-  const adulto = c.idade == null || c.idade >= 19;
-  return h("section", { class: "nv-micros" }, tit("Vitaminas e minerais (DRI)"),
-    h("p", { class: "rot" }, `Calculado com ${com.n} de ${com.total} alimentos (os da tabela TACO). ${adulto ? `Referência: DRI do IOM/NASEM para ${c.sexo === "F" ? "mulheres" : c.sexo === "M" ? "homens" : "adultos"}${c.idade != null ? ` de ${c.idade} anos` : ""}.` : "Paciente com menos de 19 anos: as referências abaixo são de adultos, confira a DRI da faixa etária."}`),
-    h("div", { class: "tab-wrap" }, h("table", { class: "tabela nv-tab" }, h("thead", {}, h("tr", {}, ["Nutriente", "No cardápio", "Recomendação", "Limite (UL)", "Situação"].map(x => h("th", {}, x)))),
-      h("tbody", {}, Object.entries(C.MICROS).filter(([k]) => tot[k] != null).map(([k, [rot, un]]) => { const r = C.dri(k, c.sexo, c.idade) || {}, st = C.situacaoMicro(k, tot[k], c.sexo, c.idade);
-        const casas = tot[k] < 10 ? 1 : 0;
-        return h("tr", {}, h("td", {}, rot), h("td", { class: "num" }, `${numBR(C.arred(tot[k], casas))} ${un}`), h("td", { class: "num" }, r.rda ? `${numBR(r.rda)} ${un}` : "–"), h("td", { class: "num" }, r.ul ? `${numBR(r.ul)} ${un}` : "–"),
-          h("td", { class: st === "Adequado" || st === "Dentro do limite" ? "dif-ok" : st ? "dif-fora" : "" }, st || "–")); })))),
-    h("p", { class: "rot" }, "Abaixo da recomendação: menos de 70% da RDA/AI. O sódio usa 2.300 mg como limite. Apoio à decisão: a conduta é do profissional."));
 }
 // análise do cardápio: prescrito x meta x diferença, rosca dos macronutrientes e densidade energética
 export function analisePlano(c, dia) {
@@ -149,8 +129,7 @@ export function analisePlano(c, dia) {
           h("td", { class: "num " + (dif == null ? "" : Math.abs(dif) <= meta[k] * 0.1 ? "dif-ok" : "dif-fora") }, dif == null ? "–" : `${dif > 0 ? "+" : ""}${f0(dif)}`)); }),
           h("tr", {}, h("td", {}, "Densidade energética"), h("td", { class: "num" }, gramas ? `${numBR(C.arred(dia.kcal / gramas, 2))} kcal/g` : "–"), h("td", {}), h("td", {})),
           c.peso ? h("tr", {}, h("td", {}, "Proteína por kg"), h("td", { class: "num" }, `${numBR(C.arred(dia.ptn / c.peso, 1))} g/kg`), h("td", {}), h("td", {})) : null))),
-      h("div", { class: "nv-rosca" }, rosca(dist), h("ul", {}, dist.map(([r, v, cor]) => { const li = h("li", {}, h("i"), `${r} ${f0(v)}%`); li.querySelector("i").style.background = cor; return li; })))),
-    analiseMicros(c));
+      h("div", { class: "nv-rosca" }, rosca(dist), h("ul", {}, dist.map(([r, v, cor]) => { const li = h("li", {}, h("i"), `${r} ${f0(v)}%`); li.querySelector("i").style.background = cor; return li; })))));
 }
 export function rosca(partes) {
   const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 42 42"); svg.setAttribute("class", "rosca"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Distribuição de macronutrientes");
@@ -163,6 +142,13 @@ export function rosca(partes) {
 export function listaSubstituicao(c) {
   const grupos = [...new Set((c.refeicoes || []).flatMap(r => Object.entries(r.porcoes || {}).filter(([, n]) => Number(n)).map(([g]) => g)))];
   if (!grupos.length) return null;
+  if (c.eqTab?.grupos && c.eqTab.lista) {
+    const bloco = g => { const G = c.eqTab.grupos[g];
+      const itens = c.eqTab.lista.filter(x => x.g === g).map(x => h("li", {}, h("span", {}, x.n), h("em", {}, [x.med, x.gr ? `${numBR(x.gr)} g` : ""].filter(Boolean).join(" · "))));
+      return h("div", { class: "nv-subst-g" }, h("b", {}, `${G.nome} · ${Math.round(Number(G.kcal) || 0)} kcal`), h("ul", {}, itens)); };
+    return h("section", {}, tit("Lista de substituição (1 porção de cada grupo)"), h("div", { class: "nv-subst" }, grupos.filter(g => c.eqTab.grupos[g]).map(bloco)),
+      c.eqTab.fonte ? h("p", { class: "nv-nota" }, `Tabela de equivalentes: ${c.eqTab.fonte}.`) : null);
+  }
   const arred5 = g => Math.max(5, Math.round(g / 5) * 5);
   return h("section", {}, tit("Lista de substituição (1 porção de cada grupo)"), h("div", { class: "nv-subst" }, grupos.map(g => h("div", { class: "nv-subst-g" }, h("b", {}, `${C.EQUIV[g][0]} · ${C.EQUIV[g][1]} kcal`),
     h("ul", {}, ALIMENTOS.filter(a => a.g === g && a.kcal > 5).slice(0, 14).map(a => { const gr = arred5(C.gramasEquivalentes(a, g)); const med = a.m ? numBR(C.arred(gr / a.m[1], 1)) + " " + a.m[0] : ""; return h("li", {}, h("span", {}, a.n), h("em", {}, [med, `${gr} g`].filter(Boolean).join(" · "))); }))))));
@@ -181,10 +167,22 @@ export function verPrescricao(c) {
     h("ol", { class: "nv-presc" }, (c.itens || []).filter(i => i.nome).map(i => h("li", {}, h("b", {}, i.nome), h("div", {}, [i.dose && `Dose: ${i.dose}`, i.posologia && `Como usar: ${i.posologia}`, i.duracao && `Duração: ${i.duracao}`].filter(Boolean).join(" · ")), i.obs ? h("small", {}, i.obs) : null))),
     c.orientacoes ? [tit("Orientações"), texto(c.orientacoes)] : null);
 }
+export function verManipulado(c) {
+  return h("div", { class: "nv" },
+    h("ol", { class: "nv-presc" }, (c.formulas || []).filter(f => (f.ativos || []).some(a => a.ativo)).map(f => h("li", {},
+      h("b", {}, [f.nome, [f.forma, f.quantidade].filter(Boolean).join(" · ")].filter(Boolean).join(" — ") || "Fórmula"),
+      h("ul", { class: "nv-itens" }, (f.ativos || []).filter(a => a.ativo).map(a => h("li", {}, h("span", {}, a.ativo), h("em", {}, a.dose || "")))),
+      f.excipiente ? h("div", {}, `Excipiente: ${f.excipiente}`) : null,
+      h("div", {}, [f.posologia && `Como usar: ${f.posologia}`, f.duracao && `Duração: ${f.duracao}`].filter(Boolean).join(" · "))))),
+    c.orientacoes ? [tit("Orientações"), texto(c.orientacoes)] : null);
+}
+const AVS_NOMES = { antropometria: "Antropometria", bioimpedancia: "Bioimpedância", recordatorio: "Recordatório alimentar", questionario: "Questionário", fotos: "Fotos de acompanhamento" };
 export function verPedido(c) {
-  return h("div", { class: "nv" }, h("p", { class: "nv-nota" }, "Solicito os seguintes exames:"),
-    h("ul", { class: "nv-check" }, (c.exames || []).map(e => h("li", {}, e))), c.outros ? [tit("Outros"), texto(c.outros)] : null,
-    c.justificativa ? [tit("Indicação clínica"), texto(c.justificativa)] : null, c.jejum ? h("p", { class: "nv-nota" }, c.jejum) : null);
+  return h("div", { class: "nv" }, (c.exames || []).length ? [h("p", { class: "nv-nota" }, "Solicito os seguintes exames:"),
+    h("ul", { class: "nv-check" }, (c.exames || []).map(e => h("li", {}, e)))] : null, c.outros ? [tit("Outros"), texto(c.outros)] : null,
+    (c.avaliacoes || []).length ? [tit("Avaliações no consultório"), h("ul", { class: "nv-check" }, c.avaliacoes.map(a => h("li", {}, AVS_NOMES[a] || a)))] : null,
+    c.justificativa ? [tit("Indicação clínica"), texto(c.justificativa)] : null, c.jejum ? h("p", { class: "nv-nota" }, c.jejum) : null,
+    c.preparo ? [tit("Preparo"), texto(c.preparo)] : null, c.prazo ? h("p", { class: "nv-nota" }, `Realizar até ${dataBR(c.prazo)}.`) : null);
 }
 export const foraFaixa = r => { const v = Number(String(r.valor ?? "").replace(",", ".")), mi = r.min === "" || r.min == null ? null : Number(String(r.min).replace(",", ".")), ma = r.max === "" || r.max == null ? null : Number(String(r.max).replace(",", "."));
   if (r.valor === "" || r.valor == null || !Number.isFinite(v)) return null; if (mi != null && v < mi) return "baixo"; if (ma != null && v > ma) return "alto"; return mi != null || ma != null ? "ok" : null; };
@@ -234,9 +232,9 @@ export function verInfantil(c) {
 }
 
 export function verItem(tipo, c, opts) {
-  return ({ avaliacao: verAvaliacao, gasto: verGasto, plano: verPlano, recordatorio: verPlano, modelo_plano: verPlano, prescricao: verPrescricao, modelo_prescricao: verPrescricao,
+  return ({ avaliacao: verAvaliacao, gasto: verGasto, plano: verPlano, recordatorio: verPlano, modelo_plano: verPlano, prescricao: verPrescricao, modelo_prescricao: verPrescricao, manipulado: verManipulado,
     pedido_exames: verPedido, exames: verExames, metas: verMetas, orientacao: verOrientacao, modelo_orientacao: verOrientacao,
-    anamnese: verAnamnese, modelo_anamnese: verAnamnese, questionario: verQuestionario, gestante: verGestante, infantil: verInfantil })[tipo]?.(c || {}, opts) || h("div");
+    anamnese: verAnamnese, modelo_anamnese: verAnamnese, questionario: verQuestionario, gestante: verGestante, infantil: verInfantil, resumo_exames: verResumoExames })[tipo]?.(c || {}, opts) || h("div");
 }
 
 // ---------- impressão (folha A4 com cabeçalho da clínica e do profissional)
@@ -258,17 +256,20 @@ export function imprimir({ titulo, paciente, profissional, registro, data, corpo
 }
 
 // ---------- diário alimentar (item usado nas duas áreas)
-export function itemDiario(x, { prof = false, aoComentar, remover } = {}) {
+export function itemDiario(x, { prof = false, aoComentar, remover, analisar } = {}) {
+  const kcal = (x.itens || []).reduce((t, i) => t + (Number(i.kcal) || 0), 0);
   const fotoUrl = `/clinica/api/portal/${prof ? "prof" : "paciente"}/diario/${x.id}/foto`;
   return h("li", { class: "item branco diario-it" },
     x.foto ? h("button", { type: "button", class: "diario-foto", "aria-label": "Ampliar foto", onclick: () => modal(REFEICOES[x.refeicao] || "Refeição", `${dataBR(x.data)}${x.hora ? " às " + x.hora : ""}`, h("img", { class: "diario-grande", src: fotoUrl, alt: "Foto da refeição" }), { largo: true }) },
       h("img", { src: fotoUrl, alt: "", loading: "lazy" })) : h("span", { class: "ferr-ic c-bege" }, ic(x.refeicao === "outro" && !x.texto && x.agua ? "info" : "clipboard")),
-    h("div", { class: "corpo" }, h("b", {}, !x.texto && !x.foto && !x.planoRef && x.agua ? "Água" : REFEICOES[x.refeicao] || "Refeição", x.hora ? h("small", {}, " · " + x.hora) : null),
+    h("div", { class: "corpo" }, h("b", {}, !x.texto && !x.foto && !x.itens?.length && x.passos != null && !x.agua ? "Passos" : !x.texto && !x.foto && !x.itens?.length && !x.planoRef && x.agua ? "Água" : REFEICOES[x.refeicao] || "Refeição", x.hora ? h("small", {}, " · " + x.hora) : null),
       x.texto ? h("span", { class: "diario-tx" }, x.texto) : null,
-      h("span", { class: "meta" }, x.agua ? h("span", {}, `Água: ${x.agua} ml`) : null, x.sensacao ? h("span", {}, `Como se sentiu: ${x.sensacao}`) : null),
+      x.itens?.length ? h("span", { class: "diario-al" }, x.itens.map(i => `${i.nome} (${numBR(i.g)} g${i.origem === "foto" ? ", pela foto" : ""})`).join(" · ")) : null,
+      h("span", { class: "meta" }, x.itens?.some(i => i.kcal != null) ? h("span", {}, `${numBR(Math.round(kcal))} kcal`) : null, x.agua ? h("span", {}, `Água: ${x.agua} ml`) : null, x.passos != null ? h("span", {}, `Passos: ${numBR(x.passos)}`) : null, x.sensacao ? h("span", {}, `Como se sentiu: ${x.sensacao}`) : null),
       x.planoRef ? h("span", { class: "etq etq-verde sem-ponto" }, "Refeição do plano concluída") : null,
       x.comentario ? h("div", { class: "adendo" }, h("small", {}, `Retorno de ${x.comentadoPor || "profissional"}`), h("div", {}, x.comentario)) : null),
     h("div", { class: "dir" },
       prof ? h("button", { class: "bt bt-lin bt-xs", onclick: aoComentar }, ic("chat"), x.comentario ? "Editar retorno" : "Comentar") : null,
+      analisar ? h("button", { class: "bt bt-lin bt-xs", onclick: analisar }, ic("camera"), "Identificar pela foto") : null,
       remover ? h("button", { class: "bt bt-ghost bt-xs", "aria-label": "Apagar registro", onclick: remover }, ic("x")) : null));
 }

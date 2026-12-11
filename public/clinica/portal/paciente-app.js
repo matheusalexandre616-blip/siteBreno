@@ -146,8 +146,9 @@ function detalheRefeicao(x, plano, recarregar, ctx) {
   const { porRefeicao } = totaisPlano(c);
   const t = porRefeicao[x.i] || {};
   const mostraKcal = c.modo !== "qualitativo" && c.kcalPaciente !== false && t.kcal;
-  const subsDe = it => c.subsAuto === false ? [] : C.substitutos({ ...it, gr: it.gr || ALIMENTOS.find(a => a.id === it.aid)?.g }, ALIMENTOS);
-  const temSubs = (r.itens || []).some(it => subsDe(it).length) || Boolean(r.subs);
+  // substituições liberadas: texto da refeição e, no método por equivalentes, a lista de trocas do grupo
+  const gruposEq = c.modo === "equivalentes" ? Object.entries(r.porcoes || {}).filter(([, n]) => Number(n)).map(([g, n]) => [g, Number(n)]) : [];
+  const temSubs = Boolean(r.subs) || gruposEq.some(([g]) => trocasDoGrupo(c, g).length);
   const [rot, cls] = ST_REF[x.status];
   const corpo = h("div", { class: "app-det" },
     h("div", { class: "app-det-st" }, h("span", { class: cls }, rot), r.hora ? h("span", { class: "meta" }, ic("relogio"), r.hora) : null,
@@ -161,7 +162,7 @@ function detalheRefeicao(x, plano, recarregar, ctx) {
       h("button", { type: "button", class: "bt bt-pri", onclick: () => { m.fechar(); novoRegistro(recarregar, { refeicao: REFEICOES[r.tipo] ? r.tipo : "outro", planoRef: x.ref, titulo: nome }); } }, ic("subir"), "Registrar com foto"),
       h("button", { type: "button", class: "bt " + (x.status === "concluida" ? "bt-lin" : "bt-ok"), onclick: () => { m.fechar(); alternar(x, plano, recarregar); } },
         ic("ok"), x.status === "concluida" ? (x.viaCheck ? "Desfazer check" : "Já registrada") : "Fiz esta refeição"),
-      temSubs ? h("button", { type: "button", class: "bt bt-sec", onclick: () => substituir(r, subsDe) }, ic("hist"), "Substituir alimento") : null),
+      temSubs ? h("button", { type: "button", class: "bt bt-sec", onclick: () => substituir(r, c, gruposEq) }, ic("hist"), "Substituir alimento") : null),
     reacoes(plano, x.i, () => { m.fechar(); recarregar(); }));
   const m = modal(nome, "Quantidades do seu plano em medidas caseiras e gramas.", corpo, { largo: true });
 }
@@ -177,21 +178,28 @@ function reacoes(plano, idx, recarregar) {
       catch (e) { toast(e.message, true); } } }, rot))));
 }
 
-// substituições: só as opções equivalentes que o profissional liberou (automáticas do plano + texto da refeição)
-function substituir(r, subsDe) {
-  const blocos = (r.itens || []).map(it => [it, subsDe(it)]).filter(([, s]) => s.length);
+// trocas de um grupo de equivalentes: a tabela gravada no plano pelo profissional (eqTab) ou a tabela padrão
+function trocasDoGrupo(c, g) {
+  if (c.eqTab?.grupos && c.eqTab.lista) return c.eqTab.grupos[g] ? c.eqTab.lista.filter(x => x.g === g).map(x => ({ nome: x.n, med: x.med || "", g: Number(x.gr) || null })) : [];
+  if (!C.EQUIV[g] || !C.gramasEquivalentes) return [];
+  return ALIMENTOS.filter(a => a.g === g && a.kcal > 5).slice(0, 14).map(a => { const gr = Math.max(5, Math.round(C.gramasEquivalentes(a, g) / 5) * 5); return { nome: a.n, med: a.m ? `${numBR(C.arred(gr / a.m[1], 1))} ${a.m[0]}` : "", g: gr }; });
+}
+const nomeGrupo = (c, g) => c.eqTab?.grupos?.[g]?.nome || C.EQUIV[g]?.[0] || g;
+// substituições: só o que o profissional liberou (texto da refeição e lista de equivalentes do plano)
+function substituir(r, c, gruposEq) {
+  const blocos = gruposEq.map(([g, n]) => [g, n, trocasDoGrupo(c, g)]).filter(([, , l]) => l.length);
   const sel = h("div", { class: "app-subs" });
   const pinta = idx => {
-    const [it, s] = blocos[idx];
-    sel.replaceChildren(h("p", { class: "rot" }, `No lugar de ${it.nome} (${[it.med, it.g ? numBR(it.g) + " g" : ""].filter(Boolean).join(" · ")}), você pode usar:`),
-      h("ul", { class: "app-subs-l" }, s.map(o => h("li", {}, h("span", {}, o.nome), qtd(o.med, o.g)))));
+    const [g, n, l] = blocos[idx];
+    sel.replaceChildren(h("p", { class: "rot" }, `${nomeGrupo(c, g)}: ${numBR(n)} porç${n === 1 ? "ão" : "ões"} nesta refeição. Cada opção abaixo vale 1 porção:`),
+      h("ul", { class: "app-subs-l" }, l.map(o => h("li", {}, h("span", {}, o.nome), qtd(o.med, o.g)))));
   };
-  const chips = blocos.length ? h("div", { class: "chips", role: "group", "aria-label": "Alimento" }, blocos.map(([it], i) => h("button", { type: "button", class: "chip", "aria-pressed": String(i === 0), onclick: ev => {
-    chips.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", "false")); ev.currentTarget.setAttribute("aria-pressed", "true"); pinta(i); } }, it.nome))) : null;
-  modal("Substituir alimento", "Escolha o alimento do plano para ver as trocas equivalentes.", h("div", {},
+  const chips = blocos.length > 1 ? h("div", { class: "chips", role: "group", "aria-label": "Grupo" }, blocos.map(([g], i) => h("button", { type: "button", class: "chip", "aria-pressed": String(i === 0), onclick: ev => {
+    chips.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", "false")); ev.currentTarget.setAttribute("aria-pressed", "true"); pinta(i); } }, nomeGrupo(c, g)))) : null;
+  modal("Substituir alimento", "Trocas liberadas pelo seu profissional para esta refeição.", h("div", {},
+    r.subs ? h("div", { class: "nv-subs mb" }, h("small", {}, "Substituições indicadas pelo profissional"), h("p", {}, r.subs)) : null,
     chips, blocos.length ? sel : null,
-    r.subs ? h("div", { class: "nv-subs" }, h("small", {}, "Substituições indicadas pelo profissional"), h("p", {}, r.subs)) : null,
-    h("p", { class: "rot" }, "Opções com energia parecida, do mesmo grupo. Troque só dentro desta lista ou como combinado com o profissional.")), { largo: true });
+    h("p", { class: "rot" }, "Troque só dentro destas opções ou como combinado com o profissional. Na dúvida, pergunte pelo Chat.")), { largo: true });
   if (blocos.length) pinta(0);
 }
 

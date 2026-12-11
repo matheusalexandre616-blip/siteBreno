@@ -7,6 +7,9 @@ import { configurarCalendario, telaCalendario, abrirConsulta, novaConsulta as no
 import { cardGoogleProf } from "/clinica/portal/integracoes-ui.js";
 import { abaInstrumentos } from "/clinica/portal/instrumentos-ui.js";
 import { telaChat } from "/clinica/portal/chat-ui.js";
+import { telaTabelas } from "/clinica/portal/tabelas.js";
+import { abaExames } from "/clinica/portal/exames-lab.js";
+import { telaCentralExames } from "/clinica/portal/exames-central.js";
 import { INSTRUMENTOS, instrumentosDe } from "/clinica/portal/instrumentos.js";
 import { configurar as configurarNutri, estado as NUTRI, abaNutricao, abaDiario, editorFerramenta, telaCalculadoras, telaAlimentos, telaBiblioteca, telaRelatorios, zap } from "/clinica/portal/nutri.js";
 
@@ -24,9 +27,11 @@ const ITENS_BASE = [
   { id: "mensagens", rotulo: "Mensagens WhatsApp", curto: "Mensagens", icone: "zap" },
   { id: "artes", rotulo: "Artes para redes", curto: "Artes", icone: "coracao" },
   { titulo: "Nutrição clínica", nutri: true },
+  { id: "exames", rotulo: "Central de exames", curto: "Exames", icone: "auditoria", nutri: true },
   { id: "calculadoras", rotulo: "Calculadoras", icone: "balanca", nutri: true },
-  { id: "alimentos", rotulo: "Banco de alimentos", curto: "Alimentos", icone: "lupa", nutri: true },
+  { id: "alimentos", rotulo: "Tabelas de alimentos", curto: "Alimentos", icone: "lupa", nutri: true },
   { id: "biblioteca", rotulo: "Biblioteca de modelos", curto: "Biblioteca", icone: "docs", nutri: true },
+  { id: "exames-exemplo", rotulo: "Exames: exemplo", curto: "Exemplo", icone: "auditoria", nutri: true },
   { titulo: "Conta" },
   { id: "perfil", rotulo: "Meu perfil", curto: "Perfil", icone: "user" }
 ];
@@ -81,6 +86,9 @@ async function abrir(id, el, args) {
   if (id === "biblioteca" && args[0] === "editar" && args[1]) return editorFerramenta(el, null, null, args[1], { biblioteca: true });
   if (id === "calculadoras") return telaCalculadoras(el, args);
   if (id === "chat") return telaChat(el, args, { papel: "prof", contadores: n => shell.contadores("chat", n), novaConversa: escolherPacienteChat });
+  if (id === "alimentos") return telaTabelas(el, args);
+  if (id === "exames") return telaCentralExames(el);
+  if (id === "exames-exemplo") return abaExames(el, { id: "exemplo", nome: "Paciente Exemplo" }, { demo: true, prof: PROF });
   await ({ inicio, agenda, pacientes, atendimentos, prontuarios, documentos, perfil, relatorios: telaRelatorios, alimentos: telaAlimentos, biblioteca: telaBiblioteca, financeiro: telaFinanceiro, mensagens: telaMensagens, artes: telaArtes })[id](el);
 }
 
@@ -207,7 +215,7 @@ async function ficha(el, id, abaInicial) {
   const p = d.paciente, s = d.saude;
   const meta = [idade(p.nascimento) && `${idade(p.nascimento)} (${dataBR(p.nascimento)})`, telBR(p.telefone), p.email, `Código ${p.codigo}`].filter(Boolean);
   const acesso = p.semConta ? h("span", { class: "etq etq-cinza" }, "Sem acesso ao portal") : p.temAcesso ? h("span", { class: "etq etq-verde" }, "Usa o portal") : h("span", { class: "etq etq-amar" }, "Conta pendente");
-  const abas = [["atend", "Atendimentos", d.atendimentos.length], ["acomp", ehNutri() ? "Acompanhamento" : "Acompanhamento psicanalítico", null], ...(temFerramentasNutri() ? [["nutricao", "Nutrição", null], ["diario", "Diário alimentar", null]] : []), ["evol", "Evolução", d.medidas.length], ["cons", "Consultas", d.consultas.length], ["docs", "Documentos", d.documentos.length]];
+  const abas = [["atend", "Atendimentos", d.atendimentos.length], ["acomp", ehNutri() ? "Acompanhamento" : "Acompanhamento psicanalítico", null], ...(temFerramentasNutri() ? [["nutricao", "Nutrição", null], ["exames", "Exames", null], ["diario", "Diário alimentar", null]] : []), ["evol", "Evolução", d.medidas.length], ["cons", "Consultas", d.consultas.length], ["docs", "Documentos", d.documentos.length]];
   if (d.compartilhados.length) abas.push(["comp", "Compartilhados comigo", d.compartilhados.length]);
   const area = h("div");
   const barra = h("div", { class: "abas", role: "tablist" }, abas.map(([k, r, n]) => h("button", { role: "tab", "aria-selected": "false", dados: { aba: k }, onclick: () => aba(k) }, n == null ? r : `${r} (${n})`)));
@@ -239,6 +247,7 @@ async function ficha(el, id, abaInicial) {
     history.replaceState(null, "", `#pacientes/${p.id}${k === "atend" ? "" : "/" + k}`);
     if (k === "acomp") return abaInstrumentos(area, p).catch(e => area.replaceChildren(vazio("alerta", "Não foi possível carregar", e.message)));
     if (k === "nutricao") return abaNutricao(area, p).catch(e => area.replaceChildren(vazio("alerta", "Não foi possível carregar", e.message)));
+    if (k === "exames") return abaExames(area, p, { prof: PROF }).catch(e => area.replaceChildren(vazio("alerta", "Não foi possível carregar", e.message)));
     if (k === "diario") return abaDiario(area, p).catch(e => area.replaceChildren(vazio("alerta", "Não foi possível carregar", e.message)));
     if (k === "atend") area.replaceChildren(d.atendimentos.length ? h("div", { class: "linha-tempo" }, d.atendimentos.map(a => h("div", { class: "lt-item " + a.status },
       h("a", { class: "card link", href: "#atendimentos/" + a.id }, h("div", { class: "item" }, h("div", { class: "corpo" }, h("b", {}, `${a.servicoNome} · ${dataBR(a.data)}${a.hora ? " " + a.hora : ""}`),

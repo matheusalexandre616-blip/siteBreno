@@ -1,0 +1,151 @@
+// ============================================================================
+// CORPUS CONNECT · Central de exames: o caminho de cada pedido de exames
+// solicitado → coleta agendada → coletado → laudo enviado → em análise → resultados lançados → concluído
+// O pedido continua sendo o item "pedido_exames" do profissional (nutrition_items). Aqui fica só o
+// andamento (tabela exam_flow) e os laudos que o PACIENTE envia (documents + exam_uploads), para que a
+// edição do pedido pelo profissional nunca apague o que o paciente informou, e vice-versa.
+// Isolamento: o paciente só mexe em pedidos LIBERADOS a ele; o profissional só vê os pedidos dele e os
+// laudos enviados para esses pedidos.
+// ============================================================================
+
+export const SCHEMA_EXAMES = `
+CREATE TABLE IF NOT EXISTS exam_flow(
+  item_id TEXT PRIMARY KEY REFERENCES nutrition_items(id) ON DELETE CASCADE,
+  status TEXT NOT NULL, collect_date TEXT, lab TEXT, events TEXT NOT NULL DEFAULT '[]', updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS exam_uploads(
+  document_id TEXT PRIMARY KEY REFERENCES documents(id),
+  item_id TEXT NOT NULL REFERENCES nutrition_items(id), patient_id TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_exam_uploads_item ON exam_uploads(item_id)`;
+
+export const ETAPAS = [
+  ["solicitado", "Solicitado"], ["agendado", "Coleta agendada"], ["coletado", "Coletado"], ["laudo", "Laudo enviado"],
+  ["analise", "Em análise"], ["resultados", "Resultados lançados"], ["concluido", "Concluído"]
+];
+const ORDEM = Object.fromEntries(ETAPAS.map(([k], i) => [k, i]));
+const ROT = Object.fromEntries(ETAPAS);
+const agora = () => new Date().toISOString();
+const hojeBR = (d = 0) => new Date(Date.now() - 3 * 3600e3 + d * 864e5).toISOString().slice(0, 10);
+const isId = s => typeof s === "string" && /^[0-9a-z-]{8,40}$/.test(s);
+const txt = (v, max) => String(v ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim().slice(0, max);
+const dataOk = s => /^\d{4}-\d{2}-\d{2}$/.test(s || "") && !Number.isNaN(Date.parse(s + "T12:00:00Z"));
+const LAUDO_TIPOS = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+const LAUDO_MAX = 8 * 1024 * 1024, CHUNK = 1024 * 1024;
+
+function fluxo(db, item) {
+  const f = db.um("SELECT * FROM exam_flow WHERE item_id=?", item.id);
+  if (f) return { status: f.status, coleta: f.collect_date || "", laboratorio: f.lab || "", eventos: JSON.parse(f.events || "[]"), em: f.updated_at };
+  return { status: "solicitado", coleta: "", laboratorio: "", eventos: [], em: item.updated_at };
+}
+function gravar(db, itemId, f, evento) {
+  const ev = [...(f.eventos || []), { ...evento, em: agora() }].slice(-60);
+  db.run("INSERT INTO exam_flow(item_id,status,collect_date,lab,events,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(item_id) DO UPDATE SET status=excluded.status, collect_date=excluded.collect_date, lab=excluded.lab, events=excluded.events, updated_at=excluded.updated_at",
+    itemId, f.status, f.coleta || null, f.laboratorio || null, JSON.stringify(ev), agora());
+}
+function laudos(db, itemId) {
+  return db.q("SELECT d.id, d.title, d.mime, d.size, d.created_at FROM exam_uploads e JOIN documents d ON d.id=e.document_id WHERE e.item_id=? AND d.removed_at IS NULL ORDER BY d.created_at", itemId)
+    .map(d => ({ id: d.id, titulo: d.title, tipo: LAUDO_TIPOS[d.mime], tamanho: d.size, data: d.created_at }));
+}
+const pub = (db, r, extra = {}) => {
+  const c = JSON.parse(r.data || "{}"), f = fluxo(db, r);
+  return { id: r.id, titulo: r.title, data: r.date, liberado: Boolean(r.released), conteudo: c, fluxo: { ...f, rotulo: ROT[f.status] }, laudos: laudos(db, r.id), ...extra };
+};
+
+// o profissional pode abrir o laudo que o paciente enviou para um pedido dele
+export function laudoDoProfissional(db, u, doc) {
+  return Boolean(doc && u.role === "professional" && db.um("SELECT 1 FROM exam_uploads e JOIN nutrition_items n ON n.id=e.item_id WHERE e.document_id=? AND n.professional_id=?", doc.id, u.id));
+}
+
+// chamado quando o profissional salva "Resultados de exames" ligado a um pedido
+export function resultadosDoPedido(db, u, pedidoId) {
+  if (!isId(pedidoId)) return;
+  const r = db.um("SELECT * FROM nutrition_items WHERE id=? AND professional_id=? AND kind='pedido_exames' AND removed_at IS NULL", pedidoId, u.id);
+  if (!r) return;
+  const f = fluxo(db, r);
+  if (ORDEM[f.status] >= ORDEM.resultados) return;
+  gravar(db, r.id, { ...f, status: "resultados" }, { quem: "profissional", acao: "resultados", texto: "Resultados lançados na ficha" });
+  if (r.released) db.notificar(r.patient_id, "Seus exames foram analisados", `${db.prof(u.id)?.nome || "Profissional"} lançou os resultados.`, "exames");
+}
+
+export async function examesApi(db, u, rota, met, b, request, falha) {
+  // ------------------------------------------------------------ paciente
+  if (u.role === "patient") {
+    const id = u.id;
+    if (rota === "/paciente/exames" && met === "GET") {
+      const pedidos = db.q("SELECT * FROM nutrition_items WHERE patient_id=? AND kind='pedido_exames' AND released=1 AND removed_at IS NULL ORDER BY date DESC, updated_at DESC", id)
+        .map(r => { const p = db.prof(r.professional_id); return pub(db, r, { profissional: p?.nome || "", registro: p?.registro || "" }); });
+      const liberados = kind => db.q("SELECT * FROM nutrition_items WHERE patient_id=? AND kind=? AND released=1 AND removed_at IS NULL ORDER BY date DESC", id, kind)
+        .map(r => ({ id: r.id, titulo: r.title, data: r.date, conteudo: JSON.parse(r.data || "{}"), profissional: db.prof(r.professional_id)?.nome || "" }));
+      return { pedidos, resumos: liberados("resumo_exames"), resultados: liberados("exames") };
+    }
+    const m = rota.match(/^\/paciente\/exames\/([^/]+)\/(etapa|laudo)$/);
+    if (!m) return undefined;
+    const r = isId(m[1]) ? db.um("SELECT * FROM nutrition_items WHERE id=? AND patient_id=? AND kind='pedido_exames' AND released=1 AND removed_at IS NULL", m[1], id) : null;
+    if (!r) falha("nao_encontrado", 404);
+    const f = fluxo(db, r);
+    if (m[2] === "etapa" && met === "POST") {
+      db.limite("exame_etapa:" + id, 60, 24 * 3600e3);
+      if (ORDEM[f.status] >= ORDEM.analise) falha("dados_invalidos", 400, "Este pedido já está com o profissional.");
+      const acao = String(b.acao || ""), data = txt(b.data, 10), lab = txt(b.laboratorio, 80);
+      if (acao === "agendar") {
+        if (!dataOk(data) || data < hojeBR(-1) || data > hojeBR(180)) falha("dados_invalidos", 400, "Escolha a data da coleta.");
+        gravar(db, r.id, { ...f, status: ORDEM[f.status] > ORDEM.agendado ? f.status : "agendado", coleta: data, laboratorio: lab || f.laboratorio }, { quem: "paciente", acao, texto: `Coleta marcada para ${data}${lab ? " · " + lab : ""}` });
+      } else if (acao === "coletei") {
+        if (!dataOk(data) || data > hojeBR() || data < hojeBR(-120)) falha("dados_invalidos", 400, "Informe quando fez a coleta.");
+        gravar(db, r.id, { ...f, status: ORDEM[f.status] > ORDEM.coletado ? f.status : "coletado", coleta: data, laboratorio: lab || f.laboratorio }, { quem: "paciente", acao, texto: `Coleta feita em ${data}${lab ? " · " + lab : ""}` });
+        db.notificar(r.professional_id, "Exames coletados", `${db.nomePaciente(id)} fez a coleta de ${r.title}`, "exames");
+      } else falha("dados_invalidos", 400);
+      db.audit(u, "exame_" + acao, { tipo: "pedido_exames", id: r.id, paciente: id });
+      return { ok: true };
+    }
+    if (m[2] === "laudo" && met === "PUT") {
+      db.limite("exame_laudo:" + id, 20, 24 * 3600e3);
+      if ((db.um("SELECT COUNT(*) n FROM exam_uploads WHERE item_id=?", r.id)?.n || 0) >= 10) falha("dados_invalidos", 400, "Limite de 10 arquivos por pedido.");
+      const mime = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+      if (!LAUDO_TIPOS[mime]) falha("dados_invalidos", 415, "Envie o laudo em PDF, JPG, PNG ou WEBP.");
+      if (Number(request.headers.get("content-length") || 0) > LAUDO_MAX) falha("dados_invalidos", 413, "Arquivo acima de 8 MB.");
+      const buf = new Uint8Array(await request.arrayBuffer());
+      if (!buf.length || buf.length > LAUDO_MAX) falha("dados_invalidos", 413, "Arquivo vazio ou acima de 8 MB.");
+      const s = [...buf.slice(0, 12)], asc = (i, j) => String.fromCharCode(...s.slice(i, j));
+      const ok = { "application/pdf": asc(0, 5) === "%PDF-", "image/jpeg": s[0] === 0xFF && s[1] === 0xD8 && s[2] === 0xFF, "image/png": s[0] === 0x89 && asc(1, 4) === "PNG", "image/webp": asc(0, 4) === "RIFF" && asc(8, 12) === "WEBP" }[mime];
+      if (!ok) { db.audit(u, "upload_rejeitado", { paciente: id, resultado: "negado" }); falha("dados_invalidos", 415, "O conteúdo do arquivo não corresponde ao tipo informado."); }
+      const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", buf))].map(x => x.toString(16).padStart(2, "0")).join("");
+      const doc = crypto.randomUUID(), titulo = `Laudo · ${r.title}`.slice(0, 120);
+      db.run("INSERT INTO documents(id,patient_id,uploaded_by,encounter_id,title,filename,mime,size,sha256,visibility,created_at,removed_at,category) VALUES(?,?,?,NULL,?,?,?,?,?,'paciente',?,NULL,'exames')",
+        doc, id, id, titulo, "laudo." + LAUDO_TIPOS[mime], mime, buf.length, hash, agora());
+      for (let i = 0, k = 0; i < buf.length; i += CHUNK, k++) db.run("INSERT INTO document_chunks VALUES(?,?,?)", doc, k, buf.slice(i, i + CHUNK));
+      db.run("INSERT INTO exam_uploads(document_id,item_id,patient_id,created_at) VALUES(?,?,?,?)", doc, r.id, id, agora());
+      gravar(db, r.id, { ...f, status: ORDEM[f.status] > ORDEM.laudo ? f.status : "laudo" }, { quem: "paciente", acao: "laudo", texto: "Laudo enviado" });
+      db.notificar(r.professional_id, "Laudo recebido", `${db.nomePaciente(id)} enviou o laudo de ${r.title}`, "exames");
+      db.audit(u, "exame_laudo_enviado", { tipo: "document", id: doc, paciente: id });
+      return { ok: true, id: doc };
+    }
+    return undefined;
+  }
+  // ------------------------------------------------------------ profissional
+  if (u.role !== "professional") return undefined;
+  if (rota === "/prof/exames/central" && met === "GET") {
+    const lista = db.q("SELECT * FROM nutrition_items WHERE professional_id=? AND kind='pedido_exames' AND patient_id IS NOT NULL AND removed_at IS NULL ORDER BY updated_at DESC LIMIT 400", u.id)
+      .map(r => pub(db, r, { paciente: db.nomePaciente(r.patient_id) || "", pacienteId: r.patient_id }));
+    db.audit(u, "central_exames_visualizada", { tipo: "pedido_exames" });
+    return { pedidos: lista, etapas: ETAPAS };
+  }
+  const mp = rota.match(/^\/prof\/exames\/paciente\/([^/]+)$/);
+  if (mp && met === "GET") {
+    db.acessoPaciente(u, mp[1]);
+    return { pedidos: db.q("SELECT * FROM nutrition_items WHERE professional_id=? AND patient_id=? AND kind='pedido_exames' AND removed_at IS NULL ORDER BY date DESC", u.id, mp[1]).map(r => pub(db, r)), etapas: ETAPAS };
+  }
+  const m = rota.match(/^\/prof\/exames\/([^/]+)\/etapa$/);
+  if (m && met === "POST") {
+    const r = isId(m[1]) ? db.um("SELECT * FROM nutrition_items WHERE id=? AND professional_id=? AND kind='pedido_exames' AND removed_at IS NULL", m[1], u.id) : null;
+    if (!r) falha("proibido", 403);
+    db.acessoPaciente(u, r.patient_id);
+    const acao = String(b.status || "");
+    if (!(acao in ORDEM)) falha("dados_invalidos", 400);
+    const f = fluxo(db, r), nota = txt(b.nota, 300);
+    gravar(db, r.id, { ...f, status: acao }, { quem: "profissional", acao, texto: `${ROT[acao]}${nota ? " · " + nota : ""}` });
+    if (acao === "concluido" && r.released) db.notificar(r.patient_id, "Exames concluídos", `${db.prof(u.id)?.nome || "Profissional"} concluiu a análise de ${r.title}.`, "exames");
+    db.audit(u, "exame_etapa", { tipo: "pedido_exames", id: r.id, paciente: r.patient_id });
+    return { ok: true };
+  }
+  return undefined;
+}

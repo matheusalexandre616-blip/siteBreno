@@ -1,6 +1,7 @@
 // CORPUS CONNECT · Portal do paciente (simples, acolhedor e intuitivo)
 import { CATEGORIAS_DOC } from "/clinica/portal/modelos.js";
 import { telaPlano, telaDiario } from "/clinica/portal/paciente-nutri.js";
+import { telaMeusExames } from "/clinica/portal/exames-central.js";
 import { cardPrefsPaciente } from "/clinica/portal/integracoes-ui.js";
 import { telaHoje, telaDiarioCompras, telaEvolucao, preConsultaFluxo } from "/clinica/portal/paciente-app.js";
 import { telaChat } from "/clinica/portal/chat-ui.js";
@@ -27,6 +28,7 @@ const ITENS = [
   { id: "inicio", rotulo: "Visão geral", icone: "hist" },
   { id: "consultas", rotulo: "Minhas consultas", curto: "Consultas", icone: "cal" },
   { id: "plano", rotulo: "Meu plano completo", curto: "Plano", icone: "clipboard" },
+  { id: "exames", rotulo: "Meus exames", curto: "Exames", icone: "auditoria" },
   { id: "historico", rotulo: "Meu histórico", curto: "Histórico", icone: "hist" },
   { id: "documentos", rotulo: "Meus documentos", curto: "Documentos", icone: "docs" },
   { id: "profissionais", rotulo: "Meus profissionais", icone: "equipe" },
@@ -47,7 +49,7 @@ const P = fn => protegido("paciente", fn);
 
 async function abrir(id, el, args = []) {
   const ctx = { EU, shell };
-  const telas = { inicio, consultas, historico, documentos, profissionais, perfil, notificacoes, privacidade, plano: e => telaPlano(e, EU),
+  const telas = { inicio, consultas, historico, documentos, profissionais, perfil, notificacoes, privacidade, plano: e => telaPlano(e, EU), exames: e => telaMeusExames(e, EU),
     hoje: e => telaHoje(e, ctx), diario: e => telaDiarioCompras(e, args), evolucao: e => telaEvolucao(e, ctx),
     chat: e => telaChat(e, args, { papel: "paciente", contadores: n => shell.contadores("chat", n) }) };
   await telas[id](el);

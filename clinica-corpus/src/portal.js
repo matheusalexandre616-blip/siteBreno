@@ -24,6 +24,8 @@ import { hashSenha } from "./portal-cripto.js";
 import { ADMIN_SETUP } from "./portal-seed.js";
 import { PROVISORIO } from "./portal-provisorio.js";
 import { emailAtivo, enviarEmail } from "./portal-email.js";
+import { analisarFotoDiario, fotoIaAdmin } from "./foto-ia.js";
+import { SCHEMA_EXAMES, examesApi, laudoDoProfissional } from "./exames-fluxo.js";
 import { nutriProfissional, nutriPaciente, fotoDiario, salvarFotoDiario, icalAgenda } from "./portal-nutri.js";
 import { migrarAgenda, conflito, livres, duracao, nomeServico, criarConsulta, mudarSituacao, historico, processarFila, canaisPadrao,
   icsConsulta, linkGoogle, assinaturaConvite, ABERTAS, SITUACOES } from "./agenda-motor.js";
@@ -133,6 +135,7 @@ export class PortalDB extends DurableObject {
     this.sql = ctx.storage.sql;
     try { this.sql.exec("PRAGMA foreign_keys = ON"); } catch {}
     for (const st of SCHEMA.split(";").map(s => s.trim()).filter(Boolean)) this.sql.exec(st);
+    for (const st of SCHEMA_EXAMES.split(";").map(s => s.trim()).filter(Boolean)) this.sql.exec(st);
     for (const [role, r] of Object.entries(ROLES))
       this.sql.exec("INSERT OR REPLACE INTO access_roles VALUES(?,?,?)", role, r.description, JSON.stringify(r.permissions));
     // Perfis iniciais dos profissionais (sem senha: o acesso nasce de um convite da administração)
@@ -151,6 +154,10 @@ export class PortalDB extends DurableObject {
     for (const r of this.q("SELECT user_id, slug FROM professional_profiles")) this.sql.exec("UPDATE users SET username=? WHERE id=? AND username IS NULL", r.slug, r.user_id);
     // Migração: categoria dos documentos (Exames, Avaliações, Documentos, Orientações, Arquivos da clínica)
     if (!this.q("PRAGMA table_info(documents)").some(c => c.name === "category")) this.sql.exec("ALTER TABLE documents ADD COLUMN category TEXT NOT NULL DEFAULT 'documentos'");
+    // Migração: diário com alimentos calculados (itens) e passos do dia
+    const colsDiario = this.q("PRAGMA table_info(food_diary)").map(c => c.name);
+    if (!colsDiario.includes("items")) this.sql.exec("ALTER TABLE food_diary ADD COLUMN items TEXT");
+    if (!colsDiario.includes("steps")) this.sql.exec("ALTER TABLE food_diary ADD COLUMN steps INTEGER");
     // Senha provisória pedida pela clínica: aplicada uma vez, só a quem não tem senha, com troca obrigatória
     if (PROVISORIO && !this.um("SELECT 1 FROM settings WHERE key=?", "provisorio_" + PROVISORIO.versao)) {
       for (const [slug, hash] of Object.entries(PROVISORIO.hashes)) {
@@ -356,7 +363,7 @@ export class PortalDB extends DurableObject {
     }
     const mDiarioFoto = rota.match(/^\/(?:paciente|prof)\/diario\/([^/]+)\/foto$/);
     const mChatFoto = rota.match(/^\/(?:paciente|prof)\/chat\/foto\/([^/]+)$/);
-    const ehUpload = (met === "POST" && rota === "/prof/documentos") || (met === "PUT" && rota === "/paciente/foto") || (met === "PUT" && mDiarioFoto) || (met === "PUT" && mChatFoto);
+    const ehUpload = (met === "POST" && rota === "/prof/documentos") || (met === "PUT" && rota === "/paciente/foto") || (met === "PUT" && mDiarioFoto) || (met === "PUT" && mChatFoto) || (met === "PUT" && /^\/paciente\/exames\/[^/]+\/laudo$/.test(rota));
     let b = {};
     if (!ehUpload && (met === "POST" || met === "PUT")) {
       const t = await request.text();
@@ -409,6 +416,13 @@ export class PortalDB extends DurableObject {
     // fotos do chat (só quem participa da conversa)
     if (mChatFoto && met === "GET" && (u.role === "patient" || u.role === "professional")) return fotoChat(this, u, mChatFoto[1], falha);
     if (mChatFoto && met === "PUT" && ((u.role === "patient" && rota.startsWith("/paciente/")) || (u.role === "professional" && rota.startsWith("/prof/")))) return json(await salvarFotoChat(this, u, mChatFoto[1], request, falha));
+    const mAnalisar = rota.match(/^\/paciente\/diario\/([^/]+)\/analisar$/);
+    if (mAnalisar && met === "POST" && u.role === "patient") return json(await analisarFotoDiario(this, this.env, u, mAnalisar[1], falha));
+    if (rota.startsWith("/paciente/exames") || rota.startsWith("/prof/exames/")) {
+      if (rota.startsWith("/paciente/") ? u.role !== "patient" : u.role !== "professional") return this.negado(u, rota);
+      const r = await examesApi(this, u, rota, met, b, request, falha); if (r !== undefined) return json(r); falha("nao_encontrado", 404);
+    }
+    if (rota === "/integracoes/foto-ia") { if (u.role !== "admin") return this.negado(u, rota); return json(fotoIaAdmin(this, this.env, u, met, b, falha)); }
     const mPacIcs = rota.match(/^\/paciente\/consultas\/([^/]+)\/ics$/);
     if (mPacIcs && met === "GET" && u.role === "patient") {
       const a = this.um("SELECT * FROM appointments WHERE id=? AND patient_id=?", mPacIcs[1], u.id); if (!a) falha("nao_encontrado", 404);
@@ -613,7 +627,7 @@ export class PortalDB extends DurableObject {
   docVisivel(u, doc) {
     if (!doc || doc.removed_at) return false;
     if (u.role === "patient") return doc.patient_id === u.id && doc.visibility === "paciente";
-    if (u.role === "professional") return doc.uploaded_by === u.id || Boolean(doc.encounter_id && this.compartilhadoCom(doc.encounter_id, u.id));
+    if (u.role === "professional") return doc.uploaded_by === u.id || Boolean(doc.encounter_id && this.compartilhadoCom(doc.encounter_id, u.id)) || laudoDoProfissional(this, u, doc);
     return false; // admin não abre documentos clínicos
   }
   async linkDocumento(u, rota) {
