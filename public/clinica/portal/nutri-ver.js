@@ -11,6 +11,7 @@ export const TIPOS = {
   plano: { nome: "Plano alimentar", curto: "Plano alimentar", icone: "clipboard", cor: "bege", desc: "Refeições com alimentos e quantidades, cálculo automático e substituições." },
   recordatorio: { nome: "Recordatório alimentar", curto: "Recordatório", icone: "hist", cor: "roxo", desc: "O que o paciente comeu em um dia típico, com cálculo de consumo." },
   prescricao: { nome: "Prescrição de suplementos", curto: "Prescrição", icone: "editar", cor: "azul", desc: "Suplementos e fórmulas com dose, posologia e duração." },
+  manipulado: { nome: "Prescrição de manipulados", curto: "Manipulados", icone: "editar", cor: "roxo", desc: "Fórmulas manipuladas: ativos e doses, forma farmacêutica, quantidade e posologia." },
   pedido_exames: { nome: "Pedido de exames", curto: "Pedido de exames", icone: "doc", cor: "verde", desc: "Solicitação de exames laboratoriais pronta para imprimir." },
   exames: { nome: "Resultados de exames", curto: "Exames", icone: "auditoria", cor: "amar", desc: "Valores com faixa de referência e evolução entre coletas." },
   metas: { nome: "Metas", curto: "Metas", icone: "ok", cor: "verde", desc: "Metas combinadas com o paciente e o acompanhamento de cada uma." },
@@ -83,12 +84,14 @@ export function verPlano(c, opts = {}) {
   const meta = c.meta || {};
   return h("div", { class: "nv" },
     c.rotina ? h("p", { class: "nv-nota" }, h("b", {}, "Rotina: "), c.rotina) : null,
+    c.modo === "equivalentes" && c.eqTab?.grupos ? (() => { const t = { kcal: 0, cho: 0, ptn: 0, lip: 0 }; for (const r of c.refeicoes || []) for (const [g, n] of Object.entries(r.porcoes || {})) { const G = c.eqTab.grupos[g]; if (G) for (const k in t) t[k] += (Number(n) || 0) * (Number(G[k]) || 0); }
+      return t.kcal ? h("div", { class: "nv-kpis" }, [["Energia", `${f0(t.kcal)} kcal`], ["Carboidratos", `${f0(t.cho)} g`], ["Proteínas", `${f0(t.ptn)} g`], ["Lipídios", `${f0(t.lip)} g`]].map(([r, v]) => kp(r, v, ""))) : null; })() : null,
     !qual && dia.kcal ? h("div", { class: "nv-kpis" }, C.NUTRIENTES.map(([k, rot, un]) => kp(rot, `${f0(dia[k])} ${un}`, !paciente && meta[k] ? `Meta ${f0(meta[k])} ${un}` : ""))) : null,
     (c.refeicoes || []).map((r, i) => paciente && !r.itens?.length && !r.texto && !r.subs && !Object.values(r.porcoes || {}).some(Number) ? null : h("section", { class: "nv-ref" },
       h("div", { class: "nv-ref-t" }, h("b", {}, r.nome || REFEICOES[r.tipo] || "Refeição"), r.hora ? h("span", {}, r.hora) : null, !qual && porRefeicao[i]?.kcal ? h("small", {}, `${f0(porRefeicao[i].kcal)} kcal`) : null,
         !paciente && c.reacoes?.[i] ? h("span", { class: "etq " + (c.reacoes[i] === "gostei" ? "etq-verde" : "etq-amar") }, `Paciente: ${{ gostei: "gostei", dificil: "achei difícil", trocaria: "trocaria" }[c.reacoes[i]]}`) : null),
       r.itens?.length ? h("ul", { class: "nv-itens" }, r.itens.map(it => h("li", {}, h("span", {}, it.nome), h("em", {}, [it.med, it.g ? `${numBR(it.g)} g` : ""].filter(Boolean).join(" · "))))) : null,
-      c.modo === "equivalentes" && r.porcoes && Object.values(r.porcoes).some(Number) ? h("ul", { class: "nv-itens" }, Object.entries(r.porcoes).filter(([, n]) => Number(n)).map(([g, n]) => h("li", {}, h("span", {}, C.EQUIV[g]?.[0] || g), h("em", {}, `${numBR(n)} porç${Number(n) === 1 ? "ão" : "ões"}`)))) : null,
+      c.modo === "equivalentes" && r.porcoes && Object.values(r.porcoes).some(Number) ? h("ul", { class: "nv-itens" }, Object.entries(r.porcoes).filter(([, n]) => Number(n)).map(([g, n]) => h("li", {}, h("span", {}, c.eqTab?.grupos?.[g]?.nome || C.EQUIV[g]?.[0] || g), h("em", {}, `${numBR(n)} porç${Number(n) === 1 ? "ão" : "ões"}`)))) : null,
       opts?.acoesRefeicao ? opts.acoesRefeicao(r, i) : null,
       r.texto ? h("p", { class: "nv-texto" }, r.texto) : null,
       r.subs ? h("div", { class: "nv-subs" }, h("small", {}, "Substituições"), h("p", {}, r.subs)) : null)),
@@ -126,6 +129,13 @@ export function rosca(partes) {
 export function listaSubstituicao(c) {
   const grupos = [...new Set((c.refeicoes || []).flatMap(r => Object.entries(r.porcoes || {}).filter(([, n]) => Number(n)).map(([g]) => g)))];
   if (!grupos.length) return null;
+  if (c.eqTab?.grupos && c.eqTab.lista) {
+    const bloco = g => { const G = c.eqTab.grupos[g];
+      const itens = c.eqTab.lista.filter(x => x.g === g).map(x => h("li", {}, h("span", {}, x.n), h("em", {}, [x.med, x.gr ? `${numBR(x.gr)} g` : ""].filter(Boolean).join(" · "))));
+      return h("div", { class: "nv-subst-g" }, h("b", {}, `${G.nome} · ${Math.round(Number(G.kcal) || 0)} kcal`), h("ul", {}, itens)); };
+    return h("section", {}, tit("Lista de substituição (1 porção de cada grupo)"), h("div", { class: "nv-subst" }, grupos.filter(g => c.eqTab.grupos[g]).map(bloco)),
+      c.eqTab.fonte ? h("p", { class: "nv-nota" }, `Tabela de equivalentes: ${c.eqTab.fonte}.`) : null);
+  }
   const arred5 = g => Math.max(5, Math.round(g / 5) * 5);
   return h("section", {}, tit("Lista de substituição (1 porção de cada grupo)"), h("div", { class: "nv-subst" }, grupos.map(g => h("div", { class: "nv-subst-g" }, h("b", {}, `${C.EQUIV[g][0]} · ${C.EQUIV[g][1]} kcal`),
     h("ul", {}, ALIMENTOS.filter(a => a.g === g && a.kcal > 5).slice(0, 14).map(a => { const gr = arred5(C.gramasEquivalentes(a, g)); const med = a.m ? numBR(C.arred(gr / a.m[1], 1)) + " " + a.m[0] : ""; return h("li", {}, h("span", {}, a.n), h("em", {}, [med, `${gr} g`].filter(Boolean).join(" · "))); }))))));
@@ -142,6 +152,15 @@ export function listaCompras(c) {
 export function verPrescricao(c) {
   return h("div", { class: "nv" },
     h("ol", { class: "nv-presc" }, (c.itens || []).filter(i => i.nome).map(i => h("li", {}, h("b", {}, i.nome), h("div", {}, [i.dose && `Dose: ${i.dose}`, i.posologia && `Como usar: ${i.posologia}`, i.duracao && `Duração: ${i.duracao}`].filter(Boolean).join(" · ")), i.obs ? h("small", {}, i.obs) : null))),
+    c.orientacoes ? [tit("Orientações"), texto(c.orientacoes)] : null);
+}
+export function verManipulado(c) {
+  return h("div", { class: "nv" },
+    h("ol", { class: "nv-presc" }, (c.formulas || []).filter(f => (f.ativos || []).some(a => a.ativo)).map(f => h("li", {},
+      h("b", {}, [f.nome, [f.forma, f.quantidade].filter(Boolean).join(" · ")].filter(Boolean).join(" — ") || "Fórmula"),
+      h("ul", { class: "nv-itens" }, (f.ativos || []).filter(a => a.ativo).map(a => h("li", {}, h("span", {}, a.ativo), h("em", {}, a.dose || "")))),
+      f.excipiente ? h("div", {}, `Excipiente: ${f.excipiente}`) : null,
+      h("div", {}, [f.posologia && `Como usar: ${f.posologia}`, f.duracao && `Duração: ${f.duracao}`].filter(Boolean).join(" · "))))),
     c.orientacoes ? [tit("Orientações"), texto(c.orientacoes)] : null);
 }
 export function verPedido(c) {
@@ -197,7 +216,7 @@ export function verInfantil(c) {
 }
 
 export function verItem(tipo, c, opts) {
-  return ({ avaliacao: verAvaliacao, gasto: verGasto, plano: verPlano, recordatorio: verPlano, modelo_plano: verPlano, prescricao: verPrescricao, modelo_prescricao: verPrescricao,
+  return ({ avaliacao: verAvaliacao, gasto: verGasto, plano: verPlano, recordatorio: verPlano, modelo_plano: verPlano, prescricao: verPrescricao, modelo_prescricao: verPrescricao, manipulado: verManipulado,
     pedido_exames: verPedido, exames: verExames, metas: verMetas, orientacao: verOrientacao, modelo_orientacao: verOrientacao,
     anamnese: verAnamnese, modelo_anamnese: verAnamnese, questionario: verQuestionario, gestante: verGestante, infantil: verInfantil })[tipo]?.(c || {}, opts) || h("div");
 }

@@ -11,12 +11,12 @@
 // tipos por paciente e tipos de biblioteca (sem paciente)
 export const TIPOS_PACIENTE = {
   avaliacao: "Avaliação antropométrica", gasto: "Gasto energético", plano: "Plano alimentar", recordatorio: "Recordatório alimentar",
-  prescricao: "Prescrição de suplementos", pedido_exames: "Pedido de exames", exames: "Resultados de exames", metas: "Metas", orientacao: "Orientações",
+  prescricao: "Prescrição de suplementos", manipulado: "Prescrição de manipulados", pedido_exames: "Pedido de exames", exames: "Resultados de exames", metas: "Metas", orientacao: "Orientações",
   anamnese: "Anamnese", questionario: "Questionário", gestante: "Avaliação de gestante", infantil: "Avaliação infantil"
 };
-export const TIPOS_BIBLIOTECA = { modelo_plano: "Modelo de plano alimentar", modelo_prescricao: "Modelo de prescrição", modelo_orientacao: "Material educativo", modelo_anamnese: "Modelo de anamnese", alimento: "Alimento próprio" };
+export const TIPOS_BIBLIOTECA = { modelo_plano: "Modelo de plano alimentar", modelo_prescricao: "Modelo de prescrição", modelo_orientacao: "Material educativo", modelo_anamnese: "Modelo de anamnese", alimento: "Alimento próprio", medida: "Medida caseira", equivalentes: "Tabela de equivalentes" };
 // o que pode ser liberado ao paciente
-const LIBERAVEIS = ["avaliacao", "plano", "prescricao", "pedido_exames", "exames", "metas", "orientacao", "questionario", "gestante", "infantil"];
+const LIBERAVEIS = ["avaliacao", "plano", "prescricao", "manipulado", "pedido_exames", "exames", "metas", "orientacao", "questionario", "gestante", "infantil"];
 const DADOS_MAX = 50000;
 const DIARIO_FOTO_MAX = 600 * 1024;
 const REFEICOES = ["cafe", "lanche_manha", "almoco", "lanche_tarde", "jantar", "ceia", "outro"];
@@ -123,11 +123,23 @@ export async function nutriProfissional(db, u, rota, met, b, url, falha) {
     return { itens: db.q("SELECT * FROM nutrition_items WHERE professional_id=? AND patient_id IS NULL AND removed_at IS NULL ORDER BY kind, title", u.id).map(r => itemPub(r)) };
   if (rota === "/prof/biblioteca" && met === "POST") {
     const v = validarItem(b, TIPOS_BIBLIOTECA, falha);
-    if (db.um("SELECT COUNT(*) n FROM nutrition_items WHERE professional_id=? AND patient_id IS NULL AND removed_at IS NULL", u.id).n >= 1500) falha("dados_invalidos", 400, "Biblioteca cheia. Remova itens antigos.");
+    if (db.um("SELECT COUNT(*) n FROM nutrition_items WHERE professional_id=? AND patient_id IS NULL AND removed_at IS NULL", u.id).n >= 6000) falha("dados_invalidos", 400, "Biblioteca cheia. Remova itens antigos.");
     const id = crypto.randomUUID();
     db.run("INSERT INTO nutrition_items(id,patient_id,professional_id,kind,title,data,date,released,created_at,updated_at) VALUES(?,NULL,?,?,?,?,?,0,?,?)", id, u.id, v.kind, v.titulo, v.json, v.data, agora(), agora());
     db.audit(u, "biblioteca_item_criado", { tipo: v.kind, id });
     return { ok: true, id };
+  }
+  // importação em lote de planilha (alimentos e medidas caseiras), até 400 por chamada
+  if (rota === "/prof/biblioteca/lote" && met === "POST") {
+    const itens = Array.isArray(b.itens) ? b.itens : [];
+    if (!itens.length || itens.length > 400) falha("dados_invalidos", 400, "Envie de 1 a 400 itens por vez.");
+    const vs = itens.map(it => { if (!["alimento", "medida"].includes(String(it?.tipo))) falha("dados_invalidos", 400, "Só alimentos e medidas podem ser importados em lote."); return validarItem(it, TIPOS_BIBLIOTECA, falha); });
+    const n = db.um("SELECT COUNT(*) n FROM nutrition_items WHERE professional_id=? AND patient_id IS NULL AND removed_at IS NULL", u.id).n;
+    if (n + vs.length > 6000) falha("dados_invalidos", 400, "Biblioteca cheia (limite de 6.000 itens). Remova itens antigos.");
+    const t = agora();
+    for (const v of vs) db.run("INSERT INTO nutrition_items(id,patient_id,professional_id,kind,title,data,date,released,created_at,updated_at) VALUES(?,NULL,?,?,?,?,?,0,?,?)", crypto.randomUUID(), u.id, v.kind, v.titulo, v.json, v.data, t, t);
+    db.audit(u, "biblioteca_importada", { tipo: "lote", id: null });
+    return { ok: true, criados: vs.length };
   }
   // diário alimentar: retorno do profissional
   const md = rota.match(/^\/prof\/diario\/([^/]+)\/comentario$/);
