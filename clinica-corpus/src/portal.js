@@ -25,6 +25,7 @@ import { ADMIN_SETUP } from "./portal-seed.js";
 import { PROVISORIO } from "./portal-provisorio.js";
 import { emailAtivo, enviarEmail } from "./portal-email.js";
 import { analisarFotoDiario, fotoIaAdmin } from "./foto-ia.js";
+import { SCHEMA_EMISSAO, validarCodigo, assinaturaApi } from "./documento-emitido.js";
 import { SCHEMA_EXAMES, examesApi, laudoDoProfissional, proximoLembreteExames, lembretesExames } from "./exames-fluxo.js";
 import { nutriProfissional, nutriPaciente, fotoDiario, salvarFotoDiario, icalAgenda } from "./portal-nutri.js";
 import { migrarAgenda, conflito, livres, duracao, nomeServico, criarConsulta, mudarSituacao, historico, processarFila, canaisPadrao,
@@ -136,6 +137,7 @@ export class PortalDB extends DurableObject {
     try { this.sql.exec("PRAGMA foreign_keys = ON"); } catch {}
     for (const st of SCHEMA.split(";").map(s => s.trim()).filter(Boolean)) this.sql.exec(st);
     for (const st of SCHEMA_EXAMES.split(";").map(s => s.trim()).filter(Boolean)) this.sql.exec(st);
+    for (const st of SCHEMA_EMISSAO.split(";").map(s => s.trim()).filter(Boolean)) this.sql.exec(st);
     for (const [role, r] of Object.entries(ROLES))
       this.sql.exec("INSERT OR REPLACE INTO access_roles VALUES(?,?,?)", role, r.description, JSON.stringify(r.permissions));
     // Perfis iniciais dos profissionais (sem senha: o acesso nasce de um convite da administração)
@@ -356,6 +358,10 @@ export class PortalDB extends DurableObject {
       return new Response(icsConsulta(this, a), { headers: { "content-type": "text/calendar; charset=utf-8", "content-disposition": "inline; filename=consulta-clinica-corpus.ics", "cache-control": "no-store", "x-robots-tag": "noindex" } });
     }
 
+    // conferência pública de um pedido emitido (código impresso no documento)
+    const mVal = rota.match(/^\/validar\/([0-9A-Za-z-]{10,12})$/);
+    if (mVal && met === "GET") { this.limite("validar:" + ipc, 60, 60 * 60e3); return json(validarCodigo(this, mVal[1]), 200, { "cache-control": "no-store", "x-robots-tag": "noindex" }); }
+
     // integrações: volta do consentimento do Google e webhook oficial do WhatsApp (assinado pela Meta)
     if (rota === "/google/retorno" && met === "GET") { this.limite("goauth:" + ipc, 30, 60 * 60e3); const r = await googleRetornoOAuth(this, this.env, url); this._fila = true; return r; }
     if (rota === "/whatsapp/webhook") { const r = await webhookWhatsApp(this, this.env, request, url); return r; }
@@ -366,7 +372,7 @@ export class PortalDB extends DurableObject {
     }
     const mDiarioFoto = rota.match(/^\/(?:paciente|prof)\/diario\/([^/]+)\/foto$/);
     const mChatFoto = rota.match(/^\/(?:paciente|prof)\/chat\/foto\/([^/]+)$/);
-    const ehUpload = (met === "POST" && rota === "/prof/documentos") || (met === "PUT" && rota === "/paciente/foto") || (met === "PUT" && mDiarioFoto) || (met === "PUT" && mChatFoto) || (met === "PUT" && /^\/paciente\/exames\/[^/]+\/laudo$/.test(rota));
+    const ehUpload = (met === "POST" && rota === "/prof/documentos") || (met === "PUT" && rota === "/paciente/foto") || (met === "PUT" && mDiarioFoto) || (met === "PUT" && mChatFoto) || (met === "PUT" && /^\/paciente\/exames\/[^/]+\/laudo$/.test(rota)) || (met === "PUT" && rota === "/prof/assinatura");
     let b = {};
     if (!ehUpload && (met === "POST" || met === "PUT")) {
       const t = await request.text();
@@ -423,8 +429,9 @@ export class PortalDB extends DurableObject {
     if (mAnalisar && met === "POST" && u.role === "patient") return json(await analisarFotoDiario(this, this.env, u, mAnalisar[1], falha));
     if (rota.startsWith("/paciente/exames") || rota.startsWith("/prof/exames/")) {
       if (rota.startsWith("/paciente/") ? u.role !== "patient" : u.role !== "professional") return this.negado(u, rota);
-      const r = await examesApi(this, u, rota, met, b, request, falha); if (r !== undefined) return json(r); falha("nao_encontrado", 404);
+      const r = await examesApi(this, u, rota, met, b, request, falha); if (r !== undefined) return r instanceof Response ? r : json(r); falha("nao_encontrado", 404);
     }
+    if (rota === "/prof/assinatura") { if (u.role !== "professional") return this.negado(u, rota); const r = await assinaturaApi(this, u, met, request, falha); return r instanceof Response ? r : json(r); }
     if (rota === "/integracoes/foto-ia") { if (u.role !== "admin") return this.negado(u, rota); return json(fotoIaAdmin(this, this.env, u, met, b, falha)); }
     const mPacIcs = rota.match(/^\/paciente\/consultas\/([^/]+)\/ics$/);
     if (mPacIcs && met === "GET" && u.role === "patient") {

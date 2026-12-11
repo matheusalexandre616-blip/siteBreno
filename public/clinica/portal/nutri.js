@@ -6,6 +6,7 @@ import { api, h, ic, dataBR, numBR, hoje, somaDias, toast, msg, enviando, modal,
 import * as C from "/clinica/portal/nutri-calc.js";
 import { ALIMENTOS, GRUPOS } from "/clinica/portal/alimentos.js";
 import { TIPOS, REFEICOES, ROT_MEDIDAS, verItem, imprimir, totaisPlano, foraFaixa, refTexto, itemDiario, analisePlano, verSemana } from "/clinica/portal/nutri-ver.js";
+import { imprimirPedidoProf } from "/clinica/portal/pedido-pdf.js";
 import { QUESTIONARIOS, pontuacao } from "/clinica/portal/questionarios.js";
 import { baseAlimentos, tabelaEquivalentes, gradeEquivalentes, macrosPorcoes, snapshotEq, bibliotecaTab, paraMotor, gruposMotor, buscaAlimento } from "/clinica/portal/tabelas.js";
 import * as MP from "/clinica/portal/motor-porcoes.js";
@@ -133,6 +134,7 @@ function acoesItem(i, pac, d, repinta) {
     h("button", { class: "bt bt-perigo", onclick: async () => { if (!await confirmar("Remover registro?", `"${i.titulo}" sai da ficha${i.liberado ? " e da área do paciente" : ""}.`, "Remover", true)) return; feito(() => api(`/prof/nutri/item/${i.id}/remover`, { metodo: "POST", dados: {} }), "Registro removido."); } }, ic("x"), "Remover"));
 }
 export async function imprimirItem(i, pacienteNome, itens = []) {
+  if (i.tipo === "pedido_exames" && i.id) return imprimirPedidoProf({ id: i.id, c: i.conteudo, titulo: i.titulo, data: i.data, pacienteNome, prof: PROF });
   const opts = i.tipo === "avaliacao" ? await optsAvaliacao(i.conteudo, itens, i.id) : undefined;
   imprimir({ titulo: i.titulo || TIPOS[i.tipo]?.nome, paciente: pacienteNome, profissional: PROF?.nome, registro: PROF?.registro, data: i.data, corpo: verItem(i.tipo, i.conteudo, opts) });
 }
@@ -254,7 +256,7 @@ export async function editorFerramenta(el, pid, tipo, id, { biblioteca: bib = fa
   }
   estado.salvar = () => estado.sujo ? salvar() : Promise.resolve(true);
   const btSalvar = h("button", { type: "button", class: "bt bt-pri", onclick: salvar }, ic("ok"), "Salvar");
-  const btImp = h("button", { type: "button", class: "bt bt-lin", onclick: async () => imprimir({ titulo: titulo.value || T.nome, paciente: perfil?.nome, profissional: PROF?.nome, registro: PROF?.registro, data: data.value, corpo: verItem(tipoVis, ed.coletar(), tipoVis === "avaliacao" ? await optsAvaliacao(ed.coletar(), itens, item?.id) : undefined), assinatura: !ctx.avulso }) }, ic("baixar"), "Imprimir / PDF");
+  const btImp = h("button", { type: "button", class: "bt bt-lin", onclick: async () => tipoVis === "pedido_exames" && pid ? ((estado.sujo || !item) && !(await salvar()) ? null : imprimirPedidoProf({ id: item?.id, c: ed.coletar(), titulo: titulo.value, data: data.value, pacienteNome: perfil?.nome, prof: PROF })) : imprimir({ titulo: titulo.value || T.nome, paciente: perfil?.nome, profissional: PROF?.nome, registro: PROF?.registro, data: data.value, corpo: verItem(tipoVis, ed.coletar(), tipoVis === "avaliacao" ? await optsAvaliacao(ed.coletar(), itens, item?.id) : undefined), assinatura: !ctx.avulso }) }, ic("baixar"), "Imprimir / PDF");
   const btModelo = pid && MODELO_DE[tipoVis] ? h("button", { type: "button", class: "bt bt-ghost", onclick: async ev => {
     try { await enviando(ev.currentTarget, () => api("/prof/biblioteca", { metodo: "POST", dados: { tipo: MODELO_DE[tipoVis], titulo: titulo.value, data: hoje(), conteudo: ed.coletar() } })); BIB = null; toast("Salvo como modelo na sua biblioteca."); } catch (e) { sair401(e); toast(e.message, true); }
   } }, ic("docs"), "Salvar como modelo") : null;

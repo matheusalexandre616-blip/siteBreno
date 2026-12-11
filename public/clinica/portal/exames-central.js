@@ -6,6 +6,7 @@
 import { api, h, ic, dataBR, numBR, hoje, toast, msg, enviando, modal, campo, vazio, cabecalho, card, esqueleto } from "/clinica/portal/nucleo.js";
 import { verItem, imprimir } from "/clinica/portal/nutri-ver.js";
 import { verResumoExames } from "/clinica/portal/exames-paciente.js";
+import { imprimirPedidoPaciente, imprimirPedidoProf } from "/clinica/portal/pedido-pdf.js";
 
 export const ETAPAS = [["solicitado", "Solicitado"], ["agendado", "Coleta agendada"], ["coletado", "Coletado"], ["laudo", "Laudo enviado"], ["analise", "Em análise"], ["resultados", "Resultados lançados"], ["concluido", "Concluído"]];
 const IDX = Object.fromEntries(ETAPAS.map(([k], i) => [k, i]));
@@ -109,7 +110,7 @@ function cartaoPaciente(p, EU, recarregar) {
         c.prazo ? h("p", { class: "rot" }, `Fazer até ${dataBR(c.prazo)}.`) : null,
         f.coleta ? h("p", { class: "exc-coleta" }, ic("cal"), `${at >= IDX.coletado ? "Coleta feita em" : "Coleta marcada para"} ${dataBR(f.coleta)}${f.laboratorio ? " · " + f.laboratorio : ""}`) : null)),
     p.laudos.length ? h("div", { class: "exc-laudos" }, p.laudos.map(l => h("button", { class: "chip", onclick: () => abrirLaudo(l.id) }, ic("doc"), `${l.tipo?.toUpperCase() || "Arquivo"} · ${horaBR(l.data)}`))) : null,
-    h("div", { class: "exc-acoes" }, ...acoes, h("button", { class: "bt bt-ghost bt-sm", onclick: () => imprimir({ titulo: p.titulo, paciente: EU?.nome, profissional: p.profissional, registro: p.registro, data: p.data, corpo: verItem("pedido_exames", c, { paciente: true }) }) }, ic("baixar"), "Imprimir pedido")));
+    h("div", { class: "exc-acoes" }, ...acoes, h("button", { class: "bt bt-ghost bt-sm", onclick: () => imprimirPedidoPaciente(p) }, ic("baixar"), "Pedido em PDF")));
 }
 
 // ================================================================== PROFISSIONAL
@@ -155,6 +156,7 @@ export function cartaoProf(p, recarregar, { ficha = false } = {}) {
       f.status === "resultados" ? h("a", { class: "bt bt-pri bt-sm", href: `#pacientes/${p.pacienteId || p.paciente_id}/exames`, onclick: () => sessionStorage.setItem("corpus_ir_resumo", "1") }, ic("coracao"), "Montar resumo ao paciente") : null,
       IDX[f.status] >= IDX.resultados && f.status !== "concluido" ? h("button", { class: "bt bt-sec bt-sm", onclick: mudar("concluido", "Pedido concluído. O paciente foi avisado.") }, ic("ok"), "Concluir") : null,
       f.status === "concluido" ? h("button", { class: "bt bt-ghost bt-sm", onclick: mudar("analise", "Pedido reaberto.") }, "Reabrir") : null,
+      h("button", { class: "bt bt-ghost bt-sm", onclick: () => imprimirPedidoProf({ id: p.id, c, titulo: p.titulo, data: p.data, pacienteNome: p.paciente }) }, ic("baixar"), "PDF"),
       h("a", { class: "bt bt-ghost bt-sm", href: `#pacientes/${p.pacienteId || p.paciente_id}/ferramenta/pedido_exames/${p.id}` }, ic("doc"), "Ver pedido")));
 }
 

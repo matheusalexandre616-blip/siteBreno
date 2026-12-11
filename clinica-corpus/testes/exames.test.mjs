@@ -124,3 +124,35 @@ test("E05 · avaliações do consultório no pedido: baixa automática, manual e
   p = await ver();
   assert.equal(p.avaliacoes.find(a => a.chave === "fotos").status, "pendente"); assert.equal(p.fluxo.status, "resultados");
 });
+
+test("E06 · pedido emitido: assinatura, código de verificação e conferência pública", async () => {
+  const PNG = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0]);
+  assert.equal((await call("breno", "/prof/assinatura", { metodo: "PUT", corpo: Buffer.from("texto"), tipo: "image/png" })).status, 415);
+  assert.equal((await call("breno", "/prof/assinatura", { metodo: "PUT", corpo: PNG, tipo: "image/png" })).status, 200);
+  assert.equal((await call("alfa", "/prof/assinatura", { metodo: "PUT", corpo: PNG, tipo: "image/png" })).status, 403, "paciente não envia assinatura");
+  let r = await call("breno", `/prof/exames/${ctx.ped}/emitir`, { metodo: "POST", dados: {} });
+  assert.equal(r.status, 200); assert.match(r.body.codigo, /^[2-9A-HJKMNP-Z]{5}-[2-9A-HJKMNP-Z]{5}$/); assert.equal(r.body.assinatura, true);
+  const cod = r.body.codigo;
+  assert.equal((await call("breno", `/prof/exames/${ctx.ped}/emitir`, { metodo: "POST", dados: {} })).body.codigo, cod, "mesmo conteúdo, mesmo código");
+  assert.equal((await call("valeria", `/prof/exames/${ctx.ped}/emitir`, { metodo: "POST", dados: {} })).status, 403, "outro profissional não emite");
+  r = await call("alfa", `/paciente/exames/${ctx.ped}/emitir`, { metodo: "POST", dados: {} });
+  assert.equal(r.body.codigo, cod);
+  r = await fetch(`${API}/paciente/exames/${ctx.ped}/assinatura`, { headers: { cookie: sess.alfa } });
+  assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "image/png");
+  assert.equal((await call("alfa", `/paciente/exames/${ctx.rascunho}/emitir`, { metodo: "POST", dados: {} })).status, 404, "pedido não liberado");
+  // conferência pública, sem login
+  r = await call("anon", `/validar/${cod}`);
+  assert.equal(r.status, 200); assert.equal(r.body.valido, true); assert.equal(r.body.situacao, "vigente");
+  assert.ok(r.body.exames.length >= 1); assert.ok(!/alfa/i.test(r.body.paciente), "só iniciais"); assert.ok(r.body.profissional);
+  assert.equal((await call("anon", "/validar/ZZZZZ-ZZZZZ")).body.valido, false);
+  // nova versão do pedido gera outro código e a anterior aparece como substituída
+  const it = (await call("breno", `/prof/nutri/item/${ctx.ped}`)).body.item;
+  assert.equal((await call("breno", `/prof/nutri/item/${ctx.ped}`, { metodo: "PUT", dados: { titulo: it.titulo, data: it.data, conteudo: { ...it.conteudo, exames: [...it.conteudo.exames, "TSH"] } } })).status, 200);
+  const novo = (await call("breno", `/prof/exames/${ctx.ped}/emitir`, { metodo: "POST", dados: {} })).body.codigo;
+  assert.notEqual(novo, cod);
+  assert.equal((await call("anon", `/validar/${cod}`)).body.situacao, "substituido");
+  r = await call("anon", `/validar/${novo.replace("-", "")}`);
+  assert.equal(r.body.situacao, "vigente"); assert.ok(r.body.exames.includes("TSH"));
+  assert.equal((await call("breno", "/prof/assinatura", { metodo: "DELETE" })).status, 200);
+  assert.equal((await fetch(`${API}/paciente/exames/${ctx.ped}/assinatura`, { headers: { cookie: sess.alfa } })).status, 404);
+});
