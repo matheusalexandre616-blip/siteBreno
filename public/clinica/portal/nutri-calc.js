@@ -61,8 +61,11 @@ export function composicao(peso, gordura) {
   if (!peso || gordura == null) return null;
   const mg = peso * gordura / 100; return { massaGorda: mg, massaMagra: peso - mg };
 }
-export function classeGordura(g, sexo) {
+// com a idade (20 anos ou mais) usa as faixas de Gallagher et al. 2000 por sexo e idade; sem a idade, a faixa geral
+const GALLAGHER = { F: [[20, 39, 21, 33, 39], [40, 59, 23, 34, 40], [60, 200, 24, 36, 42]], M: [[20, 39, 8, 20, 25], [40, 59, 11, 22, 28], [60, 200, 13, 25, 30]] };
+export function classeGordura(g, sexo, idade) {
   if (g == null || !sexo) return "";
+  if (idade != null && idade >= 20 && GALLAGHER[sexo]) { const [, , a, b, c] = GALLAGHER[sexo].find(([x, y]) => idade >= x && idade <= y); return g < a ? "Abaixo do adequado" : g < b ? "Adequado" : g < c ? "Acima do adequado" : "Elevado"; }
   const [a, b, c] = sexo === "M" ? [6, 18, 25] : [14, 25, 32];
   return g < a ? "Abaixo do essencial" : g <= b ? "Adequado" : g <= c ? "Acima do adequado" : "Elevado";
 }

@@ -12,6 +12,7 @@ import { baseAlimentos, tabelaEquivalentes, gradeEquivalentes, macrosPorcoes, sn
 import * as MP from "/clinica/portal/motor-porcoes.js";
 import { metasDoPlano, painelDia, painelSemana } from "/clinica/portal/diario-resumo.js";
 import { botaoBalanca } from "/clinica/portal/balanca.js";
+import { painelBio, laudoBio, linhasBio, campoSegmentos, lerSegmentos, importarBio } from "/clinica/portal/bio.js";
 
 export const estado = { sujo: false, salvar: null };
 const LIBERAVEIS = ["avaliacao", "plano", "prescricao", "manipulado", "pedido_exames", "exames", "metas", "orientacao", "questionario", "gestante", "infantil", "resumo_exames"];
@@ -84,6 +85,7 @@ export async function abaNutricao(area, pac) {
   const pinta = () => {
     const grupos = Object.keys(TIPOS).filter(k => !TIPOS[k].fora).map(k => [k, d.itens.filter(i => i.tipo === k)]).filter(([, l]) => l.length);
     lista.replaceChildren(...(grupos.length ? grupos.map(([k, l]) => h("div", { class: "ferr-grupo" }, h("h4", { class: "rot" }, TIPOS[k].nome),
+      k === "avaliacao" ? painelBio(l, { aoLaudo: ord => imprimir({ titulo: "Laudo de bioimpedância", paciente: pac.nome, profissional: PROF?.nome, registro: PROF?.registro, data: ord[ord.length - 1].data, corpo: laudoBio(ord) }) }) : null,
       k === "avaliacao" && l.length > 1 ? evolucaoAvaliacoes(l) : null,
       k === "exames" ? h("a", { class: "bt bt-sec bt-sm mb", href: `#pacientes/${pac.id}/exames` }, ic("grafico"), "Abrir a tabela comparativa de exames") : null,
       k === "exames" && l.length > 1 ? evolucaoExames(l) : null,
@@ -311,7 +313,10 @@ function edAvaliacao(c, ctx) {
     fs("Dados para os cálculos", h("div", { class: "g3" }, campo("Sexo", sexoSel(c.sexo || ctx.corpo.sexo)), campo("Idade (anos)", numIn("idade", c.idade ?? ctx.corpo.idade)), campo("Peso (kg)", pesoComBalanca(numIn("peso", m.peso), form)))),
     fs("Medidas", h("div", { class: "g3" }, campo("Altura (cm)", numIn("altura", m.altura ?? ctx.corpo.altura)), ...["pescoco", "braco", "cintura", "abdomen", "quadril", "coxa", "panturrilha"].map(k => campo(`${ROT_MEDIDAS[k][0]} (cm)`, numIn(k, m[k]))))),
     fs("Dobras cutâneas (mm)", campo("Protocolo", protocolo), h("div", { class: "g3 dobras" }, Object.entries(C.DOBRAS).map(([k, r]) => campo(r, numIn("d_" + k, dob[k]))))),
-    fs("Bioimpedância (opcional)", h("p", { class: "rot" }, "Copie do aparelho ou do app da balança. Com balança Bluetooth no padrão de composição corporal, os campos se preenchem pelo botão da balança no Peso."), h("div", { class: "g3" }, ["bio_gordura", "bio_massa_magra", "bio_musculo", "bio_agua", "bio_visceral", "bio_ossea", "bio_proteina", "bio_tmb", "bio_idade_met", "bio_impedancia"].map(k => campo(`${ROT_MEDIDAS[k][0]}${ROT_MEDIDAS[k][1] === "nível" ? "" : ` (${ROT_MEDIDAS[k][1]})`}`, numIn(k, m[k]))))),
+    fs("Bioimpedância (opcional)", h("p", { class: "rot" }, "Copie do aparelho, importe o arquivo exportado pela balança ou use o botão da balança Bluetooth no Peso."),
+      h("div", { class: "ed-bts mb" }, h("button", { type: "button", class: "bt bt-lin bt-sm", onclick: () => importarBio(form) }, ic("subir"), "Importar da balança (CSV, JSON ou texto)")),
+      h("div", { class: "g3" }, ["bio_gordura", "bio_massa_magra", "bio_musculo", "bio_agua", "bio_agua_l", "bio_visceral", "bio_ossea", "bio_proteina", "bio_tmb", "bio_idade_met", "bio_impedancia"].map(k => campo(`${ROT_MEDIDAS[k][0]}${ROT_MEDIDAS[k][1] === "nível" ? "" : ` (${ROT_MEDIDAS[k][1]})`}`, numIn(k, m[k])))),
+      campoSegmentos(c, numIn, campo)),
     ctx.pid ? fs("Fotos da avaliação", h("p", { class: "rot" }, "Registro visual para comparar a evolução. Ficam só na ficha (categoria Avaliações) e no seu relatório, nunca em divulgação."), blocoFotos(ctx.pid, fotos, () => form.dispatchEvent(new Event("change")))) : null,
     fs("Observações", h("textarea", { name: "obs", rows: 3, maxlength: 3000, placeholder: "Condições da avaliação, aparelho usado, observações." }, c.obs || "")));
   const res = painelRes("Resultados");
@@ -328,12 +333,12 @@ function edAvaliacao(c, ctx) {
     else if (medidas.bio_gordura != null) { r.gordura = medidas.bio_gordura; r.fonteGordura = "Bioimpedância"; }
     const comp = C.composicao(peso, r.gordura); if (comp) Object.assign(r, comp);
     if (!comp && medidas.bio_massa_magra) r.massaMagra = medidas.bio_massa_magra;
-    r.classeGordura = C.classeGordura(r.gordura, sexo);
+    r.classeGordura = C.classeGordura(r.gordura, sexo, idade);
     r.pesoMin = C.pesoPorImc(18.5, alt); r.pesoMax = C.pesoPorImc(24.9, alt);
     r.imm = C.imm(r.massaMagra, alt); r.img = C.img(r.massaGorda, alt);
     r.conicidade = C.conicidade(medidas.cintura, peso, alt); r.riscoConicidade = C.riscoConicidade(r.conicidade, sexo);
     for (const k of Object.keys(r)) if (typeof r[k] === "number") r[k] = C.arred(r[k], 3);
-    return { sexo, idade, medidas, dobras, protocolo: form.elements.protocolo.value, obs: form.elements.obs.value, resultados: r, fotos: { ...fotos } };
+    return { sexo, idade, medidas, dobras, protocolo: form.elements.protocolo.value, obs: form.elements.obs.value, resultados: r, fotos: { ...fotos }, segmentos: lerSegmentos(form, ler) };
   }
   function pintar() {
     const d = calcular(), r = d.resultados, A = ctx.anterior?.conteudo;
@@ -353,7 +358,9 @@ function edAvaliacao(c, ctx) {
       r.rce ? linhaRes("Relação cintura/altura", numBR(C.arred(r.rce, 2)), r.riscoRce, r.riscoRce === "Adequado" ? "ok" : "at") : null,
       r.imm ? linhaRes("Índice de massa magra", `${f1(r.imm)} kg/m²`, r.img ? `Índice de massa gorda ${f1(r.img)} kg/m²` : "") : null,
       r.conicidade ? linhaRes("Índice de conicidade", numBR(C.arred(r.conicidade, 2)), r.riscoConicidade, r.riscoConicidade === "Adequado" ? "ok" : "at") : null,
-      r.somaDobras ? linhaRes("Soma das dobras", `${f1(r.somaDobras)} mm`, r.densidade ? `Densidade ${numBR(C.arred(r.densidade, 4))} g/ml (Siri)` : "") : null);
+      r.somaDobras ? linhaRes("Soma das dobras", `${f1(r.somaDobras)} mm`, r.densidade ? `Densidade ${numBR(C.arred(r.densidade, 4))} g/ml (Siri)` : "") : null,
+      r.fonteGordura && r.fonteGordura !== "Bioimpedância" && d.medidas.bio_gordura != null ? linhaRes("Dobras x bioimpedância", `${numBR(C.arred(r.gordura - d.medidas.bio_gordura, 1))} p.p.`, `${f1(r.gordura)}% pelas dobras e ${f1(d.medidas.bio_gordura)}% pela bioimpedância`) : null,
+      ...linhasBio(d));
   }
   form.addEventListener("input", pintar); form.addEventListener("change", pintar); pintar();
   return { el: h("div", { class: "ed-duo" }, form, res.el), coletar: calcular };

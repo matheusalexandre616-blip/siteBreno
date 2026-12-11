@@ -28,7 +28,7 @@ export const REFEICOES = { cafe: "Café da manhã", lanche_manha: "Lanche da man
 export const ROT_MEDIDAS = {
   peso: ["Peso", "kg"], altura: ["Altura", "cm"], pescoco: ["Pescoço", "cm"], braco: ["Braço", "cm"], cintura: ["Cintura", "cm"], abdomen: ["Abdômen", "cm"],
   quadril: ["Quadril", "cm"], coxa: ["Coxa", "cm"], panturrilha: ["Panturrilha", "cm"],
-  bio_gordura: ["% gordura (bioimpedância)", "%"], bio_massa_magra: ["Massa magra (bioimpedância)", "kg"], bio_agua: ["Água corporal", "%"], bio_visceral: ["Gordura visceral", "nível"], bio_tmb: ["TMB do aparelho", "kcal"],
+  bio_gordura: ["% gordura (bioimpedância)", "%"], bio_massa_magra: ["Massa magra (bioimpedância)", "kg"], bio_agua: ["Água corporal", "%"], bio_agua_l: ["Água corporal total", "L"], bio_visceral: ["Gordura visceral", "nível"], bio_tmb: ["TMB do aparelho", "kcal"],
   bio_musculo: ["Massa muscular", "kg"], bio_ossea: ["Massa óssea", "kg"], bio_proteina: ["Proteína corporal", "%"], bio_idade_met: ["Idade metabólica", "anos"], bio_impedancia: ["Impedância", "Ω"]
 };
 const f1 = v => v == null || v === "" ? "–" : numBR(C.arred(Number(v), 1));
