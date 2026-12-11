@@ -8,16 +8,19 @@
 // liberado a ele. Toda operação fica na auditoria.
 // ============================================================================
 import { fotoIaDisponivel } from "./foto-ia.js";
+import { resultadosDoPedido } from "./exames-fluxo.js";
 
 // tipos por paciente e tipos de biblioteca (sem paciente)
 export const TIPOS_PACIENTE = {
   avaliacao: "Avaliação antropométrica", gasto: "Gasto energético", plano: "Plano alimentar", recordatorio: "Recordatório alimentar",
   prescricao: "Prescrição de suplementos", manipulado: "Prescrição de manipulados", pedido_exames: "Pedido de exames", exames: "Resultados de exames", metas: "Metas", orientacao: "Orientações",
-  anamnese: "Anamnese", questionario: "Questionário", gestante: "Avaliação de gestante", infantil: "Avaliação infantil"
+  anamnese: "Anamnese", questionario: "Questionário", gestante: "Avaliação de gestante", infantil: "Avaliação infantil",
+  // painel de exames: metas clínicas e observações por biomarcador (só do profissional) e resumo em linguagem simples (liberável)
+  biomarcadores: "Metas e observações de exames", resumo_exames: "Resumo dos exames"
 };
 export const TIPOS_BIBLIOTECA = { modelo_plano: "Modelo de plano alimentar", modelo_prescricao: "Modelo de prescrição", modelo_orientacao: "Material educativo", modelo_anamnese: "Modelo de anamnese", alimento: "Alimento próprio", medida: "Medida caseira", equivalentes: "Tabela de equivalentes" };
 // o que pode ser liberado ao paciente
-const LIBERAVEIS = ["avaliacao", "plano", "prescricao", "manipulado", "pedido_exames", "exames", "metas", "orientacao", "questionario", "gestante", "infantil"];
+const LIBERAVEIS = ["avaliacao", "plano", "prescricao", "manipulado", "pedido_exames", "exames", "metas", "orientacao", "questionario", "gestante", "infantil", "resumo_exames"];
 const DADOS_MAX = 50000;
 const DIARIO_FOTO_MAX = 600 * 1024;
 const REFEICOES = ["cafe", "lanche_manha", "almoco", "lanche_tarde", "jantar", "ceia", "outro"];
@@ -72,6 +75,7 @@ export async function nutriProfissional(db, u, rota, met, b, url, falha) {
       const id = crypto.randomUUID(), libera = Boolean(b.liberar) && LIBERAVEIS.includes(v.kind);
       db.run("INSERT INTO nutrition_items(id,patient_id,professional_id,kind,title,data,date,released,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)", id, pac, u.id, v.kind, v.titulo, v.json, v.data, libera ? 1 : 0, agora(), agora());
       db.audit(u, "ferramenta_registrada", { tipo: v.kind, id, paciente: pac });
+      if (v.kind === "exames") resultadosDoPedido(db, u, JSON.parse(v.json).pedidoId);
       if (libera) avisarPaciente(db, u, pac, v.kind, v.titulo);
       return { ok: true, id };
     }
@@ -92,6 +96,7 @@ export async function nutriProfissional(db, u, rota, met, b, url, falha) {
       const libera = r.patient_id && LIBERAVEIS.includes(r.kind) ? (b.liberar === undefined ? r.released : b.liberar ? 1 : 0) : 0;
       db.run("UPDATE nutrition_items SET title=?, date=?, data=?, released=?, updated_at=? WHERE id=?", v.titulo, v.data, v.json, libera, agora(), r.id);
       db.audit(u, "ferramenta_atualizada", { tipo: r.kind, id: r.id, paciente: r.patient_id });
+      if (r.kind === "exames") resultadosDoPedido(db, u, novo.pedidoId);
       if (libera && !r.released) avisarPaciente(db, u, r.patient_id, r.kind, v.titulo);
       return { ok: true };
     }
