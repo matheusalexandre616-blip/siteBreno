@@ -5,10 +5,11 @@
 import { api, h, ic, dataBR, numBR, hoje, somaDias, toast, msg, enviando, modal, confirmar, campo, valores, vazio, esqueleto, grafico, cabecalho, card, kpi, telBR, primeiro, mesCurto } from "/clinica/portal/nucleo.js";
 import * as C from "/clinica/portal/nutri-calc.js";
 import { ALIMENTOS, GRUPOS } from "/clinica/portal/alimentos.js";
-import { TIPOS, REFEICOES, ROT_MEDIDAS, verItem, imprimir, totaisPlano, foraFaixa, refTexto, itemDiario, analisePlano } from "/clinica/portal/nutri-ver.js";
+import { TIPOS, REFEICOES, ROT_MEDIDAS, verItem, imprimir, totaisPlano, foraFaixa, refTexto, itemDiario, analisePlano, verSemana } from "/clinica/portal/nutri-ver.js";
 import { QUESTIONARIOS, pontuacao } from "/clinica/portal/questionarios.js";
-import { baseAlimentos, tabelaEquivalentes, gradeEquivalentes, macrosPorcoes, snapshotEq, bibliotecaTab, paraMotor, gruposMotor } from "/clinica/portal/tabelas.js";
+import { baseAlimentos, tabelaEquivalentes, gradeEquivalentes, macrosPorcoes, snapshotEq, bibliotecaTab, paraMotor, gruposMotor, buscaAlimento } from "/clinica/portal/tabelas.js";
 import * as MP from "/clinica/portal/motor-porcoes.js";
+import { metasDoPlano, painelDia, painelSemana } from "/clinica/portal/diario-resumo.js";
 import { botaoBalanca } from "/clinica/portal/balanca.js";
 
 export const estado = { sujo: false, salvar: null };
@@ -163,8 +164,11 @@ function avisoLiberado(tipoVis, perfil) {
       z ? h("a", { class: "bt bt-pri", href: z, target: "_blank", rel: "noopener", onclick: () => m.fechar() }, ic("zap"), "Informar pelo WhatsApp") : h("span", { class: "rot" }, "Paciente sem celular cadastrado."))));
 }
 function evolucaoAvaliacoes(l) {
-  const pts = [...l].sort((a, b) => a.data.localeCompare(b.data)).map(i => ({ data: i.data, peso: nv(i.conteudo.medidas?.peso), imc: C.arred(i.conteudo.resultados?.imc, 1), gordura: C.arred(i.conteudo.resultados?.gordura, 1), massaMagra: C.arred(i.conteudo.resultados?.massaMagra, 1), cintura: nv(i.conteudo.medidas?.cintura) }));
-  const campos = [["peso", "Peso", "kg"], ["gordura", "% gordura", "%"], ["massaMagra", "Massa magra", "kg"], ["cintura", "Cintura", "cm"], ["imc", "IMC", ""]];
+  const pts = [...l].sort((a, b) => a.data.localeCompare(b.data)).map(i => ({ data: i.data, peso: nv(i.conteudo.medidas?.peso), imc: C.arred(i.conteudo.resultados?.imc, 1), gordura: C.arred(i.conteudo.resultados?.gordura, 1), massaMagra: C.arred(i.conteudo.resultados?.massaMagra, 1), cintura: nv(i.conteudo.medidas?.cintura),
+    ...Object.fromEntries(["bio_musculo", "bio_agua", "bio_visceral", "bio_ossea", "bio_tmb", "bio_idade_met"].map(k => [k, nv(i.conteudo.medidas?.[k])])) }));
+  const campos = [["peso", "Peso", "kg"], ["gordura", "% gordura", "%"], ["massaMagra", "Massa magra", "kg"], ["cintura", "Cintura", "cm"], ["imc", "IMC", ""],
+    ["bio_musculo", "Massa muscular", "kg"], ["bio_agua", "Água corporal", "%"], ["bio_visceral", "Gordura visceral", ""], ["bio_ossea", "Massa óssea", "kg"], ["bio_tmb", "TMB do aparelho", "kcal"], ["bio_idade_met", "Idade metabólica", "anos"]]
+    .filter(([k], i) => i < 5 || pts.filter(p => p[k] != null).length >= 2);
   const graf = h("div"), seg = h("div", { class: "seg mb", role: "group" }, campos.map(([c, r, un], i) => h("button", { type: "button", "aria-pressed": String(i === 0), onclick: ev => {
     seg.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", "false")); ev.currentTarget.setAttribute("aria-pressed", "true"); graf.replaceChildren(grafico(pts, c, un) || vazio("grafico", "Poucos dados")); } }, r)));
   graf.replaceChildren(grafico(pts, "peso", "kg") || vazio("grafico", "Poucos dados"));
@@ -188,7 +192,10 @@ export async function abaDiario(area, pac) {
   const d = await api("/prof/nutri/paciente/" + encodeURIComponent(pac.id));
   const dias = [...new Set(d.diario.map(x => x.data))];
   const agua = dia => d.diario.filter(x => x.data === dia).reduce((t, x) => t + (x.agua || 0), 0);
-  area.replaceChildren(h("p", { class: "rot mb" }, "Registros que o paciente faz na área dele (últimos 60 dias): refeições, fotos e água. Você pode deixar um retorno em cada registro."),
+  const planos = d.itens.filter(i => i.tipo === "plano").sort((a, b) => (b.liberado ? 1 : 0) - (a.liberado ? 1 : 0) || String(b.data).localeCompare(String(a.data)));
+  const metas = metasDoPlano(planos[0]?.conteudo);
+  area.replaceChildren(h("p", { class: "rot mb" }, "Registros que o paciente faz na área dele (últimos 60 dias): refeições, alimentos, fotos, água e passos. Você pode deixar um retorno em cada registro."),
+    d.diario.length ? h("div", { class: "grade g-2" }, painelDia(d.diario, metas, hoje(), { titulo: "Hoje" }), painelSemana(d.diario, metas, { paciente: false })) : null,
     dias.length ? dias.map(dia => h("div", { class: "diario-dia" }, h("h4", { class: "rot" }, `${dataBR(dia)}${agua(dia) ? ` · água ${numBR(C.arred(agua(dia) / 1000, 1))} L` : ""}`),
       h("ul", { class: "lista" }, d.diario.filter(x => x.data === dia).map(x => itemDiario(x, { prof: true, aoComentar: () => comentar(x, () => abaDiario(area, pac)) })))))
       : vazio("hist", "Nenhum registro no diário", "Quando o paciente registrar refeições na área dele, elas aparecem aqui."));
@@ -285,7 +292,11 @@ const fs = (titulo, ...f) => h("fieldset", { class: "ed-fs" }, h("legend", {}, h
 // campo de peso com o botão da balança Bluetooth (se a balança mandar % de gordura, preenche a bioimpedância)
 function pesoComBalanca(inp, form) {
   return h("div", { class: "ref-gbal" }, inp, botaoBalanca(inp, { modo: "corpo", depois: (v, leitura) => {
-    const gb = form.elements.bio_gordura; if (leitura?.gordura != null && gb && !gb.value) { gb.value = numBR(leitura.gordura); gb.dispatchEvent(new Event("input", { bubbles: true })); } } }));
+    // preenche só os campos vazios com o que a balança mandou (nada é inventado: campo sem dado fica vazio)
+    const mapa = { gordura: "bio_gordura", massaMagra: "bio_massa_magra", agua: "bio_agua", tmb: "bio_tmb", musculo: "bio_musculo", impedancia: "bio_impedancia" };
+    let n = 0;
+    for (const [k, campo] of Object.entries(mapa)) { const el = form.elements[campo]; if (leitura?.[k] != null && el && !el.value) { el.value = numBR(leitura[k]); n++; } }
+    if (n) { form.dispatchEvent(new Event("input", { bubbles: true })); toast(`${n} dado${n > 1 ? "s" : ""} de composição corporal vieram da balança.`); } } }));
 }
 function edAvaliacao(c, ctx) {
   c = c || {}; const m = c.medidas || {}, dob = c.dobras || {};
@@ -296,7 +307,7 @@ function edAvaliacao(c, ctx) {
     fs("Dados para os cálculos", h("div", { class: "g3" }, campo("Sexo", sexoSel(c.sexo || ctx.corpo.sexo)), campo("Idade (anos)", numIn("idade", c.idade ?? ctx.corpo.idade)), campo("Peso (kg)", pesoComBalanca(numIn("peso", m.peso), form)))),
     fs("Medidas", h("div", { class: "g3" }, campo("Altura (cm)", numIn("altura", m.altura ?? ctx.corpo.altura)), ...["pescoco", "braco", "cintura", "abdomen", "quadril", "coxa", "panturrilha"].map(k => campo(`${ROT_MEDIDAS[k][0]} (cm)`, numIn(k, m[k]))))),
     fs("Dobras cutâneas (mm)", campo("Protocolo", protocolo), h("div", { class: "g3 dobras" }, Object.entries(C.DOBRAS).map(([k, r]) => campo(r, numIn("d_" + k, dob[k]))))),
-    fs("Bioimpedância (opcional)", h("div", { class: "g3" }, ["bio_gordura", "bio_massa_magra", "bio_agua", "bio_visceral", "bio_tmb"].map(k => campo(`${ROT_MEDIDAS[k][0]}${ROT_MEDIDAS[k][1] === "nível" ? "" : ` (${ROT_MEDIDAS[k][1]})`}`, numIn(k, m[k]))))),
+    fs("Bioimpedância (opcional)", h("p", { class: "rot" }, "Copie do aparelho ou do app da balança. Com balança Bluetooth no padrão de composição corporal, os campos se preenchem pelo botão da balança no Peso."), h("div", { class: "g3" }, ["bio_gordura", "bio_massa_magra", "bio_musculo", "bio_agua", "bio_visceral", "bio_ossea", "bio_proteina", "bio_tmb", "bio_idade_met", "bio_impedancia"].map(k => campo(`${ROT_MEDIDAS[k][0]}${ROT_MEDIDAS[k][1] === "nível" ? "" : ` (${ROT_MEDIDAS[k][1]})`}`, numIn(k, m[k]))))),
     ctx.pid ? fs("Fotos da avaliação", h("p", { class: "rot" }, "Registro visual para comparar a evolução. Ficam só na ficha (categoria Avaliações) e no seu relatório, nunca em divulgação."), blocoFotos(ctx.pid, fotos, () => form.dispatchEvent(new Event("change")))) : null,
     fs("Observações", h("textarea", { name: "obs", rows: 3, maxlength: 3000, placeholder: "Condições da avaliação, aparelho usado, observações." }, c.obs || "")));
   const res = painelRes("Resultados");
@@ -461,6 +472,25 @@ async function edPlano(c, ctx) {
   const metaIn = k => { const i = numIn("meta_" + k, st.meta[k] != null ? C.arred(st.meta[k], 0) : ""); i.addEventListener("input", () => { st.meta[k] = nv(i.value); pintarTotais(); }); return i; };
   const metas = rec ? null : fs("Meta do plano", h("div", { class: "g5" }, C.NUTRIENTES.map(([k, rot, un]) => campo(`${rot} (${un})`, metaIn(k)))),
     gasto?.vet ? h("button", { type: "button", class: "bt bt-sec bt-sm", onclick: () => { st.meta = { kcal: gasto.vet, cho: gasto.macros?.choG, ptn: gasto.macros?.ptnG, lip: gasto.macros?.lipG, fib: st.meta.fib || 25 }; estado.sujo = true; preencheMetas(); pintarTudo(); } }, ic("grafico"), `Usar último gasto energético (${f0(gasto.vet)} kcal)`) : h("p", { class: "rot" }, "Dica: calcule o gasto energético do paciente para preencher a meta com um toque."));
+  // metas diárias que o paciente acompanha no diário (água e passos)
+  st.metasDia ||= {};
+  const mdIn = (k, ph) => { const i = h("input", { inputmode: "numeric", valor: st.metasDia[k] ?? "", placeholder: ph }); i.addEventListener("input", () => { st.metasDia[k] = nv(i.value); estado.sujo = true; }); return i; };
+  const aguaIn = mdIn("agua", "Ex.: 2000"), passosIn = mdIn("passos", "Ex.: 7000");
+  const metasDia = rec ? null : fs("Metas diárias no diário do paciente", h("div", { class: "g3" }, campo("Água (ml por dia)", aguaIn), campo("Passos por dia", passosIn),
+    ctx.corpo.peso ? h("div", { class: "campo" }, h("span", { class: "rot" }, " "), h("button", { type: "button", class: "bt bt-sec bt-sm", onclick: () => { st.metasDia.agua = Math.round(C.agua(ctx.corpo.peso) / 50) * 50; aguaIn.value = st.metasDia.agua; estado.sujo = true; } }, `Água: 35 ml/kg (${numBR(ctx.corpo.peso)} kg)`)) : null),
+    h("p", { class: "rot" }, "O paciente vê o progresso do dia e da semana no diário (energia e macros pela meta acima, água e passos por estas metas)."));
+  // cardápio de 7 dias gerado pelas trocas de equivalentes (o profissional revisa; o plano não muda)
+  const semEl = h("div");
+  function pintarSemana() {
+    const sem = st.semana;
+    semEl.replaceChildren(rec || st.modo !== "calculado" ? "" : fs("Cardápio de 7 dias", h("p", { class: "rot" }, "Gera uma variação para cada dia trocando os alimentos por equivalentes do mesmo grupo (dia 1 = plano acima). Confira antes de liberar: só entram alimentos com valores reais da tabela."),
+      h("div", { class: "ed-bts" }, h("button", { type: "button", class: "bt bt-sec bt-sm", onclick: () => {
+        st.semana = MP.cardapioSemana(st, gruposMotor(tabelaEquivalentes(BIB || []), base), achar); estado.sujo = true; pintarSemana();
+        toast(st.semana.some((d, i) => i && d.refeicoes.some(r => r.itens.some(x => x.trocadoDe))) ? "Cardápio de 7 dias gerado." : "Nenhum alimento do plano tem equivalentes na tabela: os 7 dias ficaram iguais.");
+      } }, ic("troca"), sem ? "Gerar de novo" : "Gerar cardápio de 7 dias"),
+        sem ? h("button", { type: "button", class: "bt bt-ghost bt-sm", onclick: () => { delete st.semana; estado.sujo = true; pintarSemana(); } }, ic("x"), "Remover do plano") : null),
+      sem ? verSemana(sem) : null));
+  }
   const preencheMetas = () => metas?.querySelectorAll(".g5 input").forEach((inp, i) => { const k = C.NUTRIENTES[i][0]; inp.value = st.meta[k] != null ? String(C.arred(st.meta[k], 0)) : ""; });
   const area = (k, rows, max, ph) => { const t = h("textarea", { rows, maxlength: max, placeholder: ph }); t.value = st[k] || ""; t.addEventListener("input", () => { st[k] = t.value; }); return t; };
   const orient = area("orientacoes", 4, 4000, rec ? "Observações sobre o recordatório (dia típico, fim de semana, etc.)." : "Ex.: beber água ao longo do dia, temperar com ervas, preferir preparações assadas.");
@@ -584,16 +614,16 @@ async function edPlano(c, ctx) {
     lista.replaceChildren(st.modo === "equivalentes" && grade ? grade.el : null, ...st.refeicoes.map((_, i) => pintarRef(i)), h("button", { type: "button", class: "bt bt-sec", onclick: () => { st.refeicoes.push({ tipo: "outro", nome: "Nova refeição", hora: "", itens: [], texto: "", subs: "" }); estado.sujo = true; pintarTudo(); } }, ic("mais"), "Adicionar refeição"));
     analise.hidden = rec || st.modo !== "calculado";
     if (st.modo === "equivalentes") grade?.pintar();
-    pintarExtras();
+    pintarExtras(); pintarSemana();
     if (blocoCompras) blocoCompras.hidden = st.modo !== "calculado";
     pintarTotais();
   }
   wrap.append(h("div", { class: "plano-topo" }, modoSeg, dicaModo), rec ? null : fs("Rotina do paciente", rotina, h("p", { class: "rot" }, "Horários de acordar, trabalho, treino e sono. Ajuda a distribuir as refeições e sai no PDF.")),
-    metas, totais, lista, extras, analise, histEl,
+    metas, metasDia, totais, lista, extras, analise, histEl, semEl,
     fs(rec ? "Observações do recordatório" : "Orientações gerais ao paciente", orient),
     rec ? null : fs("Produtos e marcas recomendados", recom),
     rec ? null : fs("Receitas", receitas), blocoCompras, rec ? null : fs("Anotação interna", obs));
-  pintarReceitas(); pintarTudo(); pintarHistorico();
+  pintarReceitas(); pintarTudo(); pintarHistorico(); pintarSemana();
   return {
     el: wrap,
     coletar: () => { const o = { ...structuredClone(st), peso: ctx.corpo.peso ?? null }; if (st.modo === "equivalentes") o.eqTab = snapshotEq(st, eqTab); else delete o.eqTab; return o; },
@@ -604,31 +634,6 @@ async function edPlano(c, ctx) {
   };
 }
 // campo de busca de alimentos com lista de sugestões
-function buscaAlimento(base, escolher) {
-  const inp = h("input", { type: "search", placeholder: "Adicionar alimento: digite para buscar", "aria-label": "Buscar alimento", autocomplete: "off" });
-  const ul = h("ul", { class: "sugest", role: "listbox", hidden: true });
-  let ativo = -1, achados = [];
-  const pinta = () => {
-    const t = semAc(inp.value).trim();
-    const pal = t.split(/\s+/).filter(Boolean);
-    achados = t.length < 2 ? [] : base.filter(a => { const n = semAc(a.n); return pal.every(p => n.includes(p)); }).sort((a, b) => (semAc(a.n).indexOf(pal[0]) - semAc(b.n).indexOf(pal[0])) || ((a.medidas?.length ? 0 : 1) - (b.medidas?.length ? 0 : 1)) || a.n.length - b.n.length).slice(0, 12);
-    ul.replaceChildren(...achados.map((a, i) => h("li", { role: "option", "aria-selected": String(i === ativo), onmousedown: e => { e.preventDefault(); pegar(a); } },
-      h("b", {}, a.n), h("small", {}, `${a.kcal} kcal · C ${numBR(a.cho)} · P ${numBR(a.ptn)} · G ${numBR(a.lip)} por 100 g · ${a.fonte || "Corpus"}${a.medidas?.length ? ` · ${a.medidas.length} medida${a.medidas.length > 1 ? "s" : ""}` : ""}`))));
-    if (t.length >= 2 && !achados.length) ul.replaceChildren(h("li", { class: "nada" }, "Nenhum alimento encontrado. Cadastre em Tabelas de alimentos."));
-    ul.hidden = t.length < 2;
-  };
-  const pegar = a => { escolher(a); inp.value = ""; ul.hidden = true; ativo = -1; };
-  inp.addEventListener("input", () => { ativo = -1; pinta(); });
-  inp.addEventListener("keydown", e => {
-    if (e.key === "ArrowDown") { ativo = Math.min(achados.length - 1, ativo + 1); pinta(); e.preventDefault(); }
-    if (e.key === "ArrowUp") { ativo = Math.max(0, ativo - 1); pinta(); e.preventDefault(); }
-    if (e.key === "Enter") { e.preventDefault(); if (achados[ativo >= 0 ? ativo : 0]) pegar(achados[ativo >= 0 ? ativo : 0]); }
-    if (e.key === "Escape") ul.hidden = true;
-  });
-  inp.addEventListener("blur", () => setTimeout(() => { ul.hidden = true; }, 150));
-  return h("div", { class: "busca-al" }, h("label", { class: "busca" }, ic("lupa"), inp), ul);
-}
-
 // ================================================================= PRESCRIÇÃO
 function edPrescricao(c, ctx) {
   const st = c ? structuredClone(c) : { itens: [{ nome: "", dose: "", posologia: "", duracao: "", obs: "" }], orientacoes: "" };

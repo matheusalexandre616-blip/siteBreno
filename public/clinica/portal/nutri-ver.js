@@ -25,7 +25,8 @@ export const REFEICOES = { cafe: "Café da manhã", lanche_manha: "Lanche da man
 export const ROT_MEDIDAS = {
   peso: ["Peso", "kg"], altura: ["Altura", "cm"], pescoco: ["Pescoço", "cm"], braco: ["Braço", "cm"], cintura: ["Cintura", "cm"], abdomen: ["Abdômen", "cm"],
   quadril: ["Quadril", "cm"], coxa: ["Coxa", "cm"], panturrilha: ["Panturrilha", "cm"],
-  bio_gordura: ["% gordura (bioimpedância)", "%"], bio_massa_magra: ["Massa magra (bioimpedância)", "kg"], bio_agua: ["Água corporal", "%"], bio_visceral: ["Gordura visceral", "nível"], bio_tmb: ["TMB do aparelho", "kcal"]
+  bio_gordura: ["% gordura (bioimpedância)", "%"], bio_massa_magra: ["Massa magra (bioimpedância)", "kg"], bio_agua: ["Água corporal", "%"], bio_visceral: ["Gordura visceral", "nível"], bio_tmb: ["TMB do aparelho", "kcal"],
+  bio_musculo: ["Massa muscular", "kg"], bio_ossea: ["Massa óssea", "kg"], bio_proteina: ["Proteína corporal", "%"], bio_idade_met: ["Idade metabólica", "anos"], bio_impedancia: ["Impedância", "Ω"]
 };
 const f1 = v => v == null || v === "" ? "–" : numBR(C.arred(Number(v), 1));
 const f0 = v => v == null || v === "" ? "–" : String(Math.round(Number(v)));
@@ -77,6 +78,13 @@ export function totaisPlano(c) {
   const ref = (c.refeicoes || []).map(r => C.somar((r.itens || []).map(i => C.nutrientesItem(i.b, i.g))));
   return { porRefeicao: ref, dia: C.somar(ref) };
 }
+// cardápio de 7 dias (gerado por trocas de equivalentes e revisado pelo profissional)
+export function verSemana(sem) {
+  const linha = i => h("li", { class: i.trocadoDe ? "trocado" : "" }, h("span", {}, i.nome), h("em", {}, [i.med, `${numBR(i.g)} g`].filter(Boolean).join(" · ")));
+  const ref = r => h("div", { class: "sem-ref" }, h("small", {}, [r.nome || REFEICOES[r.tipo] || "Refeição", r.hora].filter(Boolean).join(" · ")), h("ul", {}, r.itens.map(linha)));
+  const dia = d => h("details", { class: "sem-dia", open: d.dia === 1 ? true : null }, h("summary", {}, h("b", {}, `Dia ${d.dia}`), h("small", {}, `${numBR(Math.round(d.kcal))} kcal`)), d.refeicoes.filter(r => r.itens.length).map(ref));
+  return h("div", { class: "semana-card" }, sem.map(dia));
+}
 export function verPlano(c, opts = {}) {
   const paciente = Boolean(opts.paciente);
   const { porRefeicao, dia } = totaisPlano(c);
@@ -98,6 +106,7 @@ export function verPlano(c, opts = {}) {
     c.modo === "equivalentes" ? listaSubstituicao(c) : null,
     !paciente && c.historico?.length ? h("section", {}, tit("Histórico de trocas por equivalente"), h("ul", { class: "nv-itens" }, [...c.historico].reverse().slice(0, 30).map(x => h("li", {}, h("span", {}, `${x.refeicao ? x.refeicao + ": " : ""}${x.de.nome} → ${x.para.nome}`), h("em", {}, `${numBR(x.de.g)} g → ${numBR(x.para.g)} g · ${x.de.kcal} → ${x.para.kcal} kcal`))))) : null,
     !qual && c.modo !== "equivalentes" && dia.kcal && !paciente ? analisePlano(c, dia) : null,
+    c.semana?.length ? h("section", {}, tit("Cardápio de 7 dias"), h("p", { class: "rot" }, "Opções equivalentes para variar ao longo da semana."), verSemana(c.semana)) : null,
     c.orientacoes ? [tit("Orientações gerais"), texto(c.orientacoes)] : null,
     c.recomendacoes ? [tit("Produtos e marcas recomendados"), texto(c.recomendacoes)] : null,
     (c.receitas || []).filter(r => r.titulo).length ? [tit("Receitas"), h("div", { class: "nv-receitas" }, c.receitas.filter(r => r.titulo).map(r => h("div", { class: "nv-receita" }, h("b", {}, r.titulo), r.rendimento ? h("small", {}, `Rendimento: ${r.rendimento}`) : null,
@@ -241,16 +250,19 @@ export function imprimir({ titulo, paciente, profissional, registro, data, corpo
 }
 
 // ---------- diário alimentar (item usado nas duas áreas)
-export function itemDiario(x, { prof = false, aoComentar, remover } = {}) {
+export function itemDiario(x, { prof = false, aoComentar, remover, analisar } = {}) {
+  const kcal = (x.itens || []).reduce((t, i) => t + (Number(i.kcal) || 0), 0);
   const fotoUrl = `/clinica/api/portal/${prof ? "prof" : "paciente"}/diario/${x.id}/foto`;
   return h("li", { class: "item branco diario-it" },
     x.foto ? h("button", { type: "button", class: "diario-foto", "aria-label": "Ampliar foto", onclick: () => modal(REFEICOES[x.refeicao] || "Refeição", `${dataBR(x.data)}${x.hora ? " às " + x.hora : ""}`, h("img", { class: "diario-grande", src: fotoUrl, alt: "Foto da refeição" }), { largo: true }) },
       h("img", { src: fotoUrl, alt: "", loading: "lazy" })) : h("span", { class: "ferr-ic c-bege" }, ic(x.refeicao === "outro" && !x.texto && x.agua ? "info" : "clipboard")),
-    h("div", { class: "corpo" }, h("b", {}, !x.texto && !x.foto && x.agua ? "Água" : REFEICOES[x.refeicao] || "Refeição", x.hora ? h("small", {}, " · " + x.hora) : null),
+    h("div", { class: "corpo" }, h("b", {}, !x.texto && !x.foto && !x.itens?.length && x.passos != null && !x.agua ? "Passos" : !x.texto && !x.foto && !x.itens?.length && x.agua ? "Água" : REFEICOES[x.refeicao] || "Refeição", x.hora ? h("small", {}, " · " + x.hora) : null),
       x.texto ? h("span", { class: "diario-tx" }, x.texto) : null,
-      h("span", { class: "meta" }, x.agua ? h("span", {}, `Água: ${x.agua} ml`) : null, x.sensacao ? h("span", {}, `Como se sentiu: ${x.sensacao}`) : null),
+      x.itens?.length ? h("span", { class: "diario-al" }, x.itens.map(i => `${i.nome} (${numBR(i.g)} g${i.origem === "foto" ? ", pela foto" : ""})`).join(" · ")) : null,
+      h("span", { class: "meta" }, x.itens?.some(i => i.kcal != null) ? h("span", {}, `${numBR(Math.round(kcal))} kcal`) : null, x.agua ? h("span", {}, `Água: ${x.agua} ml`) : null, x.passos != null ? h("span", {}, `Passos: ${numBR(x.passos)}`) : null, x.sensacao ? h("span", {}, `Como se sentiu: ${x.sensacao}`) : null),
       x.comentario ? h("div", { class: "adendo" }, h("small", {}, `Retorno de ${x.comentadoPor || "profissional"}`), h("div", {}, x.comentario)) : null),
     h("div", { class: "dir" },
       prof ? h("button", { class: "bt bt-lin bt-xs", onclick: aoComentar }, ic("chat"), x.comentario ? "Editar retorno" : "Comentar") : null,
+      analisar ? h("button", { class: "bt bt-lin bt-xs", onclick: analisar }, ic("camera"), "Identificar pela foto") : null,
       remover ? h("button", { class: "bt bt-ghost bt-xs", "aria-label": "Apagar registro", onclick: remover }, ic("x")) : null));
 }

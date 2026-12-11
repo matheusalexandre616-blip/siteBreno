@@ -148,3 +148,22 @@ export function trocarItem(plano, ri, ii, opcao, { quando = new Date().toISOStri
   if (novo.historico.length > 100) novo.historico = novo.historico.slice(-100);
   return novo;
 }
+
+// Cardápio de vários dias a partir do plano: em cada dia, cada alimento que tem equivalentes no
+// mesmo grupo gira para a próxima opção (dia 1 = plano original). Só usa alimentos com valores
+// reais da tabela (opções "estimadas" pelo valor do grupo ficam de fora). Não altera o plano.
+export function cardapioSemana(plano, grupos, achar, { dias = 7 } = {}) {
+  const base = (plano?.refeicoes || []).map(r => ({ r, itens: (r.itens || []).map(it => {
+    const { atual, opcoes } = opcoesTroca(it, grupos, achar);
+    return { it, atual, reais: opcoes.filter(o => !o.estimado) };
+  }) }));
+  return Array.from({ length: dias }, (_, d) => {
+    const refeicoes = base.map(({ r, itens }) => ({ nome: r.nome || "", tipo: r.tipo || "", hora: r.hora || "", itens: itens.map(({ it, atual, reais }) => {
+      const k = d % (reais.length + 1);
+      if (!k) return { nome: it.nome, med: it.med || "", g: atual.gramas, kcal: arred(atual.valores.kcal, 0) ?? 0 };
+      const o = reais[k - 1];
+      return { nome: o.nome, med: o.medida || "", g: o.gramas, kcal: arred(o.valores.kcal, 0) ?? 0, trocadoDe: it.nome };
+    }) }));
+    return { dia: d + 1, refeicoes, kcal: refeicoes.reduce((t, r) => t + r.itens.reduce((s, i) => s + (i.kcal || 0), 0), 0) };
+  });
+}

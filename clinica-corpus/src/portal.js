@@ -24,6 +24,7 @@ import { hashSenha } from "./portal-cripto.js";
 import { ADMIN_SETUP } from "./portal-seed.js";
 import { PROVISORIO } from "./portal-provisorio.js";
 import { emailAtivo, enviarEmail } from "./portal-email.js";
+import { analisarFotoDiario, fotoIaAdmin } from "./foto-ia.js";
 import { nutriProfissional, nutriPaciente, fotoDiario, salvarFotoDiario, icalAgenda } from "./portal-nutri.js";
 import { migrarAgenda, conflito, livres, duracao, nomeServico, criarConsulta, mudarSituacao, historico, processarFila, canaisPadrao,
   icsConsulta, linkGoogle, assinaturaConvite, ABERTAS, SITUACOES } from "./agenda-motor.js";
@@ -150,6 +151,10 @@ export class PortalDB extends DurableObject {
     for (const r of this.q("SELECT user_id, slug FROM professional_profiles")) this.sql.exec("UPDATE users SET username=? WHERE id=? AND username IS NULL", r.slug, r.user_id);
     // Migração: categoria dos documentos (Exames, Avaliações, Documentos, Orientações, Arquivos da clínica)
     if (!this.q("PRAGMA table_info(documents)").some(c => c.name === "category")) this.sql.exec("ALTER TABLE documents ADD COLUMN category TEXT NOT NULL DEFAULT 'documentos'");
+    // Migração: diário com alimentos calculados (itens) e passos do dia
+    const colsDiario = this.q("PRAGMA table_info(food_diary)").map(c => c.name);
+    if (!colsDiario.includes("items")) this.sql.exec("ALTER TABLE food_diary ADD COLUMN items TEXT");
+    if (!colsDiario.includes("steps")) this.sql.exec("ALTER TABLE food_diary ADD COLUMN steps INTEGER");
     // Senha provisória pedida pela clínica: aplicada uma vez, só a quem não tem senha, com troca obrigatória
     if (PROVISORIO && !this.um("SELECT 1 FROM settings WHERE key=?", "provisorio_" + PROVISORIO.versao)) {
       for (const [slug, hash] of Object.entries(PROVISORIO.hashes)) {
@@ -402,6 +407,9 @@ export class PortalDB extends DurableObject {
     // fotos do diário alimentar
     if (mDiarioFoto && met === "GET" && (u.role === "patient" || u.role === "professional")) return fotoDiario(this, u, mDiarioFoto[1], falha);
     if (mDiarioFoto && met === "PUT" && u.role === "patient" && rota.startsWith("/paciente/")) return json(await salvarFotoDiario(this, u, mDiarioFoto[1], request, falha));
+    const mAnalisar = rota.match(/^\/paciente\/diario\/([^/]+)\/analisar$/);
+    if (mAnalisar && met === "POST" && u.role === "patient") return json(await analisarFotoDiario(this, this.env, u, mAnalisar[1], falha));
+    if (rota === "/integracoes/foto-ia") { if (u.role !== "admin") return this.negado(u, rota); return json(fotoIaAdmin(this, this.env, u, met, b, falha)); }
     const mPacIcs = rota.match(/^\/paciente\/consultas\/([^/]+)\/ics$/);
     if (mPacIcs && met === "GET" && u.role === "patient") {
       const a = this.um("SELECT * FROM appointments WHERE id=? AND patient_id=?", mPacIcs[1], u.id); if (!a) falha("nao_encontrado", 404);

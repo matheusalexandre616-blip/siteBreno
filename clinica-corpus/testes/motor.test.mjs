@@ -96,3 +96,14 @@ test("medida caseira escalada pela quantidade de porções", async () => {
   assert.equal(escalarMedida("fatia fina", 1.5), "1,5 × fatia fina");
   assert.equal(escalarMedida("", 2), "");
 });
+
+test("cardápio de 7 dias: dia 1 é o plano, os outros giram os equivalentes reais do grupo", () => {
+  const plano = { refeicoes: [{ nome: "Almoço", itens: [{ aid: "taco-3", nome: "Arroz, tipo 1, cozido", g: 115, med: "1 porção" }] }] };
+  const sem = M.cardapioSemana(plano, dados.grupos, achar);
+  assert.equal(sem.length, 7);
+  assert.equal(sem[0].refeicoes[0].itens[0].nome, "Arroz, tipo 1, cozido");
+  const nomes = new Set(sem.map(d => d.refeicoes[0].itens[0].nome));
+  assert.ok(nomes.size > 1);
+  for (const d of sem) { assert.ok(Number.isFinite(d.kcal)); assert.ok(Math.abs(d.kcal - sem[0].kcal) < 20); }
+  assert.equal(plano.refeicoes[0].itens[0].nome, "Arroz, tipo 1, cozido"); // não altera o plano
+});

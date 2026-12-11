@@ -22,20 +22,25 @@ export function lerWeightMeasurement(dv) {
   const kg = imperial ? bruto * 0.01 * 0.45359237 : bruto * 0.005;
   return { kg: Math.round(kg * 1000) / 1000 };
 }
+// Body Composition Measurement (0x2A9C, Bluetooth SIG): lê todos os campos que a balança mandar.
+// Massas em kg (resolução 0,005 kg; 0,01 lb no modo imperial), % com 0,1, impedância 0,1 Ω, TMB em kJ.
 export function lerBodyComposition(dv) {
   const flags = dv.getUint16(0, true), imperial = flags & 1;
+  const massa = p => Math.round((imperial ? p * 0.01 * 0.45359237 : p * 0.005) * 1000) / 1000;
   let o = 2; const r = {};
-  const gordura = dv.getUint16(o, true); o += 2; if (gordura !== 0xffff) r.gordura = gordura / 10;
+  const u16 = () => { if (dv.byteLength < o + 2) return null; const v = dv.getUint16(o, true); o += 2; return v; };
+  const gordura = u16(); if (gordura != null && gordura !== 0xffff) r.gordura = gordura / 10;
   if (flags & (1 << 1)) o += 7;  // data e hora
   if (flags & (1 << 2)) o += 1;  // usuário
-  if (flags & (1 << 3)) o += 2;  // metabolismo basal
-  if (flags & (1 << 4)) o += 2;  // % músculo
-  if (flags & (1 << 5)) o += 2;  // massa muscular
-  if (flags & (1 << 6)) o += 2;  // massa livre de gordura
-  if (flags & (1 << 7)) o += 2;  // massa magra mole
-  if (flags & (1 << 8)) o += 2;  // água corporal
-  if (flags & (1 << 9)) o += 2;  // impedância
-  if (flags & (1 << 10) && dv.byteLength >= o + 2) { const p = dv.getUint16(o, true); r.kg = Math.round((imperial ? p * 0.01 * 0.45359237 : p * 0.005) * 1000) / 1000; }
+  if (flags & (1 << 3)) { const v = u16(); if (v != null) r.tmb = Math.round(v / 4.184); }
+  if (flags & (1 << 4)) { const v = u16(); if (v != null) r.musculoPct = v / 10; }
+  if (flags & (1 << 5)) { const v = u16(); if (v != null) r.musculo = massa(v); }
+  if (flags & (1 << 6)) { const v = u16(); if (v != null) r.massaMagra = massa(v); }
+  if (flags & (1 << 7)) { const v = u16(); if (v != null) r.massaMagraMole = massa(v); }
+  if (flags & (1 << 8)) { const v = u16(); if (v != null) r.aguaKg = massa(v); }
+  if (flags & (1 << 9)) { const v = u16(); if (v != null) r.impedancia = v / 10; }
+  if (flags & (1 << 10)) { const v = u16(); if (v != null) r.kg = massa(v); }
+  if (r.aguaKg != null && r.kg) r.agua = Math.round(r.aguaKg / r.kg * 1000) / 10;
   return r.kg != null || r.gordura != null ? r : null;
 }
 
@@ -59,11 +64,11 @@ async function conectar(todos) {
   return conexao;
 }
 
-// Abre a janela da balança. modo "alimento" devolve gramas; "corpo" devolve kg (e % de gordura, se a balança enviar).
+// Abre a janela da balança. modo "alimento" devolve gramas; "corpo" devolve kg e a composição que a balança enviar.
 export function abrirBalanca({ modo = "alimento", titulo, aoUsar }) {
   const alimento = modo === "alimento";
   const unidade = alimento ? "g" : "kg";
-  let ultimo = null;
+  let ultimo = null, comp = {};
   const visor = h("output", { class: "bal-visor", "aria-live": "polite" }, "–");
   const sub = h("small", { class: "bal-sub" });
   const estado = h("p", { class: "rot" });
@@ -73,11 +78,13 @@ export function abrirBalanca({ modo = "alimento", titulo, aoUsar }) {
   const pinta = () => {
     const v = ultimo ? (alimento ? Math.round(ultimo.kg * 1000) : Math.round(ultimo.kg * 10) / 10) : valorManual();
     visor.textContent = v != null ? `${numBR(v)} ${unidade}` : "–";
-    sub.textContent = ultimo?.gordura != null && !alimento ? `Gordura informada pela balança: ${numBR(ultimo.gordura)}%` : ultimo ? "Leitura da balança" : manual.value ? "Valor digitado" : "";
+    const partes = alimento ? [] : [["gordura", "gordura", "%"], ["musculo", "músculo", " kg"], ["agua", "água", "%"], ["impedancia", "impedância", " Ω"]].filter(([k]) => comp[k] != null).map(([k, r, u]) => `${r} ${numBR(comp[k])}${u}`);
+    sub.textContent = partes.length ? `Composição enviada pela balança: ${partes.join(" · ")}` : ultimo ? "Leitura da balança" : manual.value ? "Valor digitado" : "";
     usar.disabled = v == null;
     return v;
   };
-  const ouvir = v => { if (v.kg == null) return; ultimo = v; manual.value = ""; pinta(); };
+  // pacotes de peso e de composição chegam separados: guarda a composição e usa o último peso
+  const ouvir = v => { const { kg, ...resto } = v; Object.assign(comp, Object.fromEntries(Object.entries(resto).filter(([, x]) => x != null))); if (kg == null) { pinta(); return; } ultimo = v; manual.value = ""; pinta(); };
   const btCon = h("button", { type: "button", class: "bt bt-sec" }, ic("balanca"), "Conectar balança");
   const btTodos = h("button", { type: "button", class: "bt bt-ghost bt-sm" }, "Não aparece? Procurar todos os aparelhos");
   const ligar = todos => async () => {
@@ -104,7 +111,7 @@ export function abrirBalanca({ modo = "alimento", titulo, aoUsar }) {
   if (conexao?.device.gatt.connected) { conexao.ouvintes.add(ouvir); estado.textContent = `Conectada: ${conexao.device.name || "balança"}.`; btCon.hidden = btTodos.hidden = true; }
   const m = modal(titulo || (alimento ? "Pesar alimento" : "Peso do paciente"), alimento ? "O peso entra em gramas na linha do alimento." : "O peso entra no campo Peso da avaliação.", corpo,
     { aoFechar: () => conexao?.ouvintes.delete(ouvir) });
-  usar.addEventListener("click", () => { const v = pinta(); if (v == null) return; aoUsar(v, ultimo); m.fechar(); });
+  usar.addEventListener("click", () => { const v = pinta(); if (v == null) return; aoUsar(v, ultimo ? { ...comp, ...ultimo } : null); m.fechar(); });
   setTimeout(() => manual.focus(), 50);
 }
 
