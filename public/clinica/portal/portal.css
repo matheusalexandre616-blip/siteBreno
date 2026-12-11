@@ -1888,7 +1888,7 @@ body.exl-travado{overflow:hidden}
 .exc-laudos{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .exc-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
 .exc-ult{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--tx2,#56627A);margin:0}
-.exc-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.exc-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:14px}
 .exc-kpi{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;text-align:left;padding:14px 16px;border-radius:16px;border:1px solid #E3E9F3;background:#fff;cursor:pointer;font:inherit;color:var(--esc)}
 .exc-kpi .i{grid-row:span 2;width:22px;height:22px;color:var(--azul)}
 .exc-kpi b{font:700 24px/1 Montserrat,sans-serif}
@@ -1905,3 +1905,18 @@ body.exl-travado{overflow:hidden}
   .exc-trilha li::before{top:11px}
   .exc-card{padding:16px}
 }
+/* avaliações do consultório no pedido de exames */
+.exc-etqs{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.exc-avs{margin:12px 0 4px;padding:12px 14px;border-radius:14px;background:#F6F9FD;border:1px solid #E3E9F3}
+.exc-avs ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:8px}
+.exc-av{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
+.exc-av-i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#FFF4D6;color:#8A6200}
+.exc-av-i svg{width:15px;height:15px}
+.exc-av.feito .exc-av-i{background:#E3F5EA;color:#1E7A45}
+.exc-av.dispensado .exc-av-i{background:#EEF1F5;color:#6B7A90}
+.exc-av-t{min-width:0;display:grid}
+.exc-av-t b{font-size:14px;color:var(--esc)}
+.exc-av.dispensado .exc-av-t b{text-decoration:line-through;color:#6B7A90}
+.exc-av-a{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+@media (max-width:640px){.exc-av.com-a{grid-template-columns:auto minmax(0,1fr)}.exc-av-a{grid-column:1/-1;justify-content:flex-start;padding-left:38px}}
+@media (max-width:640px){.exc-kpis .exc-kpi:last-child:nth-child(odd){grid-column:1/-1}}

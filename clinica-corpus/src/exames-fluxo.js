@@ -38,7 +38,7 @@ function fluxo(db, item) {
 }
 function gravar(db, itemId, f, evento, quando = agora()) {
   db._fila = true; // agenda o alarme dos lembretes
-  const ev = [...(f.eventos || []), { ...evento, em: quando }].slice(-60);
+  const ev = [...(f.eventos || []), ...[].concat(evento).map(e => ({ ...e, em: quando }))].slice(-60);
   db.run("INSERT INTO exam_flow(item_id,status,collect_date,lab,events,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(item_id) DO UPDATE SET status=excluded.status, collect_date=excluded.collect_date, lab=excluded.lab, events=excluded.events, updated_at=excluded.updated_at",
     itemId, f.status, f.coleta || null, f.laboratorio || null, JSON.stringify(ev), quando);
 }
@@ -46,9 +46,59 @@ function laudos(db, itemId) {
   return db.q("SELECT d.id, d.title, d.mime, d.size, d.created_at FROM exam_uploads e JOIN documents d ON d.id=e.document_id WHERE e.item_id=? AND d.removed_at IS NULL ORDER BY d.created_at", itemId)
     .map(d => ({ id: d.id, titulo: d.title, tipo: LAUDO_TIPOS[d.mime], tamanho: d.size, data: d.created_at }));
 }
+// ------------------------------------------------------------ avaliações do consultório
+// O pedido pode incluir avaliações feitas no consultório. Cada uma conta como feita quando o
+// profissional registra a ferramenta correspondente na ficha (a partir da data do pedido), ou quando
+// ele marca à mão (feita fora do sistema) ou dispensa. Nada aqui altera a ferramenta registrada.
+export const AVALIACOES = { antropometria: "Antropometria", bioimpedancia: "Bioimpedância", recordatorio: "Recordatório alimentar", questionario: "Questionário", fotos: "Fotos de acompanhamento" };
+const FERRAMENTA = { antropometria: "avaliacao", bioimpedancia: "avaliacao", fotos: "avaliacao", recordatorio: "recordatorio", questionario: "questionario" };
+const preenchido = v => v !== null && v !== undefined && v !== "";
+function atende(k, i, desde) {
+  const d = i.c;
+  if (k === "antropometria") return i.kind === "avaliacao" && Object.entries(d.medidas || {}).some(([m, v]) => !m.startsWith("bio_") && preenchido(v));
+  if (k === "bioimpedancia") return i.kind === "avaliacao" && Object.entries(d.medidas || {}).some(([m, v]) => m.startsWith("bio_") && preenchido(v));
+  if (k === "fotos") return i.kind === "avaliacao" && Object.values(d.fotos || {}).some(Boolean);
+  if (k === "recordatorio") return i.kind === "recordatorio";
+  if (k === "questionario") return i.kind === "anamnese" || (i.kind === "questionario" && String(d.respondidoEm || "").slice(0, 10) >= desde);
+  return false;
+}
+function avaliacoes(db, r, c, f) {
+  const pedidas = [...new Set((c.avaliacoes || []).filter(k => AVALIACOES[k]))];
+  if (!pedidas.length || !r.patient_id) return [];
+  const itens = db.q("SELECT id, kind, date, data FROM nutrition_items WHERE professional_id=? AND patient_id=? AND kind IN ('avaliacao','recordatorio','questionario','anamnese') AND removed_at IS NULL AND (date>=? OR kind='questionario') ORDER BY date DESC, updated_at DESC LIMIT 200",
+    r.professional_id, r.patient_id, r.date || "").map(i => ({ ...i, c: JSON.parse(i.data || "{}") }));
+  const manual = {};
+  for (const e of f.eventos) if (e.acao === "aval" && AVALIACOES[e.chave]) manual[e.chave] = { valor: e.valor, em: e.em };
+  return pedidas.map(k => {
+    const it = itens.find(i => atende(k, i, r.date || ""));
+    const m = manual[k];
+    const status = it ? "feito" : m?.valor === "feito" ? "feito" : m?.valor === "dispensado" ? "dispensado" : "pendente";
+    return { chave: k, rotulo: AVALIACOES[k], status, data: it ? (it.kind === "questionario" ? String(it.c.respondidoEm).slice(0, 10) : it.date) : status !== "pendente" ? String(m.em).slice(0, 10) : null,
+      itemId: it?.id || null, ferramenta: it?.kind || FERRAMENTA[k], manual: !it && status !== "pendente" };
+  });
+}
+const semExamesDeLab = c => !(c.exames || []).length && !String(c.outros || "").trim();
+
+// chamado depois que o profissional registra uma ferramenta, ou que o paciente responde um questionário:
+// anota no andamento a avaliação que ficou pronta e, se o pedido só tinha avaliações, avança para resultados
+export function avaliacoesDoPaciente(db, profId, pacId, quem = "profissional") {
+  if (!isId(profId) || !isId(pacId)) return;
+  for (const r of db.q("SELECT * FROM nutrition_items WHERE professional_id=? AND patient_id=? AND kind='pedido_exames' AND removed_at IS NULL", profId, pacId)) {
+    const c = JSON.parse(r.data || "{}"), f = fluxo(db, r);
+    if (f.status === "concluido" || !(c.avaliacoes || []).length) continue;
+    const avs = avaliacoes(db, r, c, f), ja = new Set(f.eventos.filter(e => e.acao === "aval_ok").map(e => e.chave));
+    const novos = avs.filter(a => a.status === "feito" && !a.manual && !ja.has(a.chave))
+      .map(a => ({ quem, acao: "aval_ok", chave: a.chave, texto: `${a.rotulo} registrada` }));
+    const pronto = avs.every(a => a.status !== "pendente") && semExamesDeLab(c) && ORDEM[f.status] < ORDEM.resultados;
+    if (!novos.length && !pronto) continue;
+    if (pronto) novos.push({ quem: "sistema", acao: "resultados", texto: "Todas as avaliações do pedido foram registradas" });
+    gravar(db, r.id, { ...f, status: pronto ? "resultados" : f.status }, novos);
+  }
+}
+
 const pub = (db, r, extra = {}) => {
   const c = JSON.parse(r.data || "{}"), f = fluxo(db, r);
-  return { id: r.id, titulo: r.title, data: r.date, liberado: Boolean(r.released), conteudo: c, fluxo: { ...f, rotulo: ROT[f.status] }, laudos: laudos(db, r.id), ...extra };
+  return { id: r.id, titulo: r.title, data: r.date, liberado: Boolean(r.released), conteudo: c, fluxo: { ...f, rotulo: ROT[f.status] }, laudos: laudos(db, r.id), avaliacoes: avaliacoes(db, r, c, f), ...extra };
 };
 
 // o profissional pode abrir o laudo que o paciente enviou para um pedido dele
@@ -74,7 +124,9 @@ export async function examesApi(db, u, rota, met, b, request, falha) {
     const id = u.id;
     if (rota === "/paciente/exames" && met === "GET") {
       const pedidos = db.q("SELECT * FROM nutrition_items WHERE patient_id=? AND kind='pedido_exames' AND released=1 AND removed_at IS NULL ORDER BY date DESC, updated_at DESC", id)
-        .map(r => { const p = db.prof(r.professional_id); return pub(db, r, { profissional: p?.nome || "", registro: p?.registro || "" }); });
+        .map(r => { const p = db.prof(r.professional_id), x = pub(db, r, { profissional: p?.nome || "", registro: p?.registro || "" });
+          x.avaliacoes = x.avaliacoes.map(({ chave, rotulo, status, data }) => ({ chave, rotulo, status, data }));
+          x.fluxo.eventos = x.fluxo.eventos.filter(e => e.quem !== "sistema" || e.acao !== "lembrete"); return x; });
       const liberados = kind => db.q("SELECT * FROM nutrition_items WHERE patient_id=? AND kind=? AND released=1 AND removed_at IS NULL ORDER BY date DESC", id, kind)
         .map(r => ({ id: r.id, titulo: r.title, data: r.date, conteudo: JSON.parse(r.data || "{}"), profissional: db.prof(r.professional_id)?.nome || "" }));
       return { pedidos, resumos: liberados("resumo_exames"), resultados: liberados("exames") };
@@ -135,6 +187,20 @@ export async function examesApi(db, u, rota, met, b, request, falha) {
   if (mp && met === "GET") {
     db.acessoPaciente(u, mp[1]);
     return { pedidos: db.q("SELECT * FROM nutrition_items WHERE professional_id=? AND patient_id=? AND kind='pedido_exames' AND removed_at IS NULL ORDER BY date DESC", u.id, mp[1]).map(r => pub(db, r)), etapas: ETAPAS };
+  }
+  const ma = rota.match(/^\/prof\/exames\/([^/]+)\/avaliacao$/);
+  if (ma && met === "POST") {
+    const r = isId(ma[1]) ? db.um("SELECT * FROM nutrition_items WHERE id=? AND professional_id=? AND kind='pedido_exames' AND removed_at IS NULL", ma[1], u.id) : null;
+    if (!r) falha("proibido", 403);
+    db.acessoPaciente(u, r.patient_id);
+    const chave = String(b.chave || ""), valor = String(b.valor || ""), c = JSON.parse(r.data || "{}");
+    if (!AVALIACOES[chave] || !(c.avaliacoes || []).includes(chave) || !["feito", "dispensado", "pendente"].includes(valor)) falha("dados_invalidos", 400);
+    const f = fluxo(db, r), nota = txt(b.nota, 200);
+    const texto = { feito: `${AVALIACOES[chave]} feita fora do sistema`, dispensado: `${AVALIACOES[chave]} dispensada`, pendente: `${AVALIACOES[chave]} volta a ficar pendente` }[valor] + (nota ? " · " + nota : "");
+    gravar(db, r.id, f, { quem: "profissional", acao: "aval", chave, valor, texto });
+    avaliacoesDoPaciente(db, u.id, r.patient_id);
+    db.audit(u, "exame_avaliacao", { tipo: "pedido_exames", id: r.id, paciente: r.patient_id });
+    return { ok: true };
   }
   const m = rota.match(/^\/prof\/exames\/([^/]+)\/etapa$/);
   if (m && met === "POST") {

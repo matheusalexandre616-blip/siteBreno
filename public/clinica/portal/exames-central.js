@@ -21,6 +21,32 @@ export function trilha(status) {
   return h("ol", { class: "exc-trilha", "aria-label": "Andamento do pedido" }, ETAPAS.map(([k, r], i) => h("li", { class: i < at ? "feito" : i === at ? "atual" : "", "aria-current": i === at ? "step" : null },
     h("i", {}, i < at ? ic("ok") : String(i + 1)), h("span", { title: r }, CURTO[k] || r))));
 }
+// avaliações do consultório pedidas junto com os exames, com a situação de cada uma
+const AV_ST = { feito: ["Feita", "etq-verde", "ok"], pendente: ["A fazer", "etq-amar", "relogio"], dispensado: ["Dispensada", "etq-cinza", "x"] };
+const avsPendentes = p => (p.avaliacoes || []).filter(a => a.status === "pendente").length;
+function listaAvaliacoes(p, { prof = false, recarregar } = {}) {
+  const avs = p.avaliacoes || [];
+  if (!avs.length) return null;
+  const pac = p.pacienteId || p.paciente_id;
+  const marcar = (a, valor, ok) => async ev => { try { await enviando(ev.currentTarget, () => api(`/prof/exames/${p.id}/avaliacao`, { metodo: "POST", dados: { chave: a.chave, valor } })); toast(ok); recarregar?.(); } catch (e) { toast(e.message, true); } };
+  const feitas = avs.filter(a => a.status !== "pendente").length;
+  return h("div", { class: "exc-avs" },
+    h("h4", { class: "exc-sub" }, ic("estetoscopio"), `No consultório · ${feitas} de ${avs.length}`),
+    h("ul", {}, avs.map(a => { const [rot, cor, i] = AV_ST[a.status] || AV_ST.pendente;
+      return h("li", { class: `exc-av ${a.status}${prof ? " com-a" : ""}` },
+        h("span", { class: "exc-av-i" }, ic(i)),
+        h("div", { class: "exc-av-t" }, h("b", {}, a.rotulo), h("small", { class: "rot" },
+          a.status === "feito" ? `${a.manual ? "Marcada como feita" : "Registrada"} em ${dataBR(a.data)}` : a.status === "dispensado" ? "Não será necessária" :
+            prof ? "Registre na ficha para dar baixa automática" : a.chave === "questionario" ? "Responda em Meu plano, se o profissional liberou" : "Feita no dia da consulta")),
+        prof ? h("div", { class: "exc-av-a" },
+          a.status === "pendente" ? [
+            h("a", { class: "bt bt-sec bt-xs", href: `#pacientes/${pac}/ferramenta/${a.ferramenta}/novo` }, ic("mais"), "Registrar"),
+            h("button", { class: "bt bt-ghost bt-xs", title: "Feita fora do sistema", onclick: marcar(a, "feito", `${a.rotulo} marcada como feita.`) }, "Já fiz"),
+            h("button", { class: "bt bt-ghost bt-xs", onclick: marcar(a, "dispensado", `${a.rotulo} dispensada.`) }, "Dispensar")] :
+          a.itemId ? h("a", { class: "bt bt-ghost bt-xs", href: `#pacientes/${pac}/ferramenta/${a.ferramenta}/${a.itemId}` }, ic("olho"), "Ver") :
+          h("button", { class: "bt bt-ghost bt-xs", onclick: marcar(a, "pendente", "Avaliação voltou a ficar pendente.") }, "Desfazer")) : etq(rot, cor));
+    })));
+}
 const totalExames = c => (c.exames || []).length + String(c.outros || "").split("\n").filter(x => x.trim()).length;
 
 async function abrirLaudo(id) {
@@ -76,7 +102,7 @@ function cartaoPaciente(p, EU, recarregar) {
     trilha(f.status), aviso,
     h("div", { class: "exc-corpo" },
       h("div", {}, h("h4", { class: "exc-sub" }, `${totalExames(c)} exame${totalExames(c) === 1 ? "" : "s"}`), h("ul", { class: "exc-ex" }, (c.exames || []).map(e => h("li", {}, e)), String(c.outros || "").split("\n").filter(x => x.trim()).map(e => h("li", {}, e.trim()))),
-        (c.avaliacoes || []).length ? [h("h4", { class: "exc-sub" }, "No consultório"), h("ul", { class: "exc-ex" }, c.avaliacoes.map(a => h("li", {}, AVS[a] || a)))] : null),
+        (p.avaliacoes || []).length ? listaAvaliacoes(p) : (c.avaliacoes || []).length ? [h("h4", { class: "exc-sub" }, "No consultório"), h("ul", { class: "exc-ex" }, c.avaliacoes.map(a => h("li", {}, AVS[a] || a)))] : null),
       h("div", { class: "exc-prep" }, h("h4", { class: "exc-sub" }, ic("info"), "Preparo"),
         c.jejum ? h("p", {}, h("b", {}, c.jejum)) : null, c.preparo ? h("p", { class: "pre" }, c.preparo) : null,
         !c.jejum && !c.preparo ? h("p", { class: "rot" }, "Siga as orientações do laboratório.") : null,
@@ -87,9 +113,9 @@ function cartaoPaciente(p, EU, recarregar) {
 }
 
 // ================================================================== PROFISSIONAL
-const FILTROS = [["acao", "Pedem ação"], ["coleta", "Aguardando coleta"], ["andamento", "Em análise"], ["fechados", "Concluídos"], ["todos", "Todos"]];
+const FILTROS = [["acao", "Pedem ação"], ["consultorio", "Avaliações a fazer"], ["coleta", "Aguardando coleta"], ["andamento", "Em análise"], ["fechados", "Concluídos"], ["todos", "Todos"]];
 const noFiltro = (p, f) => { const s = p.fluxo.status;
-  return f === "todos" ? true : f === "acao" ? (s === "laudo" || s === "coletado") : f === "coleta" ? (s === "solicitado" || s === "agendado") : f === "andamento" ? (s === "analise" || s === "resultados") : s === "concluido"; };
+  return f === "todos" ? true : f === "consultorio" ? s !== "concluido" && avsPendentes(p) > 0 : f === "acao" ? (s === "laudo" || s === "coletado") : f === "coleta" ? (s === "solicitado" || s === "agendado") : f === "andamento" ? (s === "analise" || s === "resultados") : s === "concluido"; };
 let FILTRO = "acao";
 
 export async function telaCentralExames(el) {
@@ -100,7 +126,7 @@ export async function telaCentralExames(el) {
     const lista = d.pedidos.filter(p => noFiltro(p, FILTRO)).sort((a, b) => String(b.fluxo.em).localeCompare(String(a.fluxo.em)));
     el.replaceChildren(
       cabecalho("Central de exames", "Todos os pedidos de exames dos seus pacientes, do pedido ao resultado. Quando o paciente envia o laudo ou faz a coleta, o pedido sobe para \"Pedem ação\"."),
-      h("div", { class: "exc-kpis" }, [["acao", "Pedem ação", "alerta"], ["coleta", "Aguardando coleta", "cal"], ["andamento", "Em análise", "relogio"], ["fechados", "Concluídos", "ok"]].map(([k, r, i]) =>
+      h("div", { class: "exc-kpis" }, [["acao", "Pedem ação", "alerta"], ["consultorio", "Avaliações a fazer", "estetoscopio"], ["coleta", "Aguardando coleta", "cal"], ["andamento", "Em análise", "relogio"], ["fechados", "Concluídos", "ok"]].map(([k, r, i]) =>
         h("button", { type: "button", class: "exc-kpi" + (FILTRO === k ? " on" : ""), onclick: () => { FILTRO = k; desenhar(); } }, ic(i), h("b", {}, String(conta[k])), h("small", {}, r)))),
       h("div", { class: "seg mb", role: "tablist" }, FILTROS.map(([k, r]) => h("button", { role: "tab", "aria-pressed": String(FILTRO === k), onclick: () => { FILTRO = k; desenhar(); } }, `${r} (${conta[k]})`))),
       lista.length ? h("div", { class: "exc-lista" }, lista.map(p => cartaoProf(p, () => telaCentralExames(el)))) :
@@ -117,10 +143,11 @@ export function cartaoProf(p, recarregar, { ficha = false } = {}) {
   return h("section", { class: "card exc-card exc-prof" },
     h("div", { class: "exc-cab" }, h("div", {}, ficha ? null : h("a", { class: "exc-pac", href: `#pacientes/${p.pacienteId}/exames` }, p.paciente || "Paciente"), h("h3", {}, p.titulo),
       h("small", { class: "rot" }, `Pedido em ${dataBR(p.data)} · ${totalExames(c)} exame(s)${(c.avaliacoes || []).length ? ` · ${c.avaliacoes.length} avaliação(ões)` : ""}${p.liberado ? "" : " · ainda não liberado ao paciente"}`)),
-      etq(f.rotulo, COR[f.status])),
+      h("div", { class: "exc-etqs" }, etq(f.rotulo, COR[f.status]), avsPendentes(p) && f.status !== "concluido" ? etq(`${avsPendentes(p)} avaliação(ões) a fazer`, "etq-amar") : null)),
     trilha(f.status),
-    ult ? h("p", { class: "exc-ult" }, ic(ult.quem === "paciente" ? "user" : "estetoscopio"), `${ult.quem === "paciente" ? "Paciente" : "Você"}: ${ult.texto} · ${horaBR(ult.em)}`) : null,
+    ult ? h("p", { class: "exc-ult" }, ic(ult.quem === "paciente" ? "user" : ult.quem === "sistema" ? "info" : "estetoscopio"), `${ult.quem === "paciente" ? "Paciente" : ult.quem === "sistema" ? "Sistema" : "Você"}: ${ult.texto} · ${horaBR(ult.em)}`) : null,
     p.laudos.length ? h("div", { class: "exc-laudos" }, p.laudos.map(l => h("button", { class: "chip", onclick: () => abrirLaudo(l.id) }, ic("doc"), `Laudo ${l.tipo?.toUpperCase() || ""} · ${horaBR(l.data)}`))) : null,
+    f.status !== "concluido" ? listaAvaliacoes(p, { prof: true, recarregar }) : null,
     h("div", { class: "exc-acoes" },
       !p.liberado ? h("button", { class: "bt bt-sec bt-sm", onclick: async ev => { try { await enviando(ev.currentTarget, () => api(`/prof/nutri/item/${p.id}/liberar`, { metodo: "POST", dados: { liberar: true } })); toast("Pedido liberado. O paciente já vê o preparo e as etapas."); recarregar(); } catch (e) { toast(e.message, true); } } }, ic("olho"), "Liberar ao paciente") : null,
       f.status !== "analise" && IDX[f.status] < IDX.resultados ? h("button", { class: "bt bt-sec bt-sm", onclick: mudar("analise", "Pedido em análise.") }, ic("relogio"), "Marcar em análise") : null,
