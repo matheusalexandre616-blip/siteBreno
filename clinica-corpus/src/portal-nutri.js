@@ -8,7 +8,7 @@
 // liberado a ele. Toda operação fica na auditoria.
 // ============================================================================
 import { fotoIaDisponivel } from "./foto-ia.js";
-import { resultadosDoPedido } from "./exames-fluxo.js";
+import { resultadosDoPedido, avaliacoesDoPaciente } from "./exames-fluxo.js";
 
 // tipos por paciente e tipos de biblioteca (sem paciente)
 export const TIPOS_PACIENTE = {
@@ -76,6 +76,7 @@ export async function nutriProfissional(db, u, rota, met, b, url, falha) {
       db.run("INSERT INTO nutrition_items(id,patient_id,professional_id,kind,title,data,date,released,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)", id, pac, u.id, v.kind, v.titulo, v.json, v.data, libera ? 1 : 0, agora(), agora());
       db.audit(u, "ferramenta_registrada", { tipo: v.kind, id, paciente: pac });
       if (v.kind === "exames") resultadosDoPedido(db, u, JSON.parse(v.json).pedidoId);
+      if (["avaliacao", "recordatorio", "questionario", "anamnese", "pedido_exames"].includes(v.kind)) avaliacoesDoPaciente(db, u.id, pac);
       if (libera) avisarPaciente(db, u, pac, v.kind, v.titulo);
       return { ok: true, id };
     }
@@ -97,6 +98,7 @@ export async function nutriProfissional(db, u, rota, met, b, url, falha) {
       db.run("UPDATE nutrition_items SET title=?, date=?, data=?, released=?, updated_at=? WHERE id=?", v.titulo, v.data, v.json, libera, agora(), r.id);
       db.audit(u, "ferramenta_atualizada", { tipo: r.kind, id: r.id, paciente: r.patient_id });
       if (r.kind === "exames") resultadosDoPedido(db, u, novo.pedidoId);
+      if (r.patient_id && ["avaliacao", "recordatorio", "questionario", "anamnese", "pedido_exames"].includes(r.kind)) avaliacoesDoPaciente(db, u.id, r.patient_id);
       if (libera && !r.released) avisarPaciente(db, u, r.patient_id, r.kind, v.titulo);
       return { ok: true };
     }
@@ -363,6 +365,7 @@ export function nutriPaciente(db, u, rota, met, b, falha) {
     const json = JSON.stringify(c); if (json.length > 60000) falha("dados_invalidos", 413);
     db.run("UPDATE nutrition_items SET data=?, updated_at=? WHERE id=?", json, agora(), r.id);
     db.audit(u, "paciente_" + mx[2], { tipo: r.kind, id: r.id, paciente: id });
+    if (mx[2] === "responder") avaliacoesDoPaciente(db, r.professional_id, id, "paciente");
     return { ok: true };
   }
   if (rota === "/paciente/diario" && met === "POST") {

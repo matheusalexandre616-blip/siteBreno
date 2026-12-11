@@ -94,3 +94,33 @@ test("E04 · análise, resultados ligados ao pedido e conclusão", async () => {
   r = await call("breno", `/prof/exames/${ctx.ped}/etapa`, { metodo: "POST", dados: { status: "inventado" } });
   assert.equal(r.status, 400);
 });
+
+test("E05 · avaliações do consultório no pedido: baixa automática, manual e dispensa", async () => {
+  let r = await call("breno", `/prof/nutri/paciente/${ctx.alfa}`, { metodo: "POST", dados: { tipo: "pedido_exames", titulo: "Avaliação de retorno", data: hoje, liberar: true,
+    conteudo: { exames: [], outros: "", avaliacoes: ["recordatorio", "fotos", "questionario"] } } });
+  assert.equal(r.status, 200); const ped = r.body.id;
+  const ver = async () => (await call("breno", `/prof/exames/paciente/${ctx.alfa}`)).body.pedidos.find(x => x.id === ped);
+  let p = await ver();
+  const rec = p.avaliacoes.find(a => a.chave === "recordatorio");
+  assert.equal(rec.status, "pendente"); assert.equal(rec.ferramenta, "recordatorio");
+  r = await call("breno", `/prof/nutri/paciente/${ctx.alfa}`, { metodo: "POST", dados: { tipo: "recordatorio", titulo: "Recordatório 24 h", data: hoje, conteudo: { refeicoes: [], obs: "teste" } } });
+  assert.equal(r.status, 200);
+  p = await ver();
+  assert.equal(p.avaliacoes.find(a => a.chave === "recordatorio").status, "feito");
+  assert.equal(p.avaliacoes.find(a => a.chave === "recordatorio").itemId, r.body.id);
+  assert.ok(p.fluxo.eventos.some(e => e.acao === "aval_ok" && e.chave === "recordatorio"));
+  assert.equal((await call("valeria", `/prof/exames/${ped}/avaliacao`, { metodo: "POST", dados: { chave: "fotos", valor: "feito" } })).status, 403, "outro profissional não mexe");
+  assert.equal((await call("breno", `/prof/exames/${ped}/avaliacao`, { metodo: "POST", dados: { chave: "antropometria", valor: "feito" } })).status, 400, "avaliação fora do pedido");
+  assert.equal((await call("breno", `/prof/exames/${ped}/avaliacao`, { metodo: "POST", dados: { chave: "fotos", valor: "talvez" } })).status, 400);
+  for (const [chave, valor] of [["fotos", "feito"], ["questionario", "dispensado"]]) assert.equal((await call("breno", `/prof/exames/${ped}/avaliacao`, { metodo: "POST", dados: { chave, valor } })).status, 200);
+  p = await ver();
+  assert.ok(p.avaliacoes.every(a => a.status !== "pendente"));
+  assert.equal(p.fluxo.status, "resultados", "pedido só de avaliações avança sozinho");
+  r = await call("alfa", "/paciente/exames");
+  const pp = r.body.pedidos.find(x => x.id === ped);
+  assert.equal(pp.avaliacoes.length, 3); assert.ok(pp.avaliacoes.every(a => a.itemId === undefined), "paciente não recebe ids internos");
+  // desfazer volta a pendente, mas não rebaixa a etapa
+  assert.equal((await call("breno", `/prof/exames/${ped}/avaliacao`, { metodo: "POST", dados: { chave: "fotos", valor: "pendente" } })).status, 200);
+  p = await ver();
+  assert.equal(p.avaliacoes.find(a => a.chave === "fotos").status, "pendente"); assert.equal(p.fluxo.status, "resultados");
+});
