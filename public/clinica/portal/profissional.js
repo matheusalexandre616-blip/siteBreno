@@ -5,6 +5,7 @@ import { MODELOS, SERVICO_NOME, ETAPAS, CATEGORIAS_DOC } from "/clinica/portal/m
 import { configurarConsultorio, telaFinanceiro, telaMensagens, telaArtes, cartaoAgendaGoogle } from "/clinica/portal/consultorio.js";
 import { configurarCalendario, telaCalendario, abrirConsulta, novaConsulta as novaConsultaCal } from "/clinica/portal/calendario.js";
 import { cardGoogleProf } from "/clinica/portal/integracoes-ui.js";
+import { cardAssinatura } from "/clinica/portal/pedido-pdf.js";
 import { abaInstrumentos } from "/clinica/portal/instrumentos-ui.js";
 import { telaChat } from "/clinica/portal/chat-ui.js";
 import { telaTabelas } from "/clinica/portal/tabelas.js";
@@ -706,6 +707,7 @@ async function perfil(el) {
         h("ul", { class: "lista" }, Object.entries(permissoesDescricao).map(([k, txt]) => h("li", { class: "item" }, ic(p.permissoes.includes(k) ? "ok" : "x"), h("div", { class: "corpo" }, h("b", {}, txt)),
           h("span", { class: "etq " + (p.permissoes.includes(k) ? "etq-verde" : "etq-cinza") }, p.permissoes.includes(k) ? "Ativa" : "Desativada")))),
         h("p", { class: "rot" }, "Permissões são definidas pela administração. Você sempre vê apenas os seus próprios pacientes e registros."))),
+      await cardAssinatura(),
       await cardGoogleProf(),
       await cartaoAgendaGoogle()));
   const img = el.querySelector(".foto-perfil"); if (img) Object.assign(img.style, { width: "72px", height: "72px", borderRadius: "50%", objectFit: "cover", objectPosition: "50% 15%" });

@@ -5,7 +5,7 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/clinica/api/*", "/clinica/paciente*", "/clinica/profissional*", "/clinica/admin*", "/clinica/portal/*"]
+    "run_worker_first": ["/api/*", "/clinica/api/*", "/clinica/paciente*", "/clinica/profissional*", "/clinica/admin*", "/clinica/portal/*", "/clinica/validar*"]
   },
   // Corpus Connect: banco SQLite dentro de um Durable Object, criado automaticamente no deploy
   "durable_objects": { "bindings": [{ "name": "PORTAL", "class_name": "PortalDB" }] },

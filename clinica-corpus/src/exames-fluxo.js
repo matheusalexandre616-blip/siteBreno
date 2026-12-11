@@ -8,6 +8,8 @@
 // laudos enviados para esses pedidos.
 // ============================================================================
 
+import { emitirPedido, assinaturaDoPedido } from "./documento-emitido.js";
+
 export const SCHEMA_EXAMES = `
 CREATE TABLE IF NOT EXISTS exam_flow(
   item_id TEXT PRIMARY KEY REFERENCES nutrition_items(id) ON DELETE CASCADE,
@@ -131,10 +133,12 @@ export async function examesApi(db, u, rota, met, b, request, falha) {
         .map(r => ({ id: r.id, titulo: r.title, data: r.date, conteudo: JSON.parse(r.data || "{}"), profissional: db.prof(r.professional_id)?.nome || "" }));
       return { pedidos, resumos: liberados("resumo_exames"), resultados: liberados("exames") };
     }
-    const m = rota.match(/^\/paciente\/exames\/([^/]+)\/(etapa|laudo)$/);
+    const m = rota.match(/^\/paciente\/exames\/([^/]+)\/(etapa|laudo|emitir|assinatura)$/);
     if (!m) return undefined;
     const r = isId(m[1]) ? db.um("SELECT * FROM nutrition_items WHERE id=? AND patient_id=? AND kind='pedido_exames' AND released=1 AND removed_at IS NULL", m[1], id) : null;
     if (!r) falha("nao_encontrado", 404);
+    if (m[2] === "emitir" && met === "POST") { db.limite("emitir:" + id, 60, 24 * 3600e3); return emitirPedido(db, u, r); }
+    if (m[2] === "assinatura" && met === "GET") return assinaturaDoPedido(db, r) || falha("nao_encontrado", 404);
     const f = fluxo(db, r);
     if (m[2] === "etapa" && met === "POST") {
       db.limite("exame_etapa:" + id, 60, 24 * 3600e3);
@@ -187,6 +191,14 @@ export async function examesApi(db, u, rota, met, b, request, falha) {
   if (mp && met === "GET") {
     db.acessoPaciente(u, mp[1]);
     return { pedidos: db.q("SELECT * FROM nutrition_items WHERE professional_id=? AND patient_id=? AND kind='pedido_exames' AND removed_at IS NULL ORDER BY date DESC", u.id, mp[1]).map(r => pub(db, r)), etapas: ETAPAS };
+  }
+  const me = rota.match(/^\/prof\/exames\/([^/]+)\/emitir$/);
+  if (me && met === "POST") {
+    const r = isId(me[1]) ? db.um("SELECT * FROM nutrition_items WHERE id=? AND professional_id=? AND kind='pedido_exames' AND patient_id IS NOT NULL AND removed_at IS NULL", me[1], u.id) : null;
+    if (!r) falha("proibido", 403);
+    db.acessoPaciente(u, r.patient_id);
+    db.limite("emitir:" + u.id, 300, 24 * 3600e3);
+    return emitirPedido(db, u, r);
   }
   const ma = rota.match(/^\/prof\/exames\/([^/]+)\/avaliacao$/);
   if (ma && met === "POST") {

@@ -3,3 +3,4 @@ Bibliotecas de terceiros servidas pelo próprio site (nenhum dado sai para CDN):
 - tesseract.js 7.0.0 + tesseract.js-core (LSTM), Apache-2.0 — OCR de fotos no navegador
 - @tesseract.js-data/por 1.0.0 (4.0.0_best_int), Apache-2.0 — modelo de português
 Usadas por public/clinica/portal/laudo.js (leitura de laudos de exames).
+- qrcode-generator 1.4.4 (Kazuhiko Arase), MIT — QR do código de verificação no pedido de exames impresso (portal/pedido-pdf.js)

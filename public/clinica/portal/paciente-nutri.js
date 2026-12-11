@@ -1,6 +1,7 @@
 // CORPUS CONNECT · Área do paciente: "Meu plano" (o que os profissionais liberaram) e diário alimentar
 import { api, h, ic, dataBR, numBR, hoje, somaDias, toast, msg, enviando, modal, confirmar, campo, valores, vazio, cabecalho, card } from "/clinica/portal/nucleo.js";
 import { TIPOS, REFEICOES, verItem, imprimir, itemDiario } from "/clinica/portal/nutri-ver.js";
+import { imprimirPedidoPaciente } from "/clinica/portal/pedido-pdf.js";
 import { QUESTIONARIOS, chave } from "/clinica/portal/questionarios.js";
 import * as C from "/clinica/portal/nutri-calc.js";
 import { baseAlimentos, buscaAlimento, semAc } from "/clinica/portal/tabelas.js";
@@ -11,7 +12,7 @@ const REACOES = [["gostei", "Gostei"], ["dificil", "Achei difícil"], ["trocaria
 
 export function abrirItem(i, EU) {
   const corpo = h("div", {}, h("p", { class: "rot mb" }, `${i.profissional}${i.registro ? " · " + i.registro : ""} · ${dataBR(i.data)}`), verItem(i.tipo, i.conteudo, { paciente: true }),
-    h("div", { class: "modal-acoes" }, h("button", { class: "bt bt-pri", onclick: () => imprimir({ titulo: i.titulo, paciente: EU?.nome, profissional: i.profissional, registro: i.registro, data: i.data, corpo: verItem(i.tipo, i.conteudo, { paciente: true }) }) }, ic("baixar"), "Imprimir ou salvar PDF")));
+    h("div", { class: "modal-acoes" }, h("button", { class: "bt bt-pri", onclick: () => i.tipo === "pedido_exames" ? imprimirPedidoPaciente(i) : imprimir({ titulo: i.titulo, paciente: EU?.nome, profissional: i.profissional, registro: i.registro, data: i.data, corpo: verItem(i.tipo, i.conteudo, { paciente: true }) }) }, ic("baixar"), "Imprimir ou salvar PDF")));
   return modal(i.titulo, TIPOS[i.tipo]?.nome || "", corpo, { largo: true });
 }
 export async function telaPlano(el, EU) {
@@ -32,7 +33,7 @@ export async function telaPlano(el, EU) {
   };
   const abrirItem = i => {
     const corpo = h("div", {}, h("p", { class: "rot mb" }, `${i.profissional}${i.registro ? " · " + i.registro : ""} · ${dataBR(i.data)}`), verItem(i.tipo, i.conteudo, { paciente: true }),
-      h("div", { class: "modal-acoes" }, h("button", { class: "bt bt-pri", onclick: () => imprimir({ titulo: i.titulo, paciente: EU?.nome, profissional: i.profissional, registro: i.registro, data: i.data, corpo: verItem(i.tipo, i.conteudo, { paciente: true }) }) }, ic("baixar"), "Imprimir ou salvar PDF")));
+      h("div", { class: "modal-acoes" }, h("button", { class: "bt bt-pri", onclick: () => i.tipo === "pedido_exames" ? imprimirPedidoPaciente(i) : imprimir({ titulo: i.titulo, paciente: EU?.nome, profissional: i.profissional, registro: i.registro, data: i.data, corpo: verItem(i.tipo, i.conteudo, { paciente: true }) }) }, ic("baixar"), "Imprimir ou salvar PDF")));
     modal(i.titulo, TIPOS[i.tipo]?.nome || "", corpo, { largo: true });
   };
   el.replaceChildren(

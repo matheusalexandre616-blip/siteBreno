@@ -9,7 +9,7 @@ export { PortalDB } from "../clinica-corpus/src/portal.js";
 const routes = { "/api/horarios": horarios, "/api/agendar": agendar, "/api/mes": mes };
 
 // Telas do Corpus Connect (portais do paciente, do profissional e da administração)
-const AREAS = /^\/clinica\/(paciente|profissional|admin|portal)(\/|$)/;
+const AREAS = /^\/clinica\/(paciente|profissional|admin|portal|validar)(\/|$)/;
 const SEGURANCA = {
   "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self' blob:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'",
   "x-frame-options": "DENY",
