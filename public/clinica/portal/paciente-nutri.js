@@ -6,7 +6,7 @@ import * as C from "/clinica/portal/nutri-calc.js";
 import { baseAlimentos, buscaAlimento, semAc } from "/clinica/portal/tabelas.js";
 import { metasDoPlano, totaisDoDia, painelDia, painelSemana } from "/clinica/portal/diario-resumo.js";
 
-const ORDEM = ["plano", "metas", "questionario", "orientacao", "prescricao", "manipulado", "pedido_exames", "avaliacao", "exames", "gestante", "infantil"];
+const ORDEM = ["resumo_exames", "plano", "metas", "questionario", "orientacao", "prescricao", "manipulado", "pedido_exames", "avaliacao", "exames", "gestante", "infantil"];
 const REACOES = [["gostei", "Gostei"], ["dificil", "Achei difícil"], ["trocaria", "Trocaria"]];
 
 export async function telaPlano(el, EU) {

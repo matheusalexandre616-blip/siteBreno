@@ -13,11 +13,13 @@ import { fotoIaDisponivel } from "./foto-ia.js";
 export const TIPOS_PACIENTE = {
   avaliacao: "Avaliação antropométrica", gasto: "Gasto energético", plano: "Plano alimentar", recordatorio: "Recordatório alimentar",
   prescricao: "Prescrição de suplementos", manipulado: "Prescrição de manipulados", pedido_exames: "Pedido de exames", exames: "Resultados de exames", metas: "Metas", orientacao: "Orientações",
-  anamnese: "Anamnese", questionario: "Questionário", gestante: "Avaliação de gestante", infantil: "Avaliação infantil"
+  anamnese: "Anamnese", questionario: "Questionário", gestante: "Avaliação de gestante", infantil: "Avaliação infantil",
+  // painel de exames: metas clínicas e observações por biomarcador (só do profissional) e resumo em linguagem simples (liberável)
+  biomarcadores: "Metas e observações de exames", resumo_exames: "Resumo dos exames"
 };
 export const TIPOS_BIBLIOTECA = { modelo_plano: "Modelo de plano alimentar", modelo_prescricao: "Modelo de prescrição", modelo_orientacao: "Material educativo", modelo_anamnese: "Modelo de anamnese", alimento: "Alimento próprio", medida: "Medida caseira", equivalentes: "Tabela de equivalentes" };
 // o que pode ser liberado ao paciente
-const LIBERAVEIS = ["avaliacao", "plano", "prescricao", "manipulado", "pedido_exames", "exames", "metas", "orientacao", "questionario", "gestante", "infantil"];
+const LIBERAVEIS = ["avaliacao", "plano", "prescricao", "manipulado", "pedido_exames", "exames", "metas", "orientacao", "questionario", "gestante", "infantil", "resumo_exames"];
 const DADOS_MAX = 50000;
 const DIARIO_FOTO_MAX = 600 * 1024;
 const REFEICOES = ["cafe", "lanche_manha", "almoco", "lanche_tarde", "jantar", "ceia", "outro"];
