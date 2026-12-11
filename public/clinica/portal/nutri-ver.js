@@ -213,9 +213,11 @@ export function verQuestionario(c) {
   if (!c.respondidoEm) return h("div", { class: "nv" }, h("p", { class: "nv-nota" }, "Aguardando resposta do paciente."));
   const pt = Q.pontuar ? pontuacao(c.qid, R) : null;
   return h("div", { class: "nv" }, h("p", { class: "nv-nota" }, `Respondido em ${dataBR(c.respondidoEm.slice(0, 10))}`),
-    pt ? h("div", { class: "nv-kpis" }, kp("Pontuação", `${pt.total} de ${pt.max}`, pt.faixa), ...pt.porGrupo.filter(([, v]) => v).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([g, v, m]) => kp(g, `${v} de ${m}`, ""))) : null,
+    pt ? h("div", { class: "nv-kpis" }, pt.rotulo ? kp(pt.rotulo, `${numBR(Math.round(pt.total))} ${pt.unidade || ""}`, pt.faixa) : kp("Pontuação", `${pt.total} de ${pt.max}`, pt.faixa),
+      ...(pt.rotulo || Q.semGrupos ? [] : pt.porGrupo.filter(([, v]) => v).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([g, v, m]) => kp(g, `${v} de ${m}`, "")))) : null,
+    Q.mg ? h("p", { class: "nv-nota" }, "Estimativa com valores médios por porção (variam por marca e preparo). \"4 ou mais\" conta como 4 porções.") : null,
     Q.grupos.map((g, gi) => { const l = g.itens.map((it, ii) => [it, R[chave(gi, ii)]]).filter(([, v]) => typeof v === "number" && v >= 0);
-      return l.length ? [tit(g.titulo), linhas(l.map(([it, v]) => [it, Q.opcoes.find(([k]) => k === v)?.[1] || String(v)]))] : null; }),
+      return l.length ? [tit(g.titulo), linhas(l.map(([it, v]) => [it, (g.opcoes || Q.opcoes).find(([k]) => k === v)?.[1] || String(v)]))] : null; }),
     (Q.texto || []).filter(([k]) => R[k]).length ? linhas(Q.texto.filter(([k]) => R[k]).map(([k, p]) => [p, R[k]])) : null);
 }
 export function verGestante(c) {
