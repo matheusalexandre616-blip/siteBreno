@@ -176,10 +176,13 @@ export function verManipulado(c) {
       h("div", {}, [f.posologia && `Como usar: ${f.posologia}`, f.duracao && `Duração: ${f.duracao}`].filter(Boolean).join(" · "))))),
     c.orientacoes ? [tit("Orientações"), texto(c.orientacoes)] : null);
 }
+const AVS_NOMES = { antropometria: "Antropometria", bioimpedancia: "Bioimpedância", recordatorio: "Recordatório alimentar", questionario: "Questionário", fotos: "Fotos de acompanhamento" };
 export function verPedido(c) {
-  return h("div", { class: "nv" }, h("p", { class: "nv-nota" }, "Solicito os seguintes exames:"),
-    h("ul", { class: "nv-check" }, (c.exames || []).map(e => h("li", {}, e))), c.outros ? [tit("Outros"), texto(c.outros)] : null,
-    c.justificativa ? [tit("Indicação clínica"), texto(c.justificativa)] : null, c.jejum ? h("p", { class: "nv-nota" }, c.jejum) : null);
+  return h("div", { class: "nv" }, (c.exames || []).length ? [h("p", { class: "nv-nota" }, "Solicito os seguintes exames:"),
+    h("ul", { class: "nv-check" }, (c.exames || []).map(e => h("li", {}, e)))] : null, c.outros ? [tit("Outros"), texto(c.outros)] : null,
+    (c.avaliacoes || []).length ? [tit("Avaliações no consultório"), h("ul", { class: "nv-check" }, c.avaliacoes.map(a => h("li", {}, AVS_NOMES[a] || a)))] : null,
+    c.justificativa ? [tit("Indicação clínica"), texto(c.justificativa)] : null, c.jejum ? h("p", { class: "nv-nota" }, c.jejum) : null,
+    c.preparo ? [tit("Preparo"), texto(c.preparo)] : null, c.prazo ? h("p", { class: "nv-nota" }, `Realizar até ${dataBR(c.prazo)}.`) : null);
 }
 export const foraFaixa = r => { const v = Number(String(r.valor ?? "").replace(",", ".")), mi = r.min === "" || r.min == null ? null : Number(String(r.min).replace(",", ".")), ma = r.max === "" || r.max == null ? null : Number(String(r.max).replace(",", "."));
   if (r.valor === "" || r.valor == null || !Number.isFinite(v)) return null; if (mi != null && v < mi) return "baixo"; if (ma != null && v > ma) return "alto"; return mi != null || ma != null ? "ok" : null; };

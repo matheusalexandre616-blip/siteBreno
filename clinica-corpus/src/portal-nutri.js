@@ -8,6 +8,7 @@
 // liberado a ele. Toda operação fica na auditoria.
 // ============================================================================
 import { fotoIaDisponivel } from "./foto-ia.js";
+import { resultadosDoPedido } from "./exames-fluxo.js";
 
 // tipos por paciente e tipos de biblioteca (sem paciente)
 export const TIPOS_PACIENTE = {
@@ -74,6 +75,7 @@ export async function nutriProfissional(db, u, rota, met, b, url, falha) {
       const id = crypto.randomUUID(), libera = Boolean(b.liberar) && LIBERAVEIS.includes(v.kind);
       db.run("INSERT INTO nutrition_items(id,patient_id,professional_id,kind,title,data,date,released,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)", id, pac, u.id, v.kind, v.titulo, v.json, v.data, libera ? 1 : 0, agora(), agora());
       db.audit(u, "ferramenta_registrada", { tipo: v.kind, id, paciente: pac });
+      if (v.kind === "exames") resultadosDoPedido(db, u, JSON.parse(v.json).pedidoId);
       if (libera) avisarPaciente(db, u, pac, v.kind, v.titulo);
       return { ok: true, id };
     }
@@ -94,6 +96,7 @@ export async function nutriProfissional(db, u, rota, met, b, url, falha) {
       const libera = r.patient_id && LIBERAVEIS.includes(r.kind) ? (b.liberar === undefined ? r.released : b.liberar ? 1 : 0) : 0;
       db.run("UPDATE nutrition_items SET title=?, date=?, data=?, released=?, updated_at=? WHERE id=?", v.titulo, v.data, v.json, libera, agora(), r.id);
       db.audit(u, "ferramenta_atualizada", { tipo: r.kind, id: r.id, paciente: r.patient_id });
+      if (r.kind === "exames") resultadosDoPedido(db, u, novo.pedidoId);
       if (libera && !r.released) avisarPaciente(db, u, r.patient_id, r.kind, v.titulo);
       return { ok: true };
     }

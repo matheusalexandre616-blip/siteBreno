@@ -9,6 +9,7 @@
 import { api, h, ic, dataBR, numBR, hoje, toast, enviando, confirmar, campo, vazio, esqueleto, primeiro } from "/clinica/portal/nucleo.js";
 import { EXAMES_COMUNS, lerLaudo } from "/clinica/portal/nutri.js";
 import { verResumoExames, ST_PACIENTE } from "/clinica/portal/exames-paciente.js";
+import { pedidosDaFicha } from "/clinica/portal/exames-central.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const CATS = [["metabolico", "Metabólico"], ["vitaminas", "Vitaminas e Minerais"], ["hormonal", "Hormonal/Tireoide"], ["intestinal", "Intestinal"], ["esportivo", "Esportivo"]];
@@ -308,6 +309,9 @@ export async function abaExames(area, pac, { demo = false, prof = null } = {}) {
   // ------------------------------------------------ montagem
   const novoPedido = () => { if (demo) return toast("Exemplo: em um paciente real, abre o pedido de exames pronto para imprimir ou salvar em PDF."); location.hash = `#pacientes/${pac.id}/ferramenta/pedido_exames/novo`; };
   const podeEditar = D.pode || demo;
+  // pedidos de exames do paciente com o andamento (coleta, laudo enviado, análise)
+  const faixaPed = h("div");
+  if (!demo) pedidosDaFicha(pac).then(el => { if (el) faixaPed.replaceWith(el); }).catch(() => {});
   area.replaceChildren(h("div", { class: "exl" },
     demo ? h("div", { class: "exl-demo" }, ic("info"), h("div", {}, h("b", {}, "Exemplo com dados fictícios."), " Esta tela serve para conhecer o módulo. Nada aqui pertence a um paciente e nada é gravado.")) : null,
     h("div", { class: "exl-cab" },
@@ -317,6 +321,7 @@ export async function abaExames(area, pac, { demo = false, prof = null } = {}) {
         h("button", { type: "button", class: "bt bt-sec bt-sm", disabled: !podeEditar, onclick: () => lancar() }, ic("mais"), "Lançar Resultado Manual"),
         h("button", { type: "button", class: "bt bt-pri bt-sm", disabled: !podeEditar, onclick: () => lancar({ importar: true }) }, ic("subir"), "Importar Laudo (PDF / OCR)"))),
     !podeEditar ? h("p", { class: "msg msg-info" }, ic("info"), h("span", {}, "Registre um atendimento com este paciente para lançar exames.")) : null,
+    faixaPed,
     chips,
     h("div", { class: "exl-leg" }, badge("otimo"), h("small", {}, "dentro da meta clínica"), badge("subotimo"), h("small", {}, "na faixa do laboratório, fora da meta"), badge("alterado"), h("small", {}, "fora da faixa do laboratório")),
     tab, resumo));

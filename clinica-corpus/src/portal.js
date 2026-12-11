@@ -25,6 +25,7 @@ import { ADMIN_SETUP } from "./portal-seed.js";
 import { PROVISORIO } from "./portal-provisorio.js";
 import { emailAtivo, enviarEmail } from "./portal-email.js";
 import { analisarFotoDiario, fotoIaAdmin } from "./foto-ia.js";
+import { SCHEMA_EXAMES, examesApi, laudoDoProfissional } from "./exames-fluxo.js";
 import { nutriProfissional, nutriPaciente, fotoDiario, salvarFotoDiario, icalAgenda } from "./portal-nutri.js";
 import { migrarAgenda, conflito, livres, duracao, nomeServico, criarConsulta, mudarSituacao, historico, processarFila, canaisPadrao,
   icsConsulta, linkGoogle, assinaturaConvite, ABERTAS, SITUACOES } from "./agenda-motor.js";
@@ -133,6 +134,7 @@ export class PortalDB extends DurableObject {
     this.sql = ctx.storage.sql;
     try { this.sql.exec("PRAGMA foreign_keys = ON"); } catch {}
     for (const st of SCHEMA.split(";").map(s => s.trim()).filter(Boolean)) this.sql.exec(st);
+    for (const st of SCHEMA_EXAMES.split(";").map(s => s.trim()).filter(Boolean)) this.sql.exec(st);
     for (const [role, r] of Object.entries(ROLES))
       this.sql.exec("INSERT OR REPLACE INTO access_roles VALUES(?,?,?)", role, r.description, JSON.stringify(r.permissions));
     // Perfis iniciais dos profissionais (sem senha: o acesso nasce de um convite da administração)
@@ -357,7 +359,7 @@ export class PortalDB extends DurableObject {
       if (request.headers.get("x-corpus") !== "1" || (o && o !== origem)) falha("proibido", 403);
     }
     const mDiarioFoto = rota.match(/^\/(?:paciente|prof)\/diario\/([^/]+)\/foto$/);
-    const ehUpload = (met === "POST" && rota === "/prof/documentos") || (met === "PUT" && rota === "/paciente/foto") || (met === "PUT" && mDiarioFoto);
+    const ehUpload = (met === "POST" && rota === "/prof/documentos") || (met === "PUT" && rota === "/paciente/foto") || (met === "PUT" && mDiarioFoto) || (met === "PUT" && /^\/paciente\/exames\/[^/]+\/laudo$/.test(rota));
     let b = {};
     if (!ehUpload && (met === "POST" || met === "PUT")) {
       const t = await request.text();
@@ -409,6 +411,10 @@ export class PortalDB extends DurableObject {
     if (mDiarioFoto && met === "PUT" && u.role === "patient" && rota.startsWith("/paciente/")) return json(await salvarFotoDiario(this, u, mDiarioFoto[1], request, falha));
     const mAnalisar = rota.match(/^\/paciente\/diario\/([^/]+)\/analisar$/);
     if (mAnalisar && met === "POST" && u.role === "patient") return json(await analisarFotoDiario(this, this.env, u, mAnalisar[1], falha));
+    if (rota.startsWith("/paciente/exames") || rota.startsWith("/prof/exames/")) {
+      if (rota.startsWith("/paciente/") ? u.role !== "patient" : u.role !== "professional") return this.negado(u, rota);
+      const r = await examesApi(this, u, rota, met, b, request, falha); if (r !== undefined) return json(r); falha("nao_encontrado", 404);
+    }
     if (rota === "/integracoes/foto-ia") { if (u.role !== "admin") return this.negado(u, rota); return json(fotoIaAdmin(this, this.env, u, met, b, falha)); }
     const mPacIcs = rota.match(/^\/paciente\/consultas\/([^/]+)\/ics$/);
     if (mPacIcs && met === "GET" && u.role === "patient") {
@@ -614,7 +620,7 @@ export class PortalDB extends DurableObject {
   docVisivel(u, doc) {
     if (!doc || doc.removed_at) return false;
     if (u.role === "patient") return doc.patient_id === u.id && doc.visibility === "paciente";
-    if (u.role === "professional") return doc.uploaded_by === u.id || Boolean(doc.encounter_id && this.compartilhadoCom(doc.encounter_id, u.id));
+    if (u.role === "professional") return doc.uploaded_by === u.id || Boolean(doc.encounter_id && this.compartilhadoCom(doc.encounter_id, u.id)) || laudoDoProfissional(this, u, doc);
     return false; // admin não abre documentos clínicos
   }
   async linkDocumento(u, rota) {

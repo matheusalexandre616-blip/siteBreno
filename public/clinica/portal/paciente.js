@@ -1,6 +1,7 @@
 // CORPUS CONNECT · Portal do paciente (simples, acolhedor e intuitivo)
 import { CATEGORIAS_DOC } from "/clinica/portal/modelos.js";
 import { telaPlano, telaDiario } from "/clinica/portal/paciente-nutri.js";
+import { telaMeusExames } from "/clinica/portal/exames-central.js";
 import { cardPrefsPaciente } from "/clinica/portal/integracoes-ui.js";
 import { API, api, h, ic, foto, iniciais, primeiro, dataBR, dataHoraBR, dataExtenso, mesCurto, telBR, hoje, somaDias, tamanho, numBR, etqStatus, toast, msg, enviando, modal, confirmar,
   campo, senhaInput, valores, soDigitos, mascaraTel, mascaraCpf, cpfValido, vazio, grafico, exigirSessao, montarShell, cabecalho, card, abrirDocumento, protegido, trocarSenha } from "/clinica/portal/nucleo.js";
@@ -20,6 +21,7 @@ const ITENS = [
   { id: "consultas", rotulo: "Minhas consultas", curto: "Consultas", icone: "cal" },
   { id: "plano", rotulo: "Meu plano", curto: "Plano", icone: "clipboard" },
   { id: "diario", rotulo: "Diário alimentar", curto: "Diário", icone: "editar" },
+  { id: "exames", rotulo: "Meus exames", curto: "Exames", icone: "auditoria" },
   { id: "historico", rotulo: "Meu histórico", curto: "Histórico", icone: "hist" },
   { id: "documentos", rotulo: "Meus documentos", curto: "Documentos", icone: "docs" },
   { id: "profissionais", rotulo: "Meus profissionais", icone: "equipe" },
@@ -34,11 +36,11 @@ const P = fn => protegido("paciente", fn);
 
 (async () => {
   EU = await exigirSessao("patient", "paciente"); if (!EU) return;
-  shell = montarShell({ ambiente: "pac", portal: "paciente", eu: EU, itens: ITENS, celular: ["inicio", "consultas", "plano", "diario"], tag: "Área do Paciente", aoNavegar: abrir });
+  shell = montarShell({ ambiente: "pac", portal: "paciente", eu: EU, itens: ITENS, celular: ["inicio", "plano", "exames", "diario"], tag: "Área do Paciente", aoNavegar: abrir });
 })();
 
 async function abrir(id, el) {
-  const telas = { inicio, consultas, historico, documentos, profissionais, perfil, notificacoes, privacidade, plano: e => telaPlano(e, EU), diario: telaDiario };
+  const telas = { inicio, consultas, historico, documentos, profissionais, perfil, notificacoes, privacidade, plano: e => telaPlano(e, EU), diario: telaDiario, exames: e => telaMeusExames(e, EU) };
   await telas[id](el);
 }
 

@@ -8,6 +8,7 @@ import { cardGoogleProf } from "/clinica/portal/integracoes-ui.js";
 import { abaInstrumentos } from "/clinica/portal/instrumentos-ui.js";
 import { telaTabelas } from "/clinica/portal/tabelas.js";
 import { abaExames } from "/clinica/portal/exames-lab.js";
+import { telaCentralExames } from "/clinica/portal/exames-central.js";
 import { INSTRUMENTOS, instrumentosDe } from "/clinica/portal/instrumentos.js";
 import { configurar as configurarNutri, estado as NUTRI, abaNutricao, abaDiario, editorFerramenta, telaCalculadoras, telaAlimentos, telaBiblioteca, telaRelatorios, zap } from "/clinica/portal/nutri.js";
 
@@ -24,6 +25,7 @@ const ITENS_BASE = [
   { id: "mensagens", rotulo: "Mensagens WhatsApp", curto: "Mensagens", icone: "zap" },
   { id: "artes", rotulo: "Artes para redes", curto: "Artes", icone: "coracao" },
   { titulo: "Nutrição clínica", nutri: true },
+  { id: "exames", rotulo: "Central de exames", curto: "Exames", icone: "auditoria", nutri: true },
   { id: "calculadoras", rotulo: "Calculadoras", icone: "balanca", nutri: true },
   { id: "alimentos", rotulo: "Tabelas de alimentos", curto: "Alimentos", icone: "lupa", nutri: true },
   { id: "biblioteca", rotulo: "Biblioteca de modelos", curto: "Biblioteca", icone: "docs", nutri: true },
@@ -67,6 +69,7 @@ async function abrir(id, el, args) {
   if (id === "biblioteca" && args[0] === "editar" && args[1]) return editorFerramenta(el, null, null, args[1], { biblioteca: true });
   if (id === "calculadoras") return telaCalculadoras(el, args);
   if (id === "alimentos") return telaTabelas(el, args);
+  if (id === "exames") return telaCentralExames(el);
   if (id === "exames-exemplo") return abaExames(el, { id: "exemplo", nome: "Paciente Exemplo" }, { demo: true, prof: PROF });
   await ({ inicio, agenda, pacientes, atendimentos, prontuarios, documentos, perfil, relatorios: telaRelatorios, alimentos: telaAlimentos, biblioteca: telaBiblioteca, financeiro: telaFinanceiro, mensagens: telaMensagens, artes: telaArtes })[id](el);
 }

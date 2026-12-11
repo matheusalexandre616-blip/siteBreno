@@ -686,16 +686,49 @@ function edManipulado(c) {
 }
 
 // ================================================================= PEDIDO DE EXAMES
+// protocolos de pedido: atalhos que marcam um conjunto de exames (sugestões; o profissional ajusta ao caso)
+export const PROTOCOLOS_PEDIDO = {
+  "Check-up nutricional": ["Hemograma completo", "Ferritina", "Glicemia de jejum", "Hemoglobina glicada (HbA1c)", "Colesterol total e frações", "Triglicerídeos", "TGO (AST)", "TGP (ALT)", "Creatinina", "TSH", "Vitamina D (25-OH)", "Vitamina B12"],
+  "Investigação de anemia": ["Hemograma completo", "Ferritina", "Ferro sérico", "Índice de saturação da transferrina", "Vitamina B12", "Ácido fólico"],
+  "Perfil metabólico": ["Glicemia de jejum", "Hemoglobina glicada (HbA1c)", "Insulina de jejum", "Colesterol total e frações", "Triglicerídeos", "Ácido úrico", "TGP (ALT)", "Gama-GT", "PCR ultrassensível"],
+  "Função renal": ["Ureia", "Creatinina", "Ácido úrico", "Urina tipo 1 (EAS)"],
+  "Tireoide": ["TSH", "T4 livre"],
+  "Micronutrientes": ["Ferritina", "Vitamina D (25-OH)", "Vitamina B12", "Ácido fólico", "Zinco", "Magnésio", "Cálcio"]
+};
+// avaliações feitas no consultório, que também entram no pedido e no acompanhamento do paciente
+export const AVALIACOES_CONSULTORIO = {
+  antropometria: ["Antropometria", "Peso, altura, circunferências e dobras cutâneas."],
+  bioimpedancia: ["Bioimpedância", "Composição corporal pela balança de bioimpedância."],
+  recordatorio: ["Recordatório alimentar", "O que você comeu nas últimas 24 horas."],
+  questionario: ["Questionário", "Perguntas sobre hábitos, sintomas e rotina."],
+  fotos: ["Fotos de acompanhamento", "Fotos de frente, lado e costas para comparar a evolução."]
+};
+export const PREPARO_BIA = "Para a bioimpedância: evite exercício intenso nas 12 horas anteriores, não consuma bebida alcoólica nas 24 horas anteriores, evite café e chás no dia, esvazie a bexiga antes do exame e venha com roupa leve.";
 function edPedido(c) {
-  c = c || {}; const marcados = new Set(c.exames || []);
+  c = c || {}; const marcados = new Set(c.exames || []), avs = new Set(c.avaliacoes || []);
   const form = h("form", { class: "ed-form", onsubmit: e => e.preventDefault() });
   const outros = h("textarea", { name: "outros", rows: 2, maxlength: 2000, placeholder: "Outros exames, um por linha." }, c.outros || "");
   const just = h("textarea", { name: "justificativa", rows: 2, maxlength: 2000, placeholder: "Ex.: acompanhamento nutricional; investigação de deficiência de ferro." }, c.justificativa || "");
   const jejum = h("select", { name: "jejum" }, ["", "Jejum de 8 horas.", "Jejum de 12 horas.", "Jejum conforme orientação do laboratório."].map(v => h("option", { value: v, selected: (c.jejum || "") === v }, v || "Sem orientação de jejum")));
-  form.append(h("div", { class: "pedido-grade" }, Object.entries(PEDIDO_GRUPOS).map(([g, l]) => h("fieldset", { class: "card pedido-g" }, h("legend", {}, h("b", {}, g)),
-    l.map(e => h("label", { class: "check" }, h("input", { type: "checkbox", name: "ex", value: e, checked: marcados.has(e) }), h("span", {}, e)))))),
-    fs("Complemento", campo("Outros exames", outros), campo("Indicação clínica", just), campo("Preparo", jejum)));
-  const coletar = () => ({ exames: [...form.querySelectorAll("input[name=ex]:checked")].map(i => i.value), outros: outros.value, justificativa: just.value, jejum: jejum.value });
+  const preparo = h("textarea", { name: "preparo", rows: 3, maxlength: 2000, placeholder: "Orientações de preparo que o paciente verá na área dele." }, c.preparo || "");
+  const prazo = h("input", { type: "date", name: "prazo", valor: c.prazo || "", min: hoje() });
+  const marcar = lista => { form.querySelectorAll("input[name=ex]").forEach(i => { if (lista.includes(i.value)) i.checked = true; }); conta(); };
+  const contador = h("small", { class: "rot" });
+  const conta = () => { contador.textContent = `${form.querySelectorAll("input[name=ex]:checked").length} exame(s) marcado(s)`; };
+  const bia = h("input", { type: "checkbox", name: "av", value: "bioimpedancia", checked: avs.has("bioimpedancia") });
+  bia.addEventListener("change", () => { if (bia.checked && !preparo.value.includes("bioimpedância")) preparo.value = (preparo.value ? preparo.value.trim() + "\n" : "") + PREPARO_BIA; });
+  form.append(
+    fs("Protocolos prontos", h("p", { class: "rot" }, "Um toque marca o conjunto. São sugestões: ajuste ao caso do paciente."),
+      h("div", { class: "chips ped-prot" }, Object.entries(PROTOCOLOS_PEDIDO).map(([n, l]) => h("button", { type: "button", class: "chip", onclick: () => marcar(l) }, ic("mais"), n))),
+      h("div", { class: "ed-bts" }, contador, h("button", { type: "button", class: "bt bt-ghost bt-sm", onclick: () => { form.querySelectorAll("input[name=ex]").forEach(i => { i.checked = false; }); conta(); } }, "Limpar seleção"))),
+    h("div", { class: "pedido-grade" }, Object.entries(PEDIDO_GRUPOS).map(([g, l]) => h("fieldset", { class: "card pedido-g" }, h("legend", {}, h("b", {}, g)),
+      l.map(e => h("label", { class: "check" }, h("input", { type: "checkbox", name: "ex", value: e, checked: marcados.has(e), onchange: conta }), h("span", {}, e)))))),
+    fs("Avaliações no consultório", h("p", { class: "rot" }, "Aparecem para o paciente junto com o pedido, com o preparo."),
+      h("div", { class: "g3" }, Object.entries(AVALIACOES_CONSULTORIO).map(([k, [r, d]]) => h("label", { class: "check" }, k === "bioimpedancia" ? bia : h("input", { type: "checkbox", name: "av", value: k, checked: avs.has(k) }), h("span", {}, h("b", {}, r), h("small", { class: "rot" }, " " + d)))))),
+    fs("Complemento", campo("Outros exames", outros), campo("Indicação clínica", just), h("div", { class: "g2" }, campo("Jejum", jejum), campo("Fazer até (opcional)", prazo)), campo("Preparo para o paciente", preparo)));
+  conta();
+  const coletar = () => ({ ...c, exames: [...form.querySelectorAll("input[name=ex]:checked")].map(i => i.value), avaliacoes: [...form.querySelectorAll("input[name=av]:checked")].map(i => i.value),
+    outros: outros.value, justificativa: just.value, jejum: jejum.value, preparo: preparo.value, prazo: prazo.value });
   return { el: form, coletar };
 }
 
@@ -743,7 +776,12 @@ function edExames(c, ctx) {
   const arqLaudo = h("input", { type: "file", accept: "application/pdf,image/jpeg,image/png,image/webp,image/*", hidden: true, "aria-label": "Arquivo do laudo", onchange: () => { const f = arqLaudo.files[0]; arqLaudo.value = ""; if (f) lerLaudo(f, { st, pid: ctx.pid, aplicar: aplicarLaudo }); } });
   const btLaudo = h("button", { type: "button", class: "bt bt-pri bt-sm", onclick: () => arqLaudo.click() }, ic("subir"), "Ler laudo (PDF ou foto)");
   pintar();
-  return { el: h("div", {}, fs("Coleta", h("div", { class: "g2" }, campo("Data da coleta", coleta), campo("Laboratório", lab))),
+  // pedido de exames a que estes resultados respondem: ao salvar, o pedido avança para "Resultados lançados"
+  const pedidos = ctx.itens.filter(i => i.tipo === "pedido_exames").sort((a, b) => String(b.data).localeCompare(String(a.data)));
+  if (st.pedidoId === undefined && pedidos[0] && !ctx.item) { const ped = sessionStorage.getItem("corpus_pedido"); sessionStorage.removeItem("corpus_pedido"); st.pedidoId = pedidos.some(p => p.id === ped) ? ped : pedidos[0].id; }
+  const pedSel = pedidos.length ? h("select", { "aria-label": "Pedido relacionado" }, h("option", { value: "" }, "Nenhum"), pedidos.map(p => h("option", { value: p.id, selected: st.pedidoId === p.id }, `${p.titulo} · ${dataBR(p.data)}`))) : null;
+  pedSel?.addEventListener("change", () => { st.pedidoId = pedSel.value || null; });
+  return { el: h("div", {}, fs("Coleta", h("div", { class: pedSel ? "g3" : "g2" }, campo("Data da coleta", coleta), campo("Laboratório", lab), pedSel ? campo("Responde ao pedido", pedSel) : null)),
     h("section", { class: "card" }, h("div", { class: "filtros" }, btLaudo, arqLaudo, add, todos, h("button", { type: "button", class: "bt bt-ghost bt-sm", onclick: () => { st.itens.push({ exame: "", valor: "", unidade: "", min: "", max: "" }); pintar(); } }, ic("mais"), "Outro exame")),
       avisoLaudo, h("div", { class: "tab-wrap" }, h("table", { class: "tabela ex-tab" }, h("thead", {}, h("tr", {}, ["Exame", "Resultado", "Unidade", "Ref. mín.", "Ref. máx.", "", ""].map(x => h("th", {}, x)))), corpo)),
       h("p", { class: "rot" }, "As referências sugeridas são valores usuais para adultos. Use sempre a referência do laudo do laboratório. \"Acima\" e \"Abaixo\" só comparam o resultado com a referência informada, como apoio: não são diagnóstico.")),
