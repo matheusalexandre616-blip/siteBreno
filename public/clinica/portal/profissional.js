@@ -6,6 +6,7 @@ import { configurarConsultorio, telaFinanceiro, telaMensagens, telaArtes, cartao
 import { configurarCalendario, telaCalendario, abrirConsulta, novaConsulta as novaConsultaCal } from "/clinica/portal/calendario.js";
 import { cardGoogleProf } from "/clinica/portal/integracoes-ui.js";
 import { abaInstrumentos } from "/clinica/portal/instrumentos-ui.js";
+import { telaTabelas } from "/clinica/portal/tabelas.js";
 import { INSTRUMENTOS, instrumentosDe } from "/clinica/portal/instrumentos.js";
 import { configurar as configurarNutri, estado as NUTRI, abaNutricao, abaDiario, editorFerramenta, telaCalculadoras, telaAlimentos, telaBiblioteca, telaRelatorios, zap } from "/clinica/portal/nutri.js";
 
@@ -23,7 +24,7 @@ const ITENS_BASE = [
   { id: "artes", rotulo: "Artes para redes", curto: "Artes", icone: "coracao" },
   { titulo: "Nutrição clínica", nutri: true },
   { id: "calculadoras", rotulo: "Calculadoras", icone: "balanca", nutri: true },
-  { id: "alimentos", rotulo: "Banco de alimentos", curto: "Alimentos", icone: "lupa", nutri: true },
+  { id: "alimentos", rotulo: "Tabelas de alimentos", curto: "Alimentos", icone: "lupa", nutri: true },
   { id: "biblioteca", rotulo: "Biblioteca de modelos", curto: "Biblioteca", icone: "docs", nutri: true },
   { titulo: "Conta" },
   { id: "perfil", rotulo: "Meu perfil", curto: "Perfil", icone: "user" }
@@ -63,6 +64,7 @@ async function abrir(id, el, args) {
   if (id === "biblioteca" && args[0] === "novo" && args[1]) return editorFerramenta(el, null, args[1], "novo", { biblioteca: true });
   if (id === "biblioteca" && args[0] === "editar" && args[1]) return editorFerramenta(el, null, null, args[1], { biblioteca: true });
   if (id === "calculadoras") return telaCalculadoras(el, args);
+  if (id === "alimentos") return telaTabelas(el, args);
   await ({ inicio, agenda, pacientes, atendimentos, prontuarios, documentos, perfil, relatorios: telaRelatorios, alimentos: telaAlimentos, biblioteca: telaBiblioteca, financeiro: telaFinanceiro, mensagens: telaMensagens, artes: telaArtes })[id](el);
 }
 
