@@ -1,0 +1,780 @@
+{
+ "_sobre": "Dados de EXEMPLO do motor de porções da Corpus. Composição da TACO 4ª ed. (NEPA/UNICAMP); medidas caseiras do banco de referência da Corpus, para aferir; gramas equivalentes calculadas pela energia. 'NA' = sem dado na fonte. O item exemplo-teste-1 é fictício e serve só para testes.",
+ "alimentos": [
+  {
+   "id": "taco-3",
+   "nome": "Arroz, tipo 1, cozido",
+   "fonte": "TACO 4ª ed., nº 3",
+   "categoria": "natural",
+   "grupoEq": "cereais",
+   "unidade": "g",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 128,
+    "kj": 537,
+    "cho": 28.1,
+    "ptn": 2.5,
+    "lip": 0.2,
+    "sat": 0.2,
+    "trans": "NA",
+    "col": "NA",
+    "fib": 1.6,
+    "na": 1,
+    "ca": 4,
+    "fe": 0.1
+   },
+   "medidas": [
+    {
+     "nome": "colher de servir",
+     "gramas": 45,
+     "exemplo": true
+    }
+   ]
+  },
+  {
+   "id": "taco-13",
+   "nome": "Biscoito, salgado, cream cracker",
+   "fonte": "TACO 4ª ed., nº 13",
+   "categoria": "natural",
+   "grupoEq": null,
+   "unidade": "g",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 432,
+    "kj": 1806,
+    "cho": 68.7,
+    "ptn": 10.1,
+    "lip": 14.4,
+    "sat": 4.4,
+    "trans": 1.8,
+    "col": "NA",
+    "fib": 2.5,
+    "na": 854,
+    "ca": 20,
+    "fe": 2.2
+   },
+   "medidas": []
+  },
+  {
+   "id": "taco-53",
+   "nome": "Pão, trigo, francês",
+   "fonte": "TACO 4ª ed., nº 53",
+   "categoria": "natural",
+   "grupoEq": "cereais",
+   "unidade": "g",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 300,
+    "kj": 1254,
+    "cho": 58.6,
+    "ptn": 8,
+    "lip": 3.1,
+    "sat": 1,
+    "trans": 0.37,
+    "col": "NA",
+    "fib": 2.3,
+    "na": 648,
+    "ca": 16,
+    "fe": 1
+   },
+   "medidas": [
+    {
+     "nome": "unidade",
+     "gramas": 50,
+     "exemplo": true
+    }
+   ]
+  },
+  {
+   "id": "taco-88",
+   "nome": "Batata, doce, cozida",
+   "fonte": "TACO 4ª ed., nº 88",
+   "categoria": "natural",
+   "grupoEq": "cereais",
+   "unidade": "g",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 77,
+    "kj": 321,
+    "cho": 18.4,
+    "ptn": 0.6,
+    "lip": 0.1,
+    "sat": "NA",
+    "trans": "NA",
+    "col": "NA",
+    "fib": 2.2,
+    "na": 3,
+    "ca": 17,
+    "fe": 0.2
+   },
+   "medidas": [
+    {
+     "nome": "pedaço médio",
+     "gramas": 100,
+     "exemplo": true
+    }
+   ]
+  },
+  {
+   "id": "taco-129",
+   "nome": "Mandioca, cozida",
+   "fonte": "TACO 4ª ed., nº 129",
+   "categoria": "natural",
+   "grupoEq": "cereais",
+   "unidade": "g",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 125,
+    "kj": 524,
+    "cho": 30.1,
+    "ptn": 0.6,
+    "lip": 0.3,
+    "sat": 0.1,
+    "trans": "NA",
+    "col": "NA",
+    "fib": 1.6,
+    "na": 1,
+    "ca": 19,
+    "fe": 0.1
+   },
+   "medidas": [
+    {
+     "nome": "pedaço médio",
+     "gramas": 100,
+     "exemplo": true
+    }
+   ]
+  },
+  {
+   "id": "taco-182",
+   "nome": "Banana, prata, crua",
+   "fonte": "TACO 4ª ed., nº 182",
+   "categoria": "natural",
+   "grupoEq": "frutas",
+   "unidade": "g",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 98,
+    "kj": 411,
+    "cho": 26,
+    "ptn": 1.3,
+    "lip": 0.1,
+    "sat": "NA",
+    "trans": "NA",
+    "col": "NA",
+    "fib": 2,
+    "na": 0,
+    "ca": 8,
+    "fe": 0.4
+   },
+   "medidas": [
+    {
+     "nome": "unidade média",
+     "gramas": 55,
+     "exemplo": true
+    }
+   ]
+  },
+  {
+   "id": "taco-222",
+   "nome": "Maçã, Fuji, com casca, crua",
+   "fonte": "TACO 4ª ed., nº 222",
+   "categoria": "natural",
+   "grupoEq": "frutas",
+   "unidade": "g",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 56,
+    "kj": 232,
+    "cho": 15.2,
+    "ptn": 0.3,
+    "lip": 0,
+    "sat": "NA",
+    "trans": "NA",
+    "col": "NA",
+    "fib": 1.3,
+    "na": 0,
+    "ca": 2,
+    "fe": 0.1
+   },
+   "medidas": [
+    {
+     "nome": "unidade média",
+     "gramas": 130,
+     "exemplo": true
+    }
+   ]
+  },
+  {
+   "id": "taco-226",
+   "nome": "Mamão, Papaia, cru",
+   "fonte": "TACO 4ª ed., nº 226",
+   "categoria": "natural",
+   "grupoEq": "frutas",
+   "unidade": "g",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 40,
+    "kj": 168,
+    "cho": 10.4,
+    "ptn": 0.5,
+    "lip": 0.1,
+    "sat": "NA",
+    "trans": "NA",
+    "col": "NA",
+    "fib": 1,
+    "na": 2,
+    "ca": 22,
+    "fe": 0.2
+   },
+   "medidas": [
+    {
+     "nome": "meia unidade",
+     "gramas": 155,
+     "exemplo": true
+    }
+   ]
+  },
+  {
+   "id": "taco-377",
+   "nome": "Carne, bovina, patinho, sem gordura, grelhado",
+   "fonte": "TACO 4ª ed., nº 377",
+   "categoria": "natural",
+   "grupoEq": "carnes",
+   "unidade": "g",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 219,
+    "kj": 917,
+    "cho": 0,
+    "ptn": 35.9,
+    "lip": 7.3,
+    "sat": 3.1,
+    "trans": 0.12,
+    "col": 126,
+    "fib": 0,
+    "na": 60,
+    "ca": 5,
+    "fe": 3
+   },
+   "medidas": [
+    {
+     "nome": "bife médio",
+     "gramas": 100,
+     "exemplo": true
+    }
+   ]
+  },
+  {
+   "id": "taco-410",
+   "nome": "Frango, peito, sem pele, grelhado",
+   "fonte": "TACO 4ª ed., nº 410",
+   "categoria": "natural",
+   "grupoEq": "carnes",
+   "unidade": "g",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 159,
+    "kj": 666,
+    "cho": 0,
+    "ptn": 32,
+    "lip": 2.5,
+    "sat": 0.9,
+    "trans": 0.04,
+    "col": 89,
+    "fib": 0,
+    "na": 50,
+    "ca": 5,
+    "fe": 0.3
+   },
+   "medidas": [
+    {
+     "nome": "filé médio",
+     "gramas": 100,
+     "exemplo": true
+    }
+   ]
+  },
+  {
+   "id": "taco-448",
+   "nome": "Iogurte, natural",
+   "fonte": "TACO 4ª ed., nº 448",
+   "categoria": "natural",
+   "grupoEq": "laticinios",
+   "unidade": "g",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 51,
+    "kj": 215,
+    "cho": 1.9,
+    "ptn": 4.1,
+    "lip": 3,
+    "sat": 1.8,
+    "trans": "NA",
+    "col": 14,
+    "fib": 0,
+    "na": 52,
+    "ca": 143,
+    "fe": 0
+   },
+   "medidas": [
+    {
+     "nome": "pote",
+     "gramas": 170,
+     "exemplo": true
+    }
+   ]
+  },
+  {
+   "id": "taco-449",
+   "nome": "Iogurte, natural, desnatado",
+   "fonte": "TACO 4ª ed., nº 449",
+   "categoria": "natural",
+   "grupoEq": "laticinios",
+   "unidade": "g",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 41,
+    "kj": 174,
+    "cho": 5.8,
+    "ptn": 3.8,
+    "lip": 0.3,
+    "sat": 0.2,
+    "trans": 0.01,
+    "col": 3,
+    "fib": 0,
+    "na": 60,
+    "ca": 157,
+    "fe": 0
+   },
+   "medidas": [
+    {
+     "nome": "pote",
+     "gramas": 170,
+     "exemplo": true
+    }
+   ]
+  },
+  {
+   "id": "taco-461",
+   "nome": "Queijo, minas, frescal",
+   "fonte": "TACO 4ª ed., nº 461",
+   "categoria": "natural",
+   "grupoEq": "laticinios",
+   "unidade": "g",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 264,
+    "kj": 1106,
+    "cho": 3.2,
+    "ptn": 17.4,
+    "lip": 20.2,
+    "sat": 11.4,
+    "trans": 0.66,
+    "col": 62,
+    "fib": 0,
+    "na": 31,
+    "ca": 579,
+    "fe": 0.9
+   },
+   "medidas": [
+    {
+     "nome": "fatia média",
+     "gramas": 30,
+     "exemplo": true
+    }
+   ]
+  },
+  {
+   "id": "taco-471",
+   "nome": "Café, infusão 10%",
+   "fonte": "TACO 4ª ed., nº 471",
+   "categoria": "bebida",
+   "grupoEq": null,
+   "unidade": "mL",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 9,
+    "kj": 38,
+    "cho": 1.5,
+    "ptn": 0.7,
+    "lip": 0.1,
+    "sat": "NA",
+    "trans": "NA",
+    "col": "NA",
+    "fib": 0,
+    "na": 1,
+    "ca": 3,
+    "fe": 0
+   },
+   "medidas": []
+  },
+  {
+   "id": "taco-477",
+   "nome": "Chá, preto, infusão 5%",
+   "fonte": "TACO 4ª ed., nº 477",
+   "categoria": "bebida",
+   "grupoEq": null,
+   "unidade": "mL",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 2,
+    "kj": 9,
+    "cho": 0.6,
+    "ptn": 0,
+    "lip": 0,
+    "sat": "NA",
+    "trans": "NA",
+    "col": "NA",
+    "fib": 0,
+    "na": 0,
+    "ca": 0,
+    "fe": 0
+   },
+   "medidas": []
+  },
+  {
+   "id": "taco-478",
+   "nome": "Coco, água de",
+   "fonte": "TACO 4ª ed., nº 478",
+   "categoria": "bebida",
+   "grupoEq": null,
+   "unidade": "mL",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 22,
+    "kj": 90,
+    "cho": 5.3,
+    "ptn": 0,
+    "lip": 0,
+    "sat": "NA",
+    "trans": "NA",
+    "col": "NA",
+    "fib": 0.1,
+    "na": 2,
+    "ca": 19,
+    "fe": 0
+   },
+   "medidas": []
+  },
+  {
+   "id": "taco-480",
+   "nome": "Refrigerante, tipo cola",
+   "fonte": "TACO 4ª ed., nº 480",
+   "categoria": "bebida",
+   "grupoEq": null,
+   "unidade": "mL",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 34,
+    "kj": 140,
+    "cho": 8.7,
+    "ptn": 0,
+    "lip": 0,
+    "sat": "NA",
+    "trans": "NA",
+    "col": "NA",
+    "fib": 0,
+    "na": 7,
+    "ca": 1,
+    "fe": 0
+   },
+   "medidas": []
+  },
+  {
+   "id": "taco-488",
+   "nome": "Ovo, de galinha, inteiro, cozido/10minutos",
+   "fonte": "TACO 4ª ed., nº 488",
+   "categoria": "natural",
+   "grupoEq": "carnes",
+   "unidade": "g",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 146,
+    "kj": 610,
+    "cho": 0.6,
+    "ptn": 13.3,
+    "lip": 9.5,
+    "sat": 2.9,
+    "trans": 0.02,
+    "col": 397,
+    "fib": 0,
+    "na": 146,
+    "ca": 49,
+    "fe": 1.5
+   },
+   "medidas": [
+    {
+     "nome": "unidade",
+     "gramas": 50,
+     "exemplo": true
+    }
+   ]
+  },
+  {
+   "id": "taco-533",
+   "nome": "Cuscuz, de milho, cozido com sal",
+   "fonte": "TACO 4ª ed., nº 533",
+   "categoria": "preparacao",
+   "grupoEq": null,
+   "unidade": "g",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 113,
+    "kj": 475,
+    "cho": 25.3,
+    "ptn": 2.2,
+    "lip": 0.7,
+    "sat": 0.2,
+    "trans": "NA",
+    "col": "NA",
+    "fib": 2.1,
+    "na": 248,
+    "ca": 2,
+    "fe": 0.2
+   },
+   "medidas": []
+  },
+  {
+   "id": "taco-551",
+   "nome": "Tapioca, com manteiga",
+   "fonte": "TACO 4ª ed., nº 551",
+   "categoria": "preparacao",
+   "grupoEq": null,
+   "unidade": "g",
+   "base": {
+    "gramas": 100
+   },
+   "nut": {
+    "kcal": 348,
+    "kj": 1455,
+    "cho": 63.6,
+    "ptn": 0.1,
+    "lip": 10.9,
+    "sat": 6,
+    "trans": 0.33,
+    "col": 31,
+    "fib": 0,
+    "na": 158,
+    "ca": 30,
+    "fe": 0.2
+   },
+   "medidas": []
+  },
+  {
+   "id": "exemplo-teste-1",
+   "nome": "Produto de teste (valores fictícios só para validar o motor)",
+   "fonte": "exemplo de teste",
+   "exemplo_teste": true,
+   "categoria": "industrializado",
+   "grupoEq": null,
+   "unidade": "g",
+   "base": {
+    "gramas": 30
+   },
+   "nut": {
+    "kcal": 120,
+    "kj": "NA",
+    "cho": 20,
+    "ptn": "Tr",
+    "lip": 3.5,
+    "sat": "NS",
+    "trans": 0,
+    "col": "NA",
+    "fib": "Tr",
+    "na": 150,
+    "ca": "NA",
+    "fe": "NA"
+   },
+   "medidas": [
+    {
+     "nome": "porção do rótulo",
+     "gramas": 30,
+     "exemplo": true
+    }
+   ]
+  }
+ ],
+ "grupos": [
+  {
+   "id": "cereais",
+   "nome": "Cereais, pães e tubérculos",
+   "kcal": 147,
+   "cho": 32.3,
+   "ptn": 2.9,
+   "lip": 0.2,
+   "referencia": {
+    "alimentoId": "taco-3",
+    "nome": "Arroz, tipo 1, cozido",
+    "medida": "2,6 colher de servir",
+    "gramas": 115
+   },
+   "itens": [
+    {
+     "alimentoId": "taco-3",
+     "nome": "Arroz, tipo 1, cozido",
+     "medida": "2,6 colher de servir",
+     "gramas": 115
+    },
+    {
+     "alimentoId": "taco-53",
+     "nome": "Pão, trigo, francês",
+     "medida": "1 unidade",
+     "gramas": 50
+    },
+    {
+     "alimentoId": "taco-88",
+     "nome": "Batata, doce, cozida",
+     "medida": "1,9 pedaço médio",
+     "gramas": 190
+    },
+    {
+     "alimentoId": "taco-129",
+     "nome": "Mandioca, cozida",
+     "medida": "1,2 pedaço médio",
+     "gramas": 120
+    }
+   ]
+  },
+  {
+   "id": "carnes",
+   "nome": "Carnes e ovos",
+   "kcal": 159,
+   "cho": 0,
+   "ptn": 32,
+   "lip": 2.5,
+   "referencia": {
+    "alimentoId": "taco-410",
+    "nome": "Frango, peito, sem pele, grelhado",
+    "medida": "1 filé médio",
+    "gramas": 100
+   },
+   "itens": [
+    {
+     "alimentoId": "taco-410",
+     "nome": "Frango, peito, sem pele, grelhado",
+     "medida": "1 filé médio",
+     "gramas": 100
+    },
+    {
+     "alimentoId": "taco-488",
+     "nome": "Ovo, de galinha, inteiro, cozido/10minutos",
+     "medida": "2,2 unidade",
+     "gramas": 110
+    },
+    {
+     "alimentoId": "taco-377",
+     "nome": "Carne, bovina, patinho, sem gordura, grelhado",
+     "medida": "0,8 bife médio",
+     "gramas": 75
+    }
+   ]
+  },
+  {
+   "id": "frutas",
+   "nome": "Frutas",
+   "kcal": 69,
+   "cho": 18.2,
+   "ptn": 0.9,
+   "lip": 0.1,
+   "referencia": {
+    "alimentoId": "taco-182",
+    "nome": "Banana, prata, crua",
+    "medida": "1,3 unidade média",
+    "gramas": 70
+   },
+   "itens": [
+    {
+     "alimentoId": "taco-182",
+     "nome": "Banana, prata, crua",
+     "medida": "1,3 unidade média",
+     "gramas": 70
+    },
+    {
+     "alimentoId": "taco-222",
+     "nome": "Maçã, Fuji, com casca, crua",
+     "medida": "1 unidade média",
+     "gramas": 125
+    },
+    {
+     "alimentoId": "taco-226",
+     "nome": "Mamão, Papaia, cru",
+     "medida": "1,1 meia unidade",
+     "gramas": 175
+    }
+   ]
+  },
+  {
+   "id": "laticinios",
+   "nome": "Leite e derivados",
+   "kcal": 87,
+   "cho": 3.2,
+   "ptn": 7,
+   "lip": 5.1,
+   "referencia": {
+    "alimentoId": "taco-448",
+    "nome": "Iogurte, natural",
+    "medida": "1 pote",
+    "gramas": 170
+   },
+   "itens": [
+    {
+     "alimentoId": "taco-448",
+     "nome": "Iogurte, natural",
+     "medida": "1 pote",
+     "gramas": 170
+    },
+    {
+     "alimentoId": "taco-449",
+     "nome": "Iogurte, natural, desnatado",
+     "medida": "1,2 pote",
+     "gramas": 210
+    },
+    {
+     "alimentoId": "taco-461",
+     "nome": "Queijo, minas, frescal",
+     "medida": "1,2 fatia média",
+     "gramas": 35
+    }
+   ]
+  }
+ ]
+}

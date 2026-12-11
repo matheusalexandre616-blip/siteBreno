@@ -7,7 +7,8 @@ import * as C from "/clinica/portal/nutri-calc.js";
 import { ALIMENTOS, GRUPOS } from "/clinica/portal/alimentos.js";
 import { TIPOS, REFEICOES, ROT_MEDIDAS, verItem, imprimir, totaisPlano, foraFaixa, refTexto, itemDiario, analisePlano } from "/clinica/portal/nutri-ver.js";
 import { QUESTIONARIOS, pontuacao } from "/clinica/portal/questionarios.js";
-import { baseAlimentos, tabelaEquivalentes, gradeEquivalentes, macrosPorcoes, snapshotEq, bibliotecaTab } from "/clinica/portal/tabelas.js";
+import { baseAlimentos, tabelaEquivalentes, gradeEquivalentes, macrosPorcoes, snapshotEq, bibliotecaTab, paraMotor, gruposMotor } from "/clinica/portal/tabelas.js";
+import * as MP from "/clinica/portal/motor-porcoes.js";
 import { botaoBalanca } from "/clinica/portal/balanca.js";
 
 export const estado = { sujo: false, salvar: null };
@@ -438,6 +439,7 @@ async function edPlano(c, ctx) {
   const rec = ctx.tipo === "recordatorio";
   const base = await todosAlimentos();
   const PORID = new Map(base.map(a => [a.id, a]));
+  const achar = id => paraMotor(PORID.get(id)); // formato do motor de porções (motor-porcoes.js)
   const gasto = ultima(ctx.itens, "gasto")?.conteudo?.resultados;
   const VAZIO = () => ({ modo: "calculado", meta: {}, refeicoes: [], orientacoes: "", obs: "", rotina: "", recomendacoes: "", receitas: [], compras: null });
   const st = c ? Object.assign(VAZIO(), structuredClone(c)) : Object.assign(VAZIO(), { refeicoes: REF_PADRAO.map(([t, hr]) => ({ tipo: t, nome: REFEICOES[t], hora: hr, itens: [], texto: "", subs: "" })) });
@@ -500,11 +502,45 @@ async function edPlano(c, ctx) {
       return h("div", { class: "tot " + (p == null ? "" : p > 110 ? "acima" : p < 90 ? "abaixo" : "ok") }, h("small", {}, rot), h("b", {}, `${f0(dia[k])} ${un}`), p != null ? h("span", { class: "tot-barra" }, h("i", { style: null })) : null, p != null ? h("em", {}, `${p}% da meta`) : null); })),
       dist ? h("small", { class: "tot-dist" }, `Distribuição: carboidratos ${f0(dist.cho)}% · proteínas ${f0(dist.ptn)}% · gorduras ${f0(dist.lip)}%${ctx.corpo.peso ? ` · proteína ${numBR(C.arred(dia.ptn / ctx.corpo.peso, 1))} g/kg` : ""}`) : null);
     totais.querySelectorAll(".tot-barra i").forEach((i, n) => { const k = C.NUTRIENTES.filter(([kk]) => st.meta[kk])[n]?.[0]; if (k) i.style.width = Math.min(100, pct(k)) + "%"; });
-    lista.querySelectorAll("[data-kref]").forEach(s => { const r = st.refeicoes[Number(s.dataset.kref)]; if (r) s.textContent = `${f0(C.somar((r.itens || []).map(i => C.nutrientesItem(i.b, i.g))).kcal)} kcal`; });
+    lista.querySelectorAll("[data-kref]").forEach(s => { const r = st.refeicoes[Number(s.dataset.kref)]; if (!r) return; const t = C.somar((r.itens || []).map(i => C.nutrientesItem(i.b, i.g)));
+      s.textContent = `${f0(t.kcal)} kcal`; const m = s.parentElement.querySelector(".ref-macros"); if (m) m.textContent = t.kcal ? `C ${f0(t.cho)} g · P ${f0(t.ptn)} g · G ${f0(t.lip)} g` : ""; });
+    pintarExtras();
     lista.querySelectorAll("[data-kit]").forEach(s => { const [ri, ii] = s.dataset.kit.split("-").map(Number); const it = st.refeicoes[ri]?.itens[ii]; if (it) s.textContent = f0(C.nutrientesItem(it.b, it.g).kcal); });
     analise.replaceChildren(!rec && dia.kcal ? analisePlano({ ...st, peso: ctx.corpo.peso }, dia) : "");
   }
   const analise = h("div", { class: "card plano-an" });
+  // outros nutrientes do dia pelo motor (dado ausente fica fora da soma e é avisado, nunca vira NaN)
+  const extras = h("details", { class: "card plano-extras" });
+  function pintarExtras() {
+    if (rec || st.modo !== "calculado") { extras.hidden = true; return; }
+    const t = MP.totaisDia(st, achar).dia; extras.hidden = !t.valores.kcal;
+    const lin = [["kj", "Energia", "kJ"], ["sat", "Gorduras saturadas", "g"], ["trans", "Gorduras trans", "g"], ["col", "Colesterol", "mg"], ["na", "Sódio", "mg"], ["ca", "Cálcio", "mg"], ["fe", "Ferro", "mg"]];
+    extras.replaceChildren(h("summary", {}, "Outros nutrientes do dia"), h("div", { class: "tab-wrap" }, h("table", { class: "tabela" }, h("tbody", {}, lin.map(([k, r, u]) => h("tr", {}, h("td", {}, r),
+      h("td", { class: "num" }, `${numBR(C.arred(t.valores[k], 1))} ${u}`), h("td", {}, t.incompletos.includes(k) ? h("small", { class: "rot" }, "parcial: algum alimento não tem esse dado na tabela") : null)))))));
+  }
+  // histórico das trocas por equivalente (só o profissional vê)
+  const histEl = h("div");
+  function pintarHistorico() {
+    const l = [...(st.historico || [])].reverse();
+    histEl.replaceChildren(l.length ? fs("Histórico de trocas", h("ul", { class: "lista hist-trocas" }, l.map(x => h("li", { class: "item" }, ic("troca"), h("div", { class: "corpo" },
+      h("b", {}, `${x.de.nome} → ${x.para.nome}`), h("span", { class: "meta" }, `${x.refeicao ? x.refeicao + " · " : ""}${numBR(x.de.g)} g (${x.de.kcal} kcal) → ${numBR(x.para.g)} g (${x.para.kcal} kcal) · ${new Date(x.quando).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}`)))))) : null);
+  }
+  // trocar um alimento por outro do mesmo grupo de equivalência
+  function trocar(ri, ii) {
+    const it = st.refeicoes[ri].itens[ii];
+    const { grupo, porcoes, atual, opcoes } = MP.opcoesTroca(it, gruposMotor(tabelaEquivalentes(BIB || []), base), achar);
+    const cab = h("div", { class: "troca-atual" }, h("small", {}, "Na refeição agora"), h("b", {}, atual.nome), h("span", {}, [atual.medida, `${numBR(atual.gramas)} g`, `${f0(atual.valores.kcal)} kcal`, `C ${f0(atual.valores.cho)} · P ${f0(atual.valores.ptn)} · G ${f0(atual.valores.lip)} g`].filter(Boolean).join(" · ")));
+    if (!grupo || !opcoes.length) return modal("Trocar por equivalente", "", h("div", {}, cab, h("p", { class: "msg msg-info" }, ic("info"), h("span", {}, grupo ? "Não há outros alimentos neste grupo da sua tabela de equivalentes." : "Este alimento não está em nenhum grupo da tabela de equivalentes. Inclua-o na lista do grupo para poder trocar.")),
+      h("div", { class: "modal-acoes" }, h("a", { class: "bt bt-lin", href: "#alimentos/equivalentes" }, "Abrir tabela de equivalentes"))));
+    const m = modal("Trocar por equivalente", `${grupo.nome} · ${numBR(porcoes)} porç${porcoes === 1 ? "ão" : "ões"} do grupo. As quantidades já estão ajustadas.`, h("div", {}, cab,
+      h("ul", { class: "lista troca-lista" }, opcoes.map(o => h("li", { class: "item branco" }, h("div", { class: "corpo" }, h("b", {}, o.nome, o.estimado ? h("small", { class: "etq etq-amar sem-ponto" }, "valor do grupo") : null),
+        h("span", { class: "meta" }, [o.medida, `${numBR(o.gramas)} g`, `${f0(o.valores.kcal)} kcal (${o.difKcal > 0 ? "+" : ""}${o.difKcal})`, `C ${f0(o.valores.cho)} · P ${f0(o.valores.ptn)} · G ${f0(o.valores.lip)} g`].filter(Boolean).join(" · "))),
+        h("button", { type: "button", class: "bt bt-pri bt-sm", onclick: () => {
+          const novo = MP.trocarItem(st, ri, ii, o, { autor: PROF?.nome || null, achar });
+          const ni = novo.refeicoes[ri].itens[ii]; const al = PORID.get(ni.aid); if (al) ni.fonte = al.fonte;
+          st.refeicoes = novo.refeicoes; st.historico = novo.historico; estado.sujo = true; m.fechar(); pintarTudo(); pintarHistorico(); toast(`Trocado: ${atual.nome} → ${o.nome}.`);
+        } }, ic("troca"), "Trocar"))))), { largo: true });
+  }
   function pintarRef(ri) {
     const r = st.refeicoes[ri], qual = st.modo === "qualitativo", eq = st.modo === "equivalentes";
     const nome = h("input", { class: "ref-nome", maxlength: 60, valor: r.nome || REFEICOES[r.tipo] || "", "aria-label": "Nome da refeição" }); nome.addEventListener("input", () => { r.nome = nome.value; if (eq) grade?.pintar(); });
@@ -530,13 +566,15 @@ async function edPlano(c, ctx) {
           };
           sel.addEventListener("change", aplicarMed); qtd.addEventListener("input", () => { if (sel.value !== "outra") aplicarMed(); });
           med.hidden = sel.value !== "outra";
-          celMed = h("div", { class: "ref-medsel" }, qtd, sel, med);
+          const mult = h("div", { class: "ref-mult", role: "group", "aria-label": "Multiplicar porção" }, [["½", 0.5], ["1", 1], ["1½", 1.5], ["2", 2]].map(([r, v]) => h("button", { type: "button", class: "chip", onclick: () => { if (sel.value === "outra") sel.value = "0"; qtd.value = numBR(v); aplicarMed(); } }, r + "×")));
+          celMed = h("div", { class: "ref-medsel" }, qtd, sel, med, mult);
         }
         return h("tr", {}, h("td", { class: "ref-al" }, it.nome, it.fonte ? h("small", { class: "al-g" }, it.fonte) : null), h("td", {}, celMed), h("td", {}, h("div", { class: "ref-gbal" }, g, botaoBalanca(g, { modo: "alimento" }))), h("td", { class: "num", dados: { kit: `${ri}-${ii}` } }, "0"),
-          h("td", {}, h("button", { type: "button", class: "bt bt-ghost bt-xs", "aria-label": "Remover " + it.nome, onclick: () => { r.itens.splice(ii, 1); estado.sujo = true; pintarTudo(); } }, ic("x"))));
+          h("td", { class: "ref-acoes" }, h("button", { type: "button", class: "bt bt-ghost bt-xs", title: "Trocar por equivalente", "aria-label": "Trocar " + it.nome + " por equivalente", onclick: () => trocar(ri, ii) }, ic("troca")),
+            h("button", { type: "button", class: "bt bt-ghost bt-xs", "aria-label": "Remover " + it.nome, onclick: () => { r.itens.splice(ii, 1); estado.sujo = true; pintarTudo(); } }, ic("x"))));
       }))) : null, buscaAlimento(base, al => { (r.itens ||= []).push({ aid: al.id, nome: al.n, fonte: al.fonte, g: al.m ? al.m[1] : 100, med: al.m ? `1 ${al.m[0]}` : "", ...(al.m ? { mq: 1, mu: al.m[0], mg: al.m[1] } : {}), b: { kcal: al.kcal, cho: al.cho, ptn: al.ptn, lip: al.lip, fib: al.fib } }); estado.sujo = true; pintarTudo(); }));
     return h("section", { class: "card ref" },
-      h("div", { class: "ref-cab" }, nome, hora, qual ? null : h("span", { class: "etq etq-bege sem-ponto", dados: { kref: ri } }, "0 kcal"),
+      h("div", { class: "ref-cab" }, nome, hora, qual ? null : h("span", { class: "etq etq-bege sem-ponto", dados: { kref: ri } }, "0 kcal"), qual || eq ? null : h("small", { class: "ref-macros" }),
         h("div", { class: "ref-ord" }, h("button", { type: "button", class: "bt bt-ghost bt-xs", "aria-label": "Subir refeição", disabled: ri === 0, onclick: mover(-1) }, "↑"),
           h("button", { type: "button", class: "bt bt-ghost bt-xs", "aria-label": "Descer refeição", disabled: ri === st.refeicoes.length - 1, onclick: mover(1) }, "↓"),
           h("button", { type: "button", class: "bt bt-ghost bt-xs", "aria-label": "Remover refeição", onclick: async () => { if ((r.itens || []).length && !await confirmar("Remover refeição?", `"${r.nome}" e os alimentos dela saem do plano.`, "Remover", true)) return; st.refeicoes.splice(ri, 1); estado.sujo = true; pintarTudo(); } }, ic("x")))),
@@ -546,22 +584,23 @@ async function edPlano(c, ctx) {
     lista.replaceChildren(st.modo === "equivalentes" && grade ? grade.el : null, ...st.refeicoes.map((_, i) => pintarRef(i)), h("button", { type: "button", class: "bt bt-sec", onclick: () => { st.refeicoes.push({ tipo: "outro", nome: "Nova refeição", hora: "", itens: [], texto: "", subs: "" }); estado.sujo = true; pintarTudo(); } }, ic("mais"), "Adicionar refeição"));
     analise.hidden = rec || st.modo !== "calculado";
     if (st.modo === "equivalentes") grade?.pintar();
+    pintarExtras();
     if (blocoCompras) blocoCompras.hidden = st.modo !== "calculado";
     pintarTotais();
   }
   wrap.append(h("div", { class: "plano-topo" }, modoSeg, dicaModo), rec ? null : fs("Rotina do paciente", rotina, h("p", { class: "rot" }, "Horários de acordar, trabalho, treino e sono. Ajuda a distribuir as refeições e sai no PDF.")),
-    metas, totais, lista, analise,
+    metas, totais, lista, extras, analise, histEl,
     fs(rec ? "Observações do recordatório" : "Orientações gerais ao paciente", orient),
     rec ? null : fs("Produtos e marcas recomendados", recom),
     rec ? null : fs("Receitas", receitas), blocoCompras, rec ? null : fs("Anotação interna", obs));
-  pintarReceitas(); pintarTudo();
+  pintarReceitas(); pintarTudo(); pintarHistorico();
   return {
     el: wrap,
     coletar: () => { const o = { ...structuredClone(st), peso: ctx.corpo.peso ?? null }; if (st.modo === "equivalentes") o.eqTab = snapshotEq(st, eqTab); else delete o.eqTab; return o; },
     aplicar: (conteudo) => { const novo = structuredClone(conteudo || {}); Object.keys(st).forEach(k => delete st[k]); Object.assign(st, VAZIO(), novo); st.meta ||= {}; st.receitas ||= [];
       orient.value = st.orientacoes || ""; obs.value = st.obs || ""; rotina.value = st.rotina || ""; recom.value = st.recomendacoes || "";
       compraLiga.checked = Boolean(st.compras); compraDias.value = String(st.compras?.dias || 7);
-      marcaModo(); preencheMetas(); pintarReceitas(); pintarTudo(); }
+      marcaModo(); preencheMetas(); pintarReceitas(); pintarTudo(); pintarHistorico(); }
   };
 }
 // campo de busca de alimentos com lista de sugestões
