@@ -370,6 +370,10 @@ export async function abrirConsulta(id) {
       det.preConsulta ? h("div", { class: "cx-bloco cx-pre" }, h("h4", {}, "Pré-consulta do paciente"),
         h("div", { class: "cx-infos" }, linha("Objetivo principal", det.preConsulta.objetivo), linha("Medicamentos em uso", det.preConsulta.medicamentos),
           linha("Exames recentes", det.preConsulta.examesTexto), linha("Observações", det.preConsulta.observacoes)),
+        det.preConsulta.complemento ? (x => h("div", { class: "cx-infos" },
+          linha("Horários", [x.acorda && `acorda ${x.acorda}`, x.dorme && `dorme ${x.dorme}`].filter(Boolean).join(" · ")), linha("Rotina e horários das refeições", x.rotina),
+          linha("Preferências", x.preferencias), linha("Aversões", x.aversoes), linha("Saciedade na semana", x.saciedadeTexto),
+          linha("Dificuldade com o plano na semana", [x.dificuldadeNivel, x.dificuldadeTexto].filter(Boolean).join(": "))))(det.preConsulta.complemento) : null,
         h("p", { class: "cx-nota" }, `${det.preConsulta.preenchidaPor} · ${dataHoraBR(det.preConsulta.em)}. Informado pelo paciente, sem conferência.`))
         : c.preConsultaFeita ? h("p", { class: "cx-nota" }, "Pré-consulta preenchida. O conteúdo fica visível só para o profissional da consulta.") : null,
       acoes.childNodes.length || primeiraAcao.childNodes.length ? h("div", { class: "cx-bloco" }, h("h4", {}, "Ações"), primeiraAcao.childNodes.length ? primeiraAcao : null, acoes) : null,

@@ -504,6 +504,8 @@ async function edPlano(c, ctx) {
   const compraDias = numIn("compraDias", st.compras?.dias || 7); compraDias.style.maxWidth = "90px";
   const syncCompras = () => { st.compras = compraLiga.checked ? { dias: Math.min(31, Math.max(1, Math.round(nv(compraDias.value) || 7))) } : null; };
   compraLiga.addEventListener("change", syncCompras); compraDias.addEventListener("input", syncCompras);
+  const kcalLiga = h("input", { type: "checkbox", checked: st.kcalPaciente !== false, onchange: e => { st.kcalPaciente = e.target.checked; estado.sujo = true; } });
+  const blocoKcal = rec ? null : fs("O que o paciente vê", h("label", { class: "check" }, kcalLiga, h("span", {}, "Mostrar calorias e macronutrientes por refeição no app do paciente")));
   const blocoCompras = rec ? null : fs("Lista de compras", h("div", { class: "filtros" }, h("label", { class: "check" }, compraLiga, h("span", {}, "Gerar lista de compras a partir dos alimentos do plano")), h("label", { class: "ed-data" }, h("span", {}, "Dias"), compraDias)),
     h("p", { class: "rot" }, "Disponível no método por alimentos. Aparece no PDF e na área do paciente."));
   function pintarReceitas() {
@@ -624,14 +626,14 @@ async function edPlano(c, ctx) {
     metas, metasDia, totais, lista, extras, analise, histEl, semEl,
     fs(rec ? "Observações do recordatório" : "Orientações gerais ao paciente", orient),
     rec ? null : fs("Produtos e marcas recomendados", recom),
-    rec ? null : fs("Receitas", receitas), blocoCompras, rec ? null : fs("Anotação interna", obs));
+    rec ? null : fs("Receitas", receitas), blocoKcal, blocoCompras, rec ? null : fs("Anotação interna", obs));
   pintarReceitas(); pintarTudo(); pintarHistorico(); pintarSemana();
   return {
     el: wrap,
     coletar: () => { const o = { ...structuredClone(st), peso: ctx.corpo.peso ?? null }; if (st.modo === "equivalentes") o.eqTab = snapshotEq(st, eqTab); else delete o.eqTab; return o; },
     aplicar: (conteudo) => { const novo = structuredClone(conteudo || {}); Object.keys(st).forEach(k => delete st[k]); Object.assign(st, VAZIO(), novo); st.meta ||= {}; st.receitas ||= [];
       orient.value = st.orientacoes || ""; obs.value = st.obs || ""; rotina.value = st.rotina || ""; recom.value = st.recomendacoes || "";
-      compraLiga.checked = Boolean(st.compras); compraDias.value = String(st.compras?.dias || 7);
+      compraLiga.checked = Boolean(st.compras); kcalLiga.checked = st.kcalPaciente !== false; compraDias.value = String(st.compras?.dias || 7);
       marcaModo(); preencheMetas(); pintarReceitas(); pintarTudo(); pintarHistorico(); }
   };
 }

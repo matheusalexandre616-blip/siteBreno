@@ -6,6 +6,7 @@ import { configurarConsultorio, telaFinanceiro, telaMensagens, telaArtes, cartao
 import { configurarCalendario, telaCalendario, abrirConsulta, novaConsulta as novaConsultaCal } from "/clinica/portal/calendario.js";
 import { cardGoogleProf } from "/clinica/portal/integracoes-ui.js";
 import { abaInstrumentos } from "/clinica/portal/instrumentos-ui.js";
+import { telaChat } from "/clinica/portal/chat-ui.js";
 import { telaTabelas } from "/clinica/portal/tabelas.js";
 import { abaExames } from "/clinica/portal/exames-lab.js";
 import { telaCentralExames } from "/clinica/portal/exames-central.js";
@@ -18,6 +19,7 @@ const ITENS_BASE = [
   { id: "agenda", rotulo: "Minha agenda", curto: "Agenda", icone: "cal" },
   { id: "pacientes", rotulo: "Meus pacientes", curto: "Pacientes", icone: "users" },
   { id: "atendimentos", rotulo: "Atendimentos", curto: "Registros", icone: "estetoscopio" },
+  { id: "chat", rotulo: "Chat com pacientes", curto: "Chat", icone: "chat" },
   { id: "prontuarios", rotulo: "Prontuários", icone: "clipboard" },
   { id: "documentos", rotulo: "Documentos", icone: "docs" },
   { id: "relatorios", rotulo: "Relatórios", icone: "grafico" },
@@ -58,7 +60,22 @@ const temFerramentasNutri = () => true;
   shell = montarShell({ ambiente: "prof", portal: "profissional", eu: EU, itens: ITENS, celular: ["inicio", "agenda", "pacientes", "atendimentos"],
     tag: "Área do Profissional", aoNavegar: abrir });
   configurarCalendario({ shell, eu: EU, admin: false, aoRegistrar: registrarDaConsulta });
+  contarChat(); setInterval(() => { if (document.visibilityState === "visible" && shell.atual !== "chat") contarChat(); }, 60e3);
 })();
+// mensagens de pacientes ainda não lidas (ícone do Chat)
+async function contarChat() { try { const { naoLidas } = await api("/prof/chat"); shell.contadores("chat", naoLidas); } catch { /* sem conexão */ } }
+// iniciar conversa com um paciente que você atende
+async function escolherPacienteChat() {
+  const { pacientes } = await api("/prof/pacientes");
+  const busca = h("input", { placeholder: "Buscar pelo nome", "aria-label": "Buscar paciente" });
+  const lista = h("ul", { class: "lista" });
+  const pinta = () => { const q = busca.value.trim().toLowerCase(); const l = pacientes.filter(p => p.status !== "encerrado" && (!q || p.nome.toLowerCase().includes(q))).slice(0, 40);
+    lista.replaceChildren(l.length ? l.map(p => h("li", {}, h("a", { class: "item branco", href: "#chat/" + p.id, onclick: () => m.fechar() }, avPaciente(p), h("div", { class: "corpo" }, h("b", {}, p.nome), h("span", { class: "meta" }, p.ultimo ? `Último atendimento em ${dataBR(p.ultimo)}` : "Consulta marcada")), ic("setad"))))
+      : h("li", {}, vazio("users", "Nenhum paciente encontrado"))); };
+  busca.addEventListener("input", pinta);
+  const m = modal("Nova conversa", "Escolha um paciente que você atende.", h("div", {}, busca, h("div", { class: "mb" }), lista));
+  pinta(); busca.focus();
+}
 
 async function abrir(id, el, args) {
   sujo = false; salvarEditorAtual = null; NUTRI.sujo = false; NUTRI.salvar = null;
@@ -68,6 +85,7 @@ async function abrir(id, el, args) {
   if (id === "biblioteca" && args[0] === "novo" && args[1]) return editorFerramenta(el, null, args[1], "novo", { biblioteca: true });
   if (id === "biblioteca" && args[0] === "editar" && args[1]) return editorFerramenta(el, null, null, args[1], { biblioteca: true });
   if (id === "calculadoras") return telaCalculadoras(el, args);
+  if (id === "chat") return telaChat(el, args, { papel: "prof", contadores: n => shell.contadores("chat", n), novaConversa: escolherPacienteChat });
   if (id === "alimentos") return telaTabelas(el, args);
   if (id === "exames") return telaCentralExames(el);
   if (id === "exames-exemplo") return abaExames(el, { id: "exemplo", nome: "Paciente Exemplo" }, { demo: true, prof: PROF });
@@ -211,6 +229,7 @@ async function ficha(el, id, abaInicial) {
             : h("button", { class: "bt bt-pri", onclick: () => novoAtendimento({ pacienteId: p.id, pacienteNome: p.nome }) }, ic("estetoscopio"), "Registrar atendimento"),
           pode("agenda.editar") && d.vinculado ? h("button", { class: "bt bt-lin", onclick: P(() => novaConsulta(p.id)) }, ic("cal"), "Agendar") : null,
           pode("documentos.enviar") && d.vinculado ? h("button", { class: "bt bt-lin", onclick: P(() => enviarDocumento({ pacienteId: p.id })) }, ic("subir"), "Documento") : null,
+          !p.semConta && p.temAcesso ? h("a", { class: "bt bt-lin", href: "#chat/" + p.id }, ic("chat"), "Chat") : null,
           p.semConta && d.vinculado ? h("button", { class: "bt bt-lin", onclick: P(async () => {
             if (!await confirmar("Gerar acesso ao portal?", `Será criado um link pessoal para ${primeiro(p.nome)} criar a senha. O link vale 72 horas.`, "Gerar link")) return;
             const r = await api(`/prof/pacientes/${p.id}/convite`, { metodo: "POST", dados: {} }); mostrarLink("Link de primeiro acesso", `Válido por ${r.validade}. Envie apenas para o paciente.`, r.link);

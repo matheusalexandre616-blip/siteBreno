@@ -31,7 +31,8 @@ import { migrarAgenda, conflito, livres, duracao, nomeServico, criarConsulta, mu
   icsConsulta, linkGoogle, assinaturaConvite, ABERTAS, SITUACOES } from "./agenda-motor.js";
 import { agendaApi } from "./agenda-api.js";
 import { instrumentosApi } from "./instrumentos.js";
-import { validarPreConsulta, abrirPreConsulta, gravarPreConsulta, preConsultaPub } from "./pre-consulta.js";
+import { migrarPacienteApp, appPaciente, appProfissional, fotoChat, salvarFotoChat, chatParaExportar } from "./paciente-app.js";
+import { validarPreConsulta, abrirPreConsulta, gravarPreConsulta, preConsultaPub, preConsultaFeita } from "./pre-consulta.js";
 import { canais, rotinas, proximaRotina, integracoesApi, webhookWhatsApp, googleRetornoOAuth } from "./integracoes.js";
 
 export const TERMO_VERSAO = "2026-12-03";
@@ -172,6 +173,8 @@ export class PortalDB extends DurableObject {
     }
     // Corpus Intelligence: agenda com 9 situações, serviços, horário de atendimento, bloqueios, histórico e fila
     migrarAgenda(this, ctx);
+    // App do paciente: chat com status de leitura, lista de compras, refeição do plano no diário, pré-consulta ampliada
+    migrarPacienteApp(this);
   }
 
   // --------------------------------------------------------------- fila de tarefas (alarme do Durable Object)
@@ -362,7 +365,8 @@ export class PortalDB extends DurableObject {
       if (request.headers.get("x-corpus") !== "1" || (o && o !== origem)) falha("proibido", 403);
     }
     const mDiarioFoto = rota.match(/^\/(?:paciente|prof)\/diario\/([^/]+)\/foto$/);
-    const ehUpload = (met === "POST" && rota === "/prof/documentos") || (met === "PUT" && rota === "/paciente/foto") || (met === "PUT" && mDiarioFoto) || (met === "PUT" && /^\/paciente\/exames\/[^/]+\/laudo$/.test(rota));
+    const mChatFoto = rota.match(/^\/(?:paciente|prof)\/chat\/foto\/([^/]+)$/);
+    const ehUpload = (met === "POST" && rota === "/prof/documentos") || (met === "PUT" && rota === "/paciente/foto") || (met === "PUT" && mDiarioFoto) || (met === "PUT" && mChatFoto) || (met === "PUT" && /^\/paciente\/exames\/[^/]+\/laudo$/.test(rota));
     let b = {};
     if (!ehUpload && (met === "POST" || met === "PUT")) {
       const t = await request.text();
@@ -412,6 +416,9 @@ export class PortalDB extends DurableObject {
     // fotos do diário alimentar
     if (mDiarioFoto && met === "GET" && (u.role === "patient" || u.role === "professional")) return fotoDiario(this, u, mDiarioFoto[1], falha);
     if (mDiarioFoto && met === "PUT" && u.role === "patient" && rota.startsWith("/paciente/")) return json(await salvarFotoDiario(this, u, mDiarioFoto[1], request, falha));
+    // fotos do chat (só quem participa da conversa)
+    if (mChatFoto && met === "GET" && (u.role === "patient" || u.role === "professional")) return fotoChat(this, u, mChatFoto[1], falha);
+    if (mChatFoto && met === "PUT" && ((u.role === "patient" && rota.startsWith("/paciente/")) || (u.role === "professional" && rota.startsWith("/prof/")))) return json(await salvarFotoChat(this, u, mChatFoto[1], request, falha));
     const mAnalisar = rota.match(/^\/paciente\/diario\/([^/]+)\/analisar$/);
     if (mAnalisar && met === "POST" && u.role === "patient") return json(await analisarFotoDiario(this, this.env, u, mAnalisar[1], falha));
     if (rota.startsWith("/paciente/exames") || rota.startsWith("/prof/exames/")) {
@@ -684,6 +691,8 @@ export class PortalDB extends DurableObject {
   async paciente(u, rota, met, b, url) {
     const nutri = nutriPaciente(this, u, rota, met, b, falha);
     if (nutri !== undefined) return nutri;
+    const app = appPaciente(this, u, rota, met, b, falha);
+    if (app !== undefined) return app;
     const id = u.id; // sempre da sessão: impossível ver outro paciente trocando um ID
     const perfil = () => {
       const p = this.um("SELECT * FROM patient_profiles WHERE user_id=?", id), s = this.um("SELECT * FROM patient_health WHERE user_id=?", id) || {};
@@ -730,7 +739,7 @@ export class PortalDB extends DurableObject {
       return { ok: true, perfil: perfil() };
     }
     if (rota === "/paciente/consultas" && met === "GET")
-      return { consultas: this.q("SELECT * FROM appointments WHERE patient_id=? ORDER BY date DESC, time DESC LIMIT 200", id).map(consultaPub) };
+      return { consultas: this.q("SELECT * FROM appointments WHERE patient_id=? ORDER BY date DESC, time DESC LIMIT 200", id).map(a => ({ ...consultaPub(a), preConsulta: preConsultaFeita(this, a.id) })) };
     if (rota === "/paciente/horarios" && met === "GET") {
       const p = this.profPorSlug(url.searchParams.get("profissional")), s = url.searchParams.get("servico"), data = url.searchParams.get("data") || "";
       if (!p || !p.agendaOnline || !p.servicos.includes(s) || !dataOk(data) || p.status === "suspended") falha("dados_invalidos");
@@ -789,7 +798,9 @@ export class PortalDB extends DurableObject {
       return { gerado_em: agora(), controlador: "Clínica Corpus · Nutrição Avançada · CNPJ 47.794.223/0001-31", cadastro: perfil(),
         consultas: (await this.paciente(u, "/paciente/consultas", "GET")).consultas.map(({ foto, ...r }) => r), atendimentos: h.historico.map(({ foto, ...r }) => r),
         consentimentos: (await this.paciente(u, "/paciente/consentimentos", "GET")).consentimentos,
-        preConsultas: this.q("SELECT a.date data, a.time hora, p.goal objetivo, p.medications medicamentos, p.brings_exams exames, p.notes observacoes, p.updated_at em FROM pre_checkins p JOIN appointments a ON a.id=p.appointment_id WHERE a.patient_id=? AND p.filled_at IS NOT NULL", id) };
+        preConsultas: this.q("SELECT a.date data, a.time hora, p.goal objetivo, p.medications medicamentos, p.brings_exams exames, p.notes observacoes, p.extra complemento, p.updated_at em FROM pre_checkins p JOIN appointments a ON a.id=p.appointment_id WHERE a.patient_id=? AND p.filled_at IS NOT NULL", id)
+          .map(r => ({ ...r, complemento: r.complemento ? JSON.parse(r.complemento) : null })),
+        mensagens: chatParaExportar(this, id) };
     }
     if (rota === "/paciente/exclusao" && met === "POST") {
       this.run("UPDATE patient_profiles SET deletion_requested_at=? WHERE user_id=?", agora(), id);
@@ -842,6 +853,7 @@ export class PortalDB extends DurableObject {
   async profissional(u, rota, met, b, url, request, origem) {
     const eu = this.prof(u.id);
     if (rota.startsWith("/prof/instrumentos/")) return instrumentosApi(this, u, rota, met, b, falha);
+    if (rota.startsWith("/prof/chat")) { const r = appProfissional(this, u, rota, met, b, falha); if (r !== undefined) return r; falha("nao_encontrado", 404); }
     if (/^\/prof\/(nutri|biblioteca|diario|relatorios|financeiro|agenda\/ical)(\/|$)/.test(rota)) {
       const r = await nutriProfissional(this, u, rota, met, b, url, falha);
       if (r !== undefined) return r;

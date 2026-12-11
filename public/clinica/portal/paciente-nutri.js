@@ -9,6 +9,11 @@ import { metasDoPlano, totaisDoDia, painelDia, painelSemana } from "/clinica/por
 const ORDEM = ["resumo_exames", "plano", "metas", "questionario", "orientacao", "prescricao", "manipulado", "pedido_exames", "avaliacao", "exames", "gestante", "infantil"];
 const REACOES = [["gostei", "Gostei"], ["dificil", "Achei difícil"], ["trocaria", "Trocaria"]];
 
+export function abrirItem(i, EU) {
+  const corpo = h("div", {}, h("p", { class: "rot mb" }, `${i.profissional}${i.registro ? " · " + i.registro : ""} · ${dataBR(i.data)}`), verItem(i.tipo, i.conteudo, { paciente: true }),
+    h("div", { class: "modal-acoes" }, h("button", { class: "bt bt-pri", onclick: () => imprimir({ titulo: i.titulo, paciente: EU?.nome, profissional: i.profissional, registro: i.registro, data: i.data, corpo: verItem(i.tipo, i.conteudo, { paciente: true }) }) }, ic("baixar"), "Imprimir ou salvar PDF")));
+  return modal(i.titulo, TIPOS[i.tipo]?.nome || "", corpo, { largo: true });
+}
 export async function telaPlano(el, EU) {
   const { itens } = await api("/paciente/plano");
   const grupos = ORDEM.map(k => [k, itens.filter(i => i.tipo === k)]).filter(([, l]) => l.length);
@@ -45,20 +50,22 @@ export async function telaPlano(el, EU) {
     h("p", { class: "rot", style: null }, "Siga sempre as orientações do seu profissional. Em caso de dúvida ou mal-estar, fale com a clínica."));
 }
 
-export async function telaDiario(el) {
+export async function telaDiario(el, opts = {}) {
   const [{ diario, fotoIA }, { itens }] = await Promise.all([api("/paciente/diario"), api("/paciente/plano").catch(() => ({ itens: [] }))]);
   const plano = itens.find(i => i.tipo === "plano")?.conteudo || null;
   const metas = metasDoPlano(plano);
   const ctx = { plano, fotoIA };
   const dias = [...new Set(diario.map(x => x.data))];
   const aguaDia = dia => diario.filter(x => x.data === dia).reduce((t, x) => t + (x.agua || 0), 0);
-  const recarregar = () => telaDiario(el);
+  const recarregar = () => telaDiario(el, opts);
   const remover = x => async () => { if (!await confirmar("Apagar registro?", "Ele sai do seu diário e da visão do profissional.", "Apagar", true)) return; try { await api(`/paciente/diario/${x.id}/remover`, { metodo: "POST", dados: {} }); toast("Registro apagado."); recarregar(); } catch (e) { toast(e.message, true); } };
   const hojeAgua = aguaDia(hoje());
   const rapido = async (ev, dados, ok) => { try { await enviando(ev.currentTarget, () => api("/paciente/diario", { metodo: "POST", dados: { data: hoje(), hora: horaAgora(), refeicao: "outro", ...dados } })); toast(ok); recarregar(); } catch (e) { toast(e.message, true); } };
   const passosIn = h("input", { inputmode: "numeric", placeholder: "Ex.: 6500", "aria-label": "Passos de hoje", class: "passos-in" });
   el.replaceChildren(
-    cabecalho("Diário alimentar", "Registre as suas refeições com foto, os alimentos, a água e os passos do dia. Os profissionais que atendem você acompanham e podem deixar um retorno.",
+    opts.compacto ? h("div", { class: "app-sub-cab" }, h("p", {}, "Suas refeições com foto, do mais recente ao mais antigo. Os profissionais que atendem você acompanham e podem deixar um retorno."),
+      h("button", { class: "bt bt-pri bt-sm", onclick: () => novoRegistro(recarregar, {}, ctx) }, ic("mais"), "Registrar refeição"))
+    : cabecalho("Diário alimentar", "Registre as suas refeições com foto, os alimentos, a água e os passos do dia. Os profissionais que atendem você acompanham e podem deixar um retorno.",
       h("button", { class: "bt bt-pri", onclick: () => novoRegistro(recarregar, {}, ctx) }, ic("mais"), "Registrar refeição")),
     painelDia(diario, metas),
     h("section", { class: "card mb agua-card" }, h("div", { class: "agua-l" }, h("span", { class: "ferr-ic c-azul" }, ic("info")), h("div", {}, h("small", {}, "Água hoje"), h("b", {}, `${numBR((hojeAgua / 1000).toFixed(2).replace(/0$/, ""))} L`))),
@@ -68,13 +75,13 @@ export async function telaDiario(el) {
         passosIn, h("button", { class: "bt bt-sec bt-sm", type: "submit" }, "Salvar"))),
     painelSemana(diario, metas),
     dias.length ? dias.map(dia => h("div", { class: "diario-dia" }, h("h4", { class: "rot" }, `${dia === hoje() ? "Hoje" : dataBR(dia)}${aguaDia(dia) ? ` · água ${numBR(aguaDia(dia))} ml` : ""}`),
-      h("ul", { class: "lista" }, diario.filter(x => x.data === dia).map(x => itemDiario(x, { remover: remover(x), analisar: fotoIA && x.foto ? () => analisarFoto(x.id, x.itens || [], recarregar) : null })))))
+      h("ul", { class: "lista" }, diario.filter(x => x.data === dia && !(opts.compacto && !x.texto && !x.foto && !x.planoRef && !x.itens?.length)).map(x => itemDiario(x, { remover: remover(x), analisar: fotoIA && x.foto ? () => analisarFoto(x.id, x.itens || [], recarregar) : null })))))
       : card(null, null, vazio("clipboard", "Seu diário está vazio", "Toque em \"Registrar refeição\" e conte o que comeu. Uma foto do prato ajuda bastante.")));
 }
 const horaAgora = () => new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Sao_Paulo" });
 
 // check-in diário das metas combinadas
-function checkinMetas(m, recarregar) {
+export function checkinMetas(m, recarregar) {
   const c = m.conteudo || {}, lista = (c.itens || []).map((x, i) => [x, i]).filter(([x]) => x.texto);
   if (!lista.length) return null;
   const dias = Array.from({ length: 7 }, (_, k) => somaDias(hoje(), k - 6));
@@ -89,7 +96,7 @@ function checkinMetas(m, recarregar) {
       h("div", { class: "semana", "aria-label": "Últimos 7 dias" }, dias.map(d => h("i", { class: feitoEm(d, i) ? "on" : "", title: dataBR(d) })))))));
 }
 // responder questionário liberado pelo profissional
-function responder(item, depois) {
+export function responder(item, depois) {
   const Q = QUESTIONARIOS[item.conteudo?.qid]; if (!Q) return toast("Questionário indisponível.", true);
   const aviso = h("div");
   const f = h("form", { class: "quest" }, aviso, h("p", { class: "rot" }, Q.desc),
@@ -167,7 +174,7 @@ async function analisarFoto(id, atuais, depois) {
   });
 }
 
-function novoRegistro(depois, preset = {}, ctx = {}) {
+export function novoRegistro(depois, preset = {}, ctx = {}) {
   const aviso = h("div");
   const arq = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp", hidden: true });
   const prev = h("div", { class: "diario-prev" });
@@ -207,14 +214,14 @@ function novoRegistro(depois, preset = {}, ctx = {}) {
     const sr = f.elements.refeicao; if (REFEICOES[r.tipo] && sr) sr.value = r.tipo; alim.pintar(); };
   selPlano?.addEventListener("change", () => { usarRef(ctx.plano.refeicoes[Number(selPlano.value)]); selPlano.value = ""; });
   if (preset.idxPlano != null && ctx.plano?.modo === "calculado") usarRef(ctx.plano.refeicoes?.[preset.idxPlano]);
-  const m = modal("Registrar refeição", "Só você e os profissionais que atendem você veem o diário.", f, { largo: true });
+  const m = modal(preset.titulo ? `Registrar: ${preset.titulo}` : "Registrar refeição", "Só você e os profissionais que atendem você veem o diário.", f, { largo: true });
   let salvo = null;
   f.addEventListener("submit", async e => {
     e.preventDefault(); msg(aviso, "");
     const d = valores(f);
     try {
       await enviando(f.querySelector("[type=submit]"), async () => {
-        const { id } = await api("/paciente/diario", { metodo: "POST", dados: { refeicao: d.refeicao, data: d.data, hora: d.hora, texto: d.texto, agua: d.agua ? Number(String(d.agua).replace(/\D/g, "")) : null, sensacao: d.sensacao, temFoto: Boolean(blob), itens } });
+        const { id } = await api("/paciente/diario", { metodo: "POST", dados: { refeicao: d.refeicao, data: d.data, hora: d.hora, texto: d.texto, agua: d.agua ? Number(String(d.agua).replace(/\D/g, "")) : null, sensacao: d.sensacao, temFoto: Boolean(blob), itens, planoRef: d.data === hoje() ? preset.planoRef || null : null } });
         if (blob) await api(`/paciente/diario/${id}/foto`, { metodo: "PUT", corpo: blob, headers: { "content-type": blob.type } });
         salvo = id;
       });
@@ -223,7 +230,7 @@ function novoRegistro(depois, preset = {}, ctx = {}) {
     } catch (err) { if (err.status === 401) return location.replace("/clinica/paciente/login/?sessao=1"); msg(aviso, err.message); }
   });
 }
-async function reduzir(arq, lado) {
+export async function reduzir(arq, lado) {
   if (!/^image\/(jpeg|png|webp)$/.test(arq.type)) throw new Error("Escolha uma imagem JPG, PNG ou WEBP.");
   const bmp = await createImageBitmap(arq).catch(() => null);
   if (!bmp) throw new Error("Não foi possível ler a imagem.");
