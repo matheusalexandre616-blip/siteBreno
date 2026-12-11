@@ -431,3 +431,29 @@ function telaImportar(area, base, recarregar) {
     h("p", { class: "rot" }, "Alimentos: colunas nome, grupo, kcal, carboidratos, proteinas, lipidios, fibras, medida, gramas (valores por 100 g). Uma linha por medida caseira. Linha só com nome + medida + gramas acrescenta a medida a um alimento que já existe (nome igual ao da TACO ou do banco). Equivalentes: grupo, alimento, medida, gramas e, se quiser, kcal/carboidratos/proteinas/lipidios de 1 porção do grupo."),
     h("div", { class: "modal-acoes" }, importar)));
 }
+
+// busca de alimento com teclado (setas, Enter, Esc); usada no plano do profissional e no diário do paciente
+export function buscaAlimento(base, escolher, { placeholder = "Adicionar alimento: digite para buscar", nada = "Nenhum alimento encontrado. Cadastre em Tabelas de alimentos." } = {}) {
+  const inp = h("input", { type: "search", placeholder, "aria-label": "Buscar alimento", autocomplete: "off" });
+  const ul = h("ul", { class: "sugest", role: "listbox", hidden: true });
+  let ativo = -1, achados = [];
+  const pinta = () => {
+    const t = semAc(inp.value).trim();
+    const pal = t.split(/\s+/).filter(Boolean);
+    achados = t.length < 2 ? [] : base.filter(a => { const n = semAc(a.n); return pal.every(p => n.includes(p)); }).sort((a, b) => (semAc(a.n).indexOf(pal[0]) - semAc(b.n).indexOf(pal[0])) || ((a.medidas?.length ? 0 : 1) - (b.medidas?.length ? 0 : 1)) || a.n.length - b.n.length).slice(0, 12);
+    ul.replaceChildren(...achados.map((a, i) => h("li", { role: "option", "aria-selected": String(i === ativo), onmousedown: e => { e.preventDefault(); pegar(a); } },
+      h("b", {}, a.n), h("small", {}, `${a.kcal} kcal · C ${numBR(a.cho)} · P ${numBR(a.ptn)} · G ${numBR(a.lip)} por 100 g · ${a.fonte || "Corpus"}${a.medidas?.length ? ` · ${a.medidas.length} medida${a.medidas.length > 1 ? "s" : ""}` : ""}`))));
+    if (t.length >= 2 && !achados.length) ul.replaceChildren(h("li", { class: "nada" }, nada));
+    ul.hidden = t.length < 2;
+  };
+  const pegar = a => { escolher(a); inp.value = ""; ul.hidden = true; ativo = -1; };
+  inp.addEventListener("input", () => { ativo = -1; pinta(); });
+  inp.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown") { ativo = Math.min(achados.length - 1, ativo + 1); pinta(); e.preventDefault(); }
+    if (e.key === "ArrowUp") { ativo = Math.max(0, ativo - 1); pinta(); e.preventDefault(); }
+    if (e.key === "Enter") { e.preventDefault(); if (achados[ativo >= 0 ? ativo : 0]) pegar(achados[ativo >= 0 ? ativo : 0]); }
+    if (e.key === "Escape") ul.hidden = true;
+  });
+  inp.addEventListener("blur", () => setTimeout(() => { ul.hidden = true; }, 150));
+  return h("div", { class: "busca-al" }, h("label", { class: "busca" }, ic("lupa"), inp), ul);
+}

@@ -7,6 +7,7 @@
 // grava quem tem vínculo (atendimento registrado) ou consulta marcada. O paciente só vê o que foi
 // liberado a ele. Toda operação fica na auditoria.
 // ============================================================================
+import { fotoIaDisponivel } from "./foto-ia.js";
 
 // tipos por paciente e tipos de biblioteca (sem paciente)
 export const TIPOS_PACIENTE = {
@@ -268,9 +269,27 @@ function avisarPaciente(db, u, pac, kind, titulo) {
   db.notificar(pac, `Novo: ${TIPOS_PACIENTE[kind] || "material"}`, `${titulo} · ${db.prof(u.id)?.nome || ""}`, "plano");
 }
 function diarioDoPaciente(db, pac, dias) {
-  return db.q("SELECT id, date, time, meal, text, water_ml, feeling, photo_mime, comment, comment_by, commented_at, created_at FROM food_diary WHERE patient_id=? AND date>=? ORDER BY date DESC, time DESC, created_at DESC LIMIT 300", pac, hojeBR(-dias))
-    .map(d => ({ id: d.id, data: d.date, hora: d.time, refeicao: d.meal, texto: d.text || "", agua: d.water_ml, sensacao: d.feeling || "", foto: Boolean(d.photo_mime),
+  return db.q("SELECT id, date, time, meal, text, water_ml, feeling, photo_mime, items, steps, comment, comment_by, commented_at, created_at FROM food_diary WHERE patient_id=? AND date>=? ORDER BY date DESC, time DESC, created_at DESC LIMIT 300", pac, hojeBR(-dias))
+    .map(d => ({ id: d.id, data: d.date, hora: d.time, refeicao: d.meal, texto: d.text || "", agua: d.water_ml, sensacao: d.feeling || "", foto: Boolean(d.photo_mime), itens: lerItensDiario(d.items), passos: d.steps ?? null,
       comentario: d.comment || "", comentadoPor: d.comment_by ? db.prof(d.comment_by)?.nome || "" : "", comentadoEm: d.commented_at, em: d.created_at }));
+}
+
+// alimentos do diário (vindos da tabela, do plano ou da foto analisada): só números e textos curtos
+const NUTRI_DIARIO = ["kcal", "cho", "ptn", "lip", "fib"];
+function lerItensDiario(j) { try { const l = JSON.parse(j || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } }
+export function limparItensDiario(lista, falha) {
+  if (lista == null) return [];
+  if (!Array.isArray(lista) || lista.length > 30) falha("dados_invalidos", 400, "Lista de alimentos inválida (máximo 30).");
+  return lista.map(i => {
+    const g = Number(i?.g);
+    if (!txt(i?.nome, 80) || !(g > 0 && g <= 3000)) falha("dados_invalidos", 400, "Cada alimento precisa de nome e quantidade em gramas (até 3 kg).");
+    const o = { nome: txt(i.nome, 80), g: Math.round(g * 10) / 10 };
+    if (i.aid) o.aid = txt(i.aid, 60);
+    if (i.med) o.med = txt(i.med, 60);
+    if (["tabela", "plano", "foto"].includes(i.origem)) o.origem = i.origem;
+    for (const k of NUTRI_DIARIO) { const v = Number(i[k]); if (i[k] != null && i[k] !== "" && Number.isFinite(v) && v >= 0 && v <= 10000) o[k] = Math.round(v * 10) / 10; }
+    return o;
+  });
 }
 
 // foto do diário: o próprio paciente ou profissional com acesso a ele
@@ -307,7 +326,7 @@ export function nutriPaciente(db, u, rota, met, b, falha) {
       .map(r => { const p = db.prof(r.professional_id); return itemPub(r, { profissional: p?.nome || "", registro: p?.registro || "", especialidade: p?.especialidade || "" }); });
     return { itens };
   }
-  if (rota === "/paciente/diario" && met === "GET") return { diario: diarioDoPaciente(db, id, 120) };
+  if (rota === "/paciente/diario" && met === "GET") return { diario: diarioDoPaciente(db, id, 120), fotoIA: fotoIaDisponivel(db, db.env || {}) };
   // interações do paciente em itens liberados: responder questionário, check-in de meta, reação a refeição
   const mx = rota.match(/^\/paciente\/plano\/([^/]+)\/(responder|checkin|reagir)$/);
   if (mx && met === "POST") {
@@ -349,11 +368,25 @@ export function nutriPaciente(db, u, rota, met, b, falha) {
     if (!REFEICOES.includes(ref)) falha("dados_invalidos", 400, "Escolha a refeição.");
     const texto = txt(b.texto, 1500), agua = b.agua === "" || b.agua == null ? null : Math.round(Number(b.agua));
     if (agua != null && !(agua >= 0 && agua <= 8000)) falha("dados_invalidos", 400, "Quantidade de água inválida.");
-    if (!texto && !agua && !b.temFoto) falha("dados_invalidos", 400, "Descreva o que comeu, adicione uma foto ou registre a água.");
+    const itens = limparItensDiario(b.itens, falha);
+    const passos = b.passos === "" || b.passos == null ? null : Math.round(Number(b.passos));
+    if (passos != null && !(passos >= 0 && passos <= 100000)) falha("dados_invalidos", 400, "Número de passos inválido.");
+    if (!texto && !agua && !b.temFoto && !itens.length && passos == null) falha("dados_invalidos", 400, "Descreva o que comeu, adicione uma foto ou registre a água.");
     const did = crypto.randomUUID();
-    db.run("INSERT INTO food_diary(id,patient_id,date,time,meal,text,water_ml,feeling,created_at) VALUES(?,?,?,?,?,?,?,?,?)", did, id, data, hora, ref, texto || null, agua, txt(b.sensacao, 40) || null, agora());
+    db.run("INSERT INTO food_diary(id,patient_id,date,time,meal,text,water_ml,feeling,items,steps,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", did, id, data, hora, ref, texto || null, agua, txt(b.sensacao, 40) || null, itens.length ? JSON.stringify(itens) : null, passos, agora());
     db.audit(u, "diario_registrado", { tipo: "food_diary", id: did, paciente: id });
     return { ok: true, id: did };
+  }
+  // alimentos de um registro já salvo (ex.: depois de conferir a análise da foto)
+  const mi = rota.match(/^\/paciente\/diario\/([^/]+)\/itens$/);
+  if (mi && met === "POST") {
+    const d = isId(mi[1]) ? db.um("SELECT id FROM food_diary WHERE id=? AND patient_id=?", mi[1], id) : null;
+    if (!d) falha("nao_encontrado", 404);
+    db.limite("diario:" + id, 80, 24 * 3600e3);
+    const itens = limparItensDiario(b.itens, falha);
+    db.run("UPDATE food_diary SET items=? WHERE id=?", itens.length ? JSON.stringify(itens) : null, d.id);
+    db.audit(u, "diario_itens", { tipo: "food_diary", id: d.id, paciente: id });
+    return { ok: true };
   }
   const mr = rota.match(/^\/paciente\/diario\/([^/]+)\/remover$/);
   if (mr && met === "POST") {

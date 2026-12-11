@@ -1450,3 +1450,53 @@ button.cx-col-cab{cursor:pointer}button.cx-col-cab:hover{background:var(--azul-c
 .plano-extras summary{cursor:pointer;font-weight:600;color:var(--azul)}
 .hist-trocas .item{align-items:flex-start}
 @media (max-width:640px){.troca-lista .item{flex-wrap:wrap}.troca-lista .item .bt{width:100%}}
+
+/* ---------- diário: resumo do dia e da semana, alimentos, foto com IA, cardápio de 7 dias ---------- */
+.dia-metas .dm-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 16px}
+.dia-metas .dm-grade.dm-2{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
+.dm-l{min-width:0}
+.dm-t{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px;font-size:12.5px;color:var(--cinza,#5A6B85)}
+.dm-t b{font-size:13px;color:var(--esc,#0B1F44);white-space:nowrap}
+.dm-barra{display:block;height:8px;border-radius:9px;background:#EAF1FD;margin-top:5px;overflow:hidden}
+.dm-barra i{display:block;height:100%;border-radius:9px;background:var(--azul,#2F7BF0)}
+.dm-barra i.acima{background:#E0A030}
+.sem-barras{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;height:130px;margin:6px 0 12px}
+.sem-col{position:relative;height:100%;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.sem-col i{display:block;width:70%;max-width:34px;min-height:3px;border-radius:7px 7px 3px 3px;background:var(--azul,#2F7BF0)}
+.sem-col.sem-vz i{background:#E3E9F3}
+.sem-col small{font-size:11px;color:var(--cinza,#5A6B85);margin-top:4px;text-transform:capitalize}
+.sem-v{font-size:10.5px;font-weight:700;color:var(--esc,#0B1F44);margin-bottom:2px}
+.sem-area{position:relative;flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.sem-meta{position:absolute;left:4%;right:4%;border-top:2px dashed #9FB4DA}
+.sem-lista{margin:0;padding-left:18px;display:grid;gap:4px;font-size:14px}
+.passos-in{width:110px}
+.dal-fs .busca-al{margin-top:6px}
+.dal-plano select{width:100%;margin-bottom:8px}
+.dal-l{margin-top:8px}
+.dal-it{display:flex;align-items:center;gap:8px}
+.dal-it .corpo{flex:1;min-width:0}
+.dal-gl{display:flex;align-items:center;gap:4px}
+.dal-g{width:76px;text-align:right}
+.dal-tot{font-weight:700;text-align:right;padding:6px 4px;list-style:none}
+.diario-al{display:block;font-size:13px;color:var(--cinza,#5A6B85);margin-top:2px}
+.foto-ia-ck{font-size:13px;margin:8px 0}
+.foto-sug .item{display:grid;gap:8px}
+.foto-sug-l{display:flex;gap:8px;align-items:center}
+.foto-sug-l select{flex:1;min-width:0}
+.semana-card{display:grid;gap:8px}
+.sem-dia{border:1px solid #E3E9F3;border-radius:12px;padding:8px 12px;background:#fff}
+.sem-dia summary{display:flex;justify-content:space-between;cursor:pointer;gap:8px}
+.sem-ref{margin-top:8px}
+.sem-ref small{font-weight:700;color:var(--cinza,#5A6B85);text-transform:uppercase;font-size:11px;letter-spacing:.05em}
+.sem-ref ul{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:3px}
+.sem-ref li{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.sem-ref li em{font-style:normal;color:var(--cinza,#5A6B85);white-space:nowrap}
+.sem-ref li.trocado span::after{content:" ⇄";color:var(--azul,#2F7BF0)}
+@media (max-width:640px){
+  .dia-metas .dm-grade{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sem-barras{height:110px;gap:4px}
+  .sem-v{font-size:9.5px}
+  .foto-sug-l{flex-wrap:wrap}
+}
+.dal-g,.passos-in,.foto-sug-l select,.dal-plano select{font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--borda2);border-radius:12px;background:#fff;color:var(--esc);min-width:0}
+.dal-g:focus,.passos-in:focus{outline:none;border-color:var(--azul2)}
