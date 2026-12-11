@@ -371,7 +371,8 @@ async function resumoExames(el, itens, ctx) {
   try {
     const mod = await import("/clinica/portal/exames-paciente.js");
     const card = await mod.cardResumoExames(itens);
-    if (card) el.replaceChildren(h("div", { class: "mb" }, card));
+    const evo = mod.evolucaoExames ? mod.evolucaoExames(itens.filter(i => i.tipo === "exames")) : null;
+    if (card || evo) el.replaceChildren(card ? h("div", { class: "mb" }, card) : "", evo || "");
     return;
   } catch { /* módulo ainda não publicado: mostra o básico */ }
   const ex = itens.find(i => i.tipo === "exames");

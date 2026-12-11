@@ -1,7 +1,7 @@
 // CORPUS CONNECT · Resumo dos exames em linguagem simples (visão do paciente)
 // O profissional monta e revisa o resumo na aba "Exames" da ficha e só então libera.
 // Usado no portal do paciente e na pré-visualização do profissional. Sem diagnóstico e sem promessa de resultado.
-import { h, ic, dataBR, numBR } from "/clinica/portal/nucleo.js";
+import { h, ic, dataBR, numBR, grafico } from "/clinica/portal/nucleo.js";
 
 // status do resumo: rótulo simples, classe visual
 export const ST_PACIENTE = {
@@ -53,4 +53,50 @@ export function cardResumoExames(itens) {
   return h("section", { class: "card mb rx-card" }, h("div", { class: "card-t" }, ic("coracao"), h("h3", {}, "Seus exames")),
     h("div", { class: "rx" }, h("div", { class: "rx-topo" }, h("span", { class: "rx-ic" }, ic("auditoria")), h("div", {}, h("small", {}, ex.conteudo?.coleta ? `Coleta em ${dataBR(ex.conteudo.coleta)}` : dataBR(ex.data)), h("b", {}, ex.profissional || "Resultados liberados"))),
       h("ul", { class: "rx-lista" }, itensEx), h("p", { class: "rx-aviso" }, AVISO_RESUMO)));
+}
+
+// ---------- evolução dos exames (resultados que o profissional liberou)
+// Junta o mesmo exame em coletas diferentes e mostra a linha do tempo. A faixa é a do laboratório;
+// a leitura clínica é sempre do profissional, por isso o texto só descreve (subiu, desceu, dentro da faixa).
+const num = v => { const n = Number(String(v ?? "").replace(",", ".")); return v === "" || v == null || !Number.isFinite(n) ? null : n; };
+const chave = (n, u) => `${String(n).trim().toLowerCase()}|${String(u || "").trim().toLowerCase()}`;
+export function seriesExames(resultados) {
+  const mapa = new Map();
+  for (const r of resultados || []) {
+    const c = r.conteudo || {}, data = c.coleta || r.data;
+    for (const i of c.itens || []) {
+      const v = num(i.valor); if (!i.exame || v == null) continue;
+      const k = chave(i.exame, i.unidade);
+      if (!mapa.has(k)) mapa.set(k, { nome: String(i.exame).trim(), unidade: i.unidade || "", pontos: [] });
+      const s = mapa.get(k); if (!s.pontos.some(p => p.data === data)) s.pontos.push({ data, valor: v, min: num(i.min), max: num(i.max) });
+    }
+  }
+  return [...mapa.values()].map(s => ({ ...s, pontos: s.pontos.sort((a, b) => String(a.data).localeCompare(String(b.data))) }))
+    .filter(s => s.pontos.length >= 2).sort((a, b) => b.pontos.length - a.pontos.length || a.nome.localeCompare(b.nome));
+}
+const faixa = p => p.min != null && p.max != null ? `${numBR(p.min)} a ${numBR(p.max)}` : p.min != null ? `acima de ${numBR(p.min)}` : p.max != null ? `abaixo de ${numBR(p.max)}` : "";
+const situ = p => p.min != null && p.valor < p.min ? ["Abaixo da faixa do laboratório", "etq-amar"] : p.max != null && p.valor > p.max ? ["Acima da faixa do laboratório", "etq-amar"] : p.min != null || p.max != null ? ["Dentro da faixa do laboratório", "etq-verde"] : null;
+export function evolucaoExames(resultados) {
+  const series = seriesExames(resultados);
+  if (!series.length) return null;
+  let atual = 0;
+  const corpo = h("div", { class: "evx-corpo" });
+  const chips = h("div", { class: "chips evx-chips", role: "tablist" });
+  const pintar = () => {
+    const s = series[atual], ult = s.pontos[s.pontos.length - 1], ant = s.pontos[s.pontos.length - 2], st = situ(ult);
+    const dif = ult.valor - ant.valor, rel = ant.valor ? Math.abs(dif / ant.valor) : 0;
+    const tend = rel < 0.03 ? "Estável em relação à coleta anterior" : `${dif > 0 ? "Subiu" : "Desceu"} ${numBR(Math.abs(Math.round(dif * 100) / 100))}${s.unidade ? " " + s.unidade : ""} desde ${dataBR(ant.data)}`;
+    chips.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-pressed", String(i === atual)));
+    corpo.replaceChildren(
+      h("div", { class: "evx-topo" }, h("div", {}, h("small", { class: "rot" }, `Último resultado · ${dataBR(ult.data)}`), h("b", { class: "evx-val" }, `${numBR(ult.valor)}${s.unidade ? " " + s.unidade : ""}`)),
+        st ? h("span", { class: "etq " + st[1] }, st[0]) : null),
+      h("p", { class: "evx-tend" }, ic(dif > 0 && rel >= .03 ? "grafico" : "info"), tend),
+      grafico(s.pontos, "valor", s.unidade),
+      faixa(ult) ? h("p", { class: "rot" }, `Faixa de referência do laboratório: ${faixa(ult)}${s.unidade ? " " + s.unidade : ""}.`) : null);
+  };
+  series.forEach((s, i) => chips.append(h("button", { type: "button", class: "chip", role: "tab", onclick: () => { atual = i; pintar(); } }, s.nome)));
+  pintar();
+  return h("section", { class: "card mb evx" }, h("div", { class: "card-t" }, ic("grafico"), h("h3", {}, "Evolução dos seus exames")),
+    h("p", { class: "rot" }, "Os exames que você já fez mais de uma vez, lado a lado. Quem interpreta os resultados é o seu profissional."),
+    chips, corpo);
 }
