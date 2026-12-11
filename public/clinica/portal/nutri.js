@@ -66,8 +66,8 @@ async function todosAlimentos() { return baseAlimentos(await biblioteca(true).ca
 const semAc = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 function ultima(itens, tipo) { return itens.filter(i => i.tipo === tipo).sort((a, b) => b.data.localeCompare(a.data) || String(b.atualizadoEm).localeCompare(String(a.atualizadoEm)))[0] || null; }
 function dadosCorpo(itens, perfil) {
-  const av = ultima(itens, "avaliacao")?.conteudo;
-  return { peso: nv(av?.medidas?.peso), altura: nv(av?.medidas?.altura), massaMagra: av?.resultados?.massaMagra ?? null, sexo: perfil?.sexo === "M" || perfil?.sexo === "F" ? perfil.sexo : av?.sexo || "",
+  const ua = ultima(itens, "avaliacao"), av = ua?.conteudo;
+  return { dataAv: ua?.data || null, tmbMedida: nv(av?.medidas?.bio_tmb), peso: nv(av?.medidas?.peso), altura: nv(av?.medidas?.altura), massaMagra: av?.resultados?.massaMagra ?? nv(av?.medidas?.bio_massa_magra) ?? null, sexo: perfil?.sexo === "M" || perfil?.sexo === "F" ? perfil.sexo : av?.sexo || "",
     idade: C.idadeEm(perfil?.nascimento) ?? (nv(av?.idade) ?? null) };
 }
 
@@ -209,6 +209,22 @@ function evolucaoExames(l) {
       return h("td", { class: "num" + (st === "alto" || st === "baixo" ? " fora" : "") }, r ? `${numBR(r.valor)}${st === "alto" ? " ↑" : st === "baixo" ? " ↓" : ""}` : "–"); })))))));
 }
 
+// adesão dos últimos 7 dias: refeições do plano marcadas e como o paciente avaliou cada registro
+function adesaoSemana(diario, plano) {
+  const ini = somaDias(hoje(), -6), sem = diario.filter(x => x.data >= ini);
+  const conta = k => sem.filter(x => x.adesao === k).length, t = conta("total"), p = conta("parcial"), f = conta("fora");
+  const prev = plano ? (plano.conteudo?.refeicoes || []).filter(r => r.itens?.length || r.texto).length * 7 : 0;
+  const feitas = plano ? new Set(sem.filter(x => x.planoRef?.startsWith(plano.id + ":")).map(x => x.data + x.planoRef)).size : 0;
+  if (!t && !p && !f && !feitas) return null;
+  return h("section", { class: "card mb" }, h("div", { class: "card-t" }, ic("ok"), h("h3", {}, "Adesão nos últimos 7 dias")),
+    h("div", { class: "nv-kpis" },
+      prev ? h("div", { class: "nv-kpi" }, h("small", {}, "Refeições do plano marcadas"), h("b", {}, `${feitas} de ${prev}`), h("span", {}, `${Math.round(feitas / prev * 100)}% do previsto`)) : null,
+      h("div", { class: "nv-kpi" }, h("small", {}, "Seguiu 100%"), h("b", {}, String(t)), h("span", {}, "registros")),
+      h("div", { class: "nv-kpi" }, h("small", {}, "Em parte"), h("b", {}, String(p)), h("span", {}, "registros")),
+      h("div", { class: "nv-kpi" }, h("small", {}, "Fora do plano"), h("b", {}, String(f)), h("span", {}, "registros"))),
+    h("p", { class: "rot" }, "Como o próprio paciente avaliou cada refeição registrada no diário."));
+}
+
 // ================================================================= DIÁRIO ALIMENTAR (visão do profissional)
 export async function abaDiario(area, pac) {
   area.replaceChildren(esqueleto(3, 70));
@@ -219,6 +235,7 @@ export async function abaDiario(area, pac) {
   const metas = metasDoPlano(planos[0]?.conteudo);
   area.replaceChildren(h("p", { class: "rot mb" }, "Registros que o paciente faz na área dele (últimos 60 dias): refeições, alimentos, fotos, água e passos. Você pode deixar um retorno em cada registro."),
     d.diario.length ? h("div", { class: "grade g-2" }, painelDia(d.diario, metas, hoje(), { titulo: "Hoje" }), painelSemana(d.diario, metas, { paciente: false })) : null,
+    adesaoSemana(d.diario, planos.find(p => p.liberado)),
     dias.length ? dias.map(dia => h("div", { class: "diario-dia" }, h("h4", { class: "rot" }, `${dataBR(dia)}${agua(dia) ? ` · água ${numBR(C.arred(agua(dia) / 1000, 1))} L` : ""}`),
       h("ul", { class: "lista" }, d.diario.filter(x => x.data === dia).map(x => itemDiario(x, { prof: true, aoComentar: () => comentar(x, () => abaDiario(area, pac)) })))))
       : vazio("hist", "Nenhum registro no diário", "Quando o paciente registrar refeições na área dele, elas aparecem aqui."));
@@ -417,22 +434,27 @@ function edGasto(c, ctx) {
   const form = h("form", { class: "ed-form", autocomplete: "off", onsubmit: e => e.preventDefault() });
   const eq = h("select", { name: "equacao" }, Object.entries(C.EQUACOES).map(([k, e]) => h("option", { value: k, selected: (c.equacao || "mifflin") === k }, e.nome)));
   const fa = h("select", { name: "fa" }, Object.entries(C.ATIVIDADE).map(([k, r]) => h("option", { value: k, selected: String(c.fa || "1.375") === k }, r)));
+  if (!c.equacao && ctx.corpo.tmbMedida) eq.value = "medida";
+  const objetivo = h("select", { name: "objetivo" }, Object.entries(C.OBJETIVOS).map(([k, [r]]) => h("option", { value: k, selected: (c.objetivo || "") === k }, r)));
+  objetivo.addEventListener("change", () => { const a = C.OBJETIVOS[objetivo.value]?.[1]; if (a != null) form.elements.ajuste.value = String(a); });
   const modo = h("select", { name: "modo" }, h("option", { value: "pct", selected: c.modo !== "gkg" }, "Proteína em % do VET"), h("option", { value: "gkg", selected: c.modo === "gkg" }, "Proteína em g/kg de peso"));
   form.append(
     fs("Dados do paciente", h("div", { class: "g3" }, campo("Sexo", sexoSel(c.sexo || ctx.corpo.sexo)), campo("Idade (anos)", numIn("idade", c.idade ?? ctx.corpo.idade)), campo("Peso (kg)", numIn("peso", c.peso ?? ctx.corpo.peso)),
-      campo("Altura (cm)", numIn("altura", c.altura ?? ctx.corpo.altura)), campo("Massa magra (kg)", numIn("massaMagra", c.massaMagra ?? (ctx.corpo.massaMagra != null ? C.arred(ctx.corpo.massaMagra, 1) : null)), "Para Katch-McArdle e Cunningham."))),
-    fs("Cálculo", h("div", { class: "g3" }, campo("Equação da TMB", eq), campo("Nível de atividade", fa), campo("Ajuste do VET (kcal)", numIn("ajuste", c.ajuste, "Ex.: -400 ou 300"), "Negativo para déficit, positivo para superávit."))),
+      campo("Altura (cm)", numIn("altura", c.altura ?? ctx.corpo.altura)), campo("Massa magra (kg)", numIn("massaMagra", c.massaMagra ?? (ctx.corpo.massaMagra != null ? C.arred(ctx.corpo.massaMagra, 1) : null)), "Para Katch-McArdle, Cunningham e Tinsley."),
+      campo("TMB medida (kcal)", numIn("tmbMedida", c.tmbMedida ?? ctx.corpo.tmbMedida), "Da bioimpedância, se houver.")),
+      ctx.corpo.dataAv && !c.peso ? h("p", { class: "rot" }, `Peso, altura, massa magra e TMB medida vieram da avaliação de ${dataBR(ctx.corpo.dataAv)}. Confira antes de salvar.`) : null),
+    fs("Cálculo", h("div", { class: "g3" }, campo("Equação da TMB", eq), campo("Nível de atividade", fa), campo("Objetivo", objetivo), campo("Ajuste do VET (kcal)", numIn("ajuste", c.ajuste, "Ex.: -400 ou 300"), "Negativo para déficit, positivo para superávit."))),
     fs("Macronutrientes", h("div", { class: "g3" }, campo("Forma de definir a proteína", modo), campo("Proteína (% do VET)", numIn("ptnPct", c.ptnPct ?? 20)), campo("Proteína (g/kg)", numIn("ptnGkg", c.ptnGkg ?? 1.6)),
       campo("Gorduras (% do VET)", numIn("lipPct", c.lipPct ?? 30)), campo("Água (ml por kg)", numIn("mlKg", c.mlKg ?? 35)))),
     fs("Observações", h("textarea", { name: "obs", rows: 3, maxlength: 3000 }, c.obs || "")));
   const res = painelRes("Resultados");
   function calcular() {
-    const v = { sexo: form.elements.sexo.value, idade: ler(form, "idade"), peso: ler(form, "peso"), altura: ler(form, "altura"), massaMagra: ler(form, "massaMagra") };
+    const v = { sexo: form.elements.sexo.value, idade: ler(form, "idade"), peso: ler(form, "peso"), altura: ler(form, "altura"), massaMagra: ler(form, "massaMagra"), tmbMedida: ler(form, "tmbMedida") };
     const equacao = eq.value, faV = Number(fa.value), ajuste = ler(form, "ajuste") || 0;
     const tm = C.tmb(equacao, v), get = tm ? tm * faV : null, vet = get ? get + ajuste : null;
     const mac = C.macros(vet, { modo: modo.value, ptnPct: ler(form, "ptnPct") ?? 20, lipPct: ler(form, "lipPct") ?? 30, ptnGkg: ler(form, "ptnGkg") ?? 1.6, peso: v.peso });
     const todas = Object.fromEntries(Object.keys(C.EQUACOES).map(k => [k, C.arred(C.tmb(k, v), 0)]));
-    return { ...v, equacao, fa: faV, ajuste, modo: modo.value, ptnPct: ler(form, "ptnPct"), ptnGkg: ler(form, "ptnGkg"), lipPct: ler(form, "lipPct"), mlKg: ler(form, "mlKg") || 35, obs: form.elements.obs.value,
+    return { ...v, equacao, objetivo: objetivo.value, fa: faV, ajuste, modo: modo.value, ptnPct: ler(form, "ptnPct"), ptnGkg: ler(form, "ptnGkg"), lipPct: ler(form, "lipPct"), mlKg: ler(form, "mlKg") || 35, obs: form.elements.obs.value,
       resultados: { tmb: C.arred(tm, 0), get: C.arred(get, 0), vet: C.arred(vet, 0), macros: mac ? Object.fromEntries(Object.entries(mac).map(([k, x]) => [k, C.arred(x, 1)])) : null, agua: C.arred(C.agua(v.peso, ler(form, "mlKg") || 35), 0), todas } };
   }
   function pintar() {
@@ -441,7 +463,7 @@ function edGasto(c, ctx) {
     res.corpo.replaceChildren(
       r.tmb ? [linhaRes("Taxa metabólica basal", `${f0(r.tmb)} kcal`, C.EQUACOES[d.equacao].nome), linhaRes("Gasto energético total", `${f0(r.get)} kcal`, `TMB × ${numBR(d.fa)}`),
         linhaRes("VET planejado", `${f0(r.vet)} kcal`, d.ajuste ? `Ajuste de ${d.ajuste > 0 ? "+" : ""}${d.ajuste} kcal` : "Sem ajuste", "ok")]
-        : h("p", { class: "rot" }, `Para esta equação, informe: ${falta.map(k => ({ peso: "peso", altura: "altura", idade: "idade", sexo: "sexo", massaMagra: "massa magra" })[k]).join(", ")}.`),
+        : h("p", { class: "rot" }, `Para esta equação, informe: ${falta.map(k => ({ peso: "peso", altura: "altura", idade: "idade", sexo: "sexo", massaMagra: "massa magra", tmbMedida: "TMB medida" })[k]).join(", ")}.`),
       r.macros ? h("div", { class: "macro-barra", "aria-label": "Distribuição de macronutrientes" }, h("i", { class: "m-cho", style: null }), h("i", { class: "m-ptn" }), h("i", { class: "m-lip" })) : null,
       r.macros ? [linhaRes("Carboidratos", `${f0(r.macros.choG)} g`, `${f0(r.macros.choPct)}% · ${d.peso ? numBR(C.arred(r.macros.choG / d.peso, 1)) + " g/kg" : ""}`),
         linhaRes("Proteínas", `${f0(r.macros.ptnG)} g`, `${f0(r.macros.ptnPct)}% · ${d.peso ? numBR(C.arred(r.macros.ptnG / d.peso, 1)) + " g/kg" : ""}`),

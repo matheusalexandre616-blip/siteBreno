@@ -206,6 +206,7 @@ export function novoRegistro(depois, preset = {}, ctx = {}) {
       refsPlano.length ? h("div", { class: "dal-plano" }, h("select", { "aria-label": "Refeição do plano" }, h("option", { value: "" }, "Comi o que estava no plano em…"), refsPlano.map(([r, k]) => h("option", { value: String(k) }, r.nome || REFEICOES[r.tipo] || "Refeição"))))
         : null,
       buscaWrap, alim.el),
+    campo("Seguiu o plano nesta refeição? (opcional)", h("select", { name: "adesao" }, [["", "Escolha"], ["total", "Sim, 100%"], ["parcial", "Em parte"], ["fora", "Fora do plano"]].map(([v, r]) => h("option", { value: v, selected: v === (preset.planoRef ? "total" : "") }, r)))),
     h("div", { class: "g2" }, campo("Água nesta refeição (ml, opcional)", h("input", { name: "agua", inputmode: "numeric", placeholder: "Ex.: 300" })),
       campo("Como se sentiu? (opcional)", h("select", { name: "sensacao" }, ["", "Com muita fome", "Satisfeito", "Cheio demais", "Comi com pressa", "Comi com calma"].map(v => h("option", { value: v }, v || "Escolha"))))),
     h("div", { class: "modal-acoes" }, h("button", { class: "bt bt-pri", type: "submit" }, "Salvar no diário")));
@@ -222,7 +223,7 @@ export function novoRegistro(depois, preset = {}, ctx = {}) {
     const d = valores(f);
     try {
       await enviando(f.querySelector("[type=submit]"), async () => {
-        const { id } = await api("/paciente/diario", { metodo: "POST", dados: { refeicao: d.refeicao, data: d.data, hora: d.hora, texto: d.texto, agua: d.agua ? Number(String(d.agua).replace(/\D/g, "")) : null, sensacao: d.sensacao, temFoto: Boolean(blob), itens, planoRef: d.data === hoje() ? preset.planoRef || null : null } });
+        const { id } = await api("/paciente/diario", { metodo: "POST", dados: { refeicao: d.refeicao, data: d.data, hora: d.hora, texto: d.texto, agua: d.agua ? Number(String(d.agua).replace(/\D/g, "")) : null, sensacao: d.sensacao, adesao: d.adesao || null, temFoto: Boolean(blob), itens, planoRef: d.data === hoje() ? preset.planoRef || null : null } });
         if (blob) await api(`/paciente/diario/${id}/foto`, { metodo: "PUT", corpo: blob, headers: { "content-type": blob.type } });
         salvo = id;
       });

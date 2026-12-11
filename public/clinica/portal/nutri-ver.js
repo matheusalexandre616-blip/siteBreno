@@ -163,7 +163,9 @@ export function listaCompras(c) {
     h("p", { class: "nv-nota" }, "Quantidades aproximadas do alimento pronto. Ajuste conforme o preparo e o tamanho das embalagens."));
 }
 export function verPrescricao(c) {
+  const dias = Object.keys(c.checkins || {}).sort().slice(-7);
   return h("div", { class: "nv" },
+    dias.length ? h("p", { class: "nv-nota" }, `Check do paciente nos últimos registros: ${dias.map(d => `${dataBR(d).slice(0, 5)} (${Object.keys(c.checkins[d]).length})`).join(" · ")}`) : null,
     h("ol", { class: "nv-presc" }, (c.itens || []).filter(i => i.nome).map(i => h("li", {}, h("b", {}, i.nome), h("div", {}, [i.dose && `Dose: ${i.dose}`, i.posologia && `Como usar: ${i.posologia}`, i.duracao && `Duração: ${i.duracao}`].filter(Boolean).join(" · ")), i.obs ? h("small", {}, i.obs) : null))),
     c.orientacoes ? [tit("Orientações"), texto(c.orientacoes)] : null);
 }
@@ -269,6 +271,7 @@ export function itemDiario(x, { prof = false, aoComentar, remover, analisar } = 
       x.itens?.length ? h("span", { class: "diario-al" }, x.itens.map(i => `${i.nome} (${numBR(i.g)} g${i.origem === "foto" ? ", pela foto" : ""})`).join(" · ")) : null,
       h("span", { class: "meta" }, x.itens?.some(i => i.kcal != null) ? h("span", {}, `${numBR(Math.round(kcal))} kcal`) : null, x.agua ? h("span", {}, `Água: ${x.agua} ml`) : null, x.passos != null ? h("span", {}, `Passos: ${numBR(x.passos)}`) : null, x.sensacao ? h("span", {}, `Como se sentiu: ${x.sensacao}`) : null),
       x.planoRef ? h("span", { class: "etq etq-verde sem-ponto" }, "Refeição do plano concluída") : null,
+      x.adesao ? h("span", { class: "etq sem-ponto " + ({ total: "etq-verde", parcial: "etq-amar", fora: "etq-alerta" })[x.adesao] }, ({ total: "Seguiu o plano 100%", parcial: "Seguiu em parte", fora: "Fora do plano" })[x.adesao]) : null,
       x.comentario ? h("div", { class: "adendo" }, h("small", {}, `Retorno de ${x.comentadoPor || "profissional"}`), h("div", {}, x.comentario)) : null),
     h("div", { class: "dir" },
       prof ? h("button", { class: "bt bt-lin bt-xs", onclick: aoComentar }, ic("chat"), x.comentario ? "Editar retorno" : "Comentar") : null,

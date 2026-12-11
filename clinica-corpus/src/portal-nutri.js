@@ -276,8 +276,8 @@ function avisarPaciente(db, u, pac, kind, titulo) {
   db.notificar(pac, `Novo: ${TIPOS_PACIENTE[kind] || "material"}`, `${titulo} · ${db.prof(u.id)?.nome || ""}`, "plano");
 }
 function diarioDoPaciente(db, pac, dias) {
-  return db.q("SELECT id, date, time, meal, text, water_ml, feeling, photo_mime, items, steps, comment, comment_by, commented_at, created_at, plan_ref FROM food_diary WHERE patient_id=? AND date>=? ORDER BY date DESC, time DESC, created_at DESC LIMIT 300", pac, hojeBR(-dias))
-    .map(d => ({ id: d.id, data: d.date, hora: d.time, refeicao: d.meal, texto: d.text || "", agua: d.water_ml, sensacao: d.feeling || "", foto: Boolean(d.photo_mime), itens: lerItensDiario(d.items), passos: d.steps ?? null,
+  return db.q("SELECT id, date, time, meal, text, water_ml, feeling, adherence, photo_mime, items, steps, comment, comment_by, commented_at, created_at, plan_ref FROM food_diary WHERE patient_id=? AND date>=? ORDER BY date DESC, time DESC, created_at DESC LIMIT 300", pac, hojeBR(-dias))
+    .map(d => ({ id: d.id, data: d.date, hora: d.time, refeicao: d.meal, texto: d.text || "", agua: d.water_ml, sensacao: d.feeling || "", adesao: d.adherence || "", foto: Boolean(d.photo_mime), itens: lerItensDiario(d.items), passos: d.steps ?? null,
       comentario: d.comment || "", comentadoPor: d.comment_by ? db.prof(d.comment_by)?.nome || "" : "", comentadoEm: d.commented_at, em: d.created_at, planoRef: d.plan_ref || null }));
 }
 
@@ -349,7 +349,7 @@ export function nutriPaciente(db, u, rota, met, b, falha) {
       db.notificar(r.professional_id, "Questionário respondido", `${db.nomePaciente(id)} · ${r.title}`, "pacientes");
     }
     if (mx[2] === "checkin") {
-      if (r.kind !== "metas") falha("dados_invalidos", 400);
+      if (r.kind !== "metas" && r.kind !== "prescricao") falha("dados_invalidos", 400);
       const dia = txt(b.data, 10), idx = Number(b.indice);
       if (!dataOk(dia) || dia > hojeBR() || dia < hojeBR(-14) || !Number.isInteger(idx) || idx < 0 || idx >= (c.itens || []).length) falha("dados_invalidos", 400);
       c.checkins ||= {}; c.checkins[dia] ||= {};
@@ -388,8 +388,9 @@ export function nutriPaciente(db, u, rota, met, b, falha) {
     const passos = b.passos === "" || b.passos == null ? null : Math.round(Number(b.passos));
     if (passos != null && !(passos >= 0 && passos <= 100000)) falha("dados_invalidos", 400, "Número de passos inválido.");
     if (!texto && !agua && !b.temFoto && !itens.length && passos == null && !planoRef) falha("dados_invalidos", 400, "Descreva o que comeu, adicione uma foto ou registre a água.");
+    const adesao = ["total", "parcial", "fora"].includes(b.adesao) ? b.adesao : null;
     const did = crypto.randomUUID();
-    db.run("INSERT INTO food_diary(id,patient_id,date,time,meal,text,water_ml,feeling,items,steps,plan_ref,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", did, id, data, hora, ref, texto || null, agua, txt(b.sensacao, 40) || null, itens.length ? JSON.stringify(itens) : null, passos, planoRef, agora());
+    db.run("INSERT INTO food_diary(id,patient_id,date,time,meal,text,water_ml,feeling,items,steps,plan_ref,created_at,adherence) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", did, id, data, hora, ref, texto || null, agua, txt(b.sensacao, 40) || null, itens.length ? JSON.stringify(itens) : null, passos, planoRef, agora(), adesao);
     db.audit(u, "diario_registrado", { tipo: "food_diary", id: did, paciente: id });
     return { ok: true, id: did };
   }

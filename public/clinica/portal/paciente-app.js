@@ -2,11 +2,12 @@
 // Tudo vem do que os profissionais liberaram (plano, metas, avaliações, exames, materiais) e do que o próprio
 // paciente registra (diário, água, check das refeições, lista de compras). Nada é inventado: sem dado liberado,
 // a tela mostra o estado vazio e explica o que vai aparecer.
-import { api, h, ic, dataBR, dataExtenso, numBR, hoje, toast, msg, enviando, modal, confirmar, campo, vazio, grafico, etqStatus, primeiro } from "/clinica/portal/nucleo.js";
+import { api, h, ic, dataBR, dataExtenso, numBR, hoje, somaDias, toast, msg, enviando, modal, confirmar, campo, vazio, grafico, etqStatus, primeiro } from "/clinica/portal/nucleo.js";
 import { REFEICOES, totaisPlano, foraFaixa } from "/clinica/portal/nutri-ver.js";
 import * as C from "/clinica/portal/nutri-calc.js";
 import { ALIMENTOS } from "/clinica/portal/alimentos.js";
 import { telaDiario, novoRegistro, checkinMetas, responder, abrirItem } from "/clinica/portal/paciente-nutri.js";
+import { metasDoPlano } from "/clinica/portal/diario-resumo.js";
 
 const ATIVAS = ["agendada", "aguardando_confirmacao", "confirmada", "reagendamento_solicitado"];
 const horaAgora = () => new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Sao_Paulo" });
@@ -47,7 +48,8 @@ export async function telaHoje(el, ctx) {
   const pendentes = itens.filter(i => i.tipo === "questionario" && !i.conteudo?.respondidoEm);
   const refs = statusRefeicoes(plano, diario);
   const feitas = refs.filter(x => x.status === "concluida").length;
-  const meta = metaAgua(metas);
+  const meta = metaAgua(metas) || (Number(plano?.conteudo?.metasDia?.agua) > 0 ? Math.round(Number(plano.conteudo.metasDia.agua)) : null);
+  const presc = itens.filter(i => i.tipo === "prescricao").sort((a, b) => String(b.data).localeCompare(String(a.data)))[0];
   let agua = aguaDoDia(diario);
   const recarregar = () => telaHoje(el, ctx);
   const prox = consultas.filter(c => c.data >= hoje() && ATIVAS.includes(c.status)).sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora))[0];
@@ -94,13 +96,49 @@ export async function telaHoje(el, ctx) {
   el.replaceChildren(
     h("div", { class: "app-topo" }, h("p", { class: "tag" }, dataExtenso(hoje())), h("h2", {}, `${saud}, ${primeiro(ctx?.EU?.nome || "")}`)),
     progresso,
+    resumoAcompanhamento(itens, plano, diario),
     proxEl,
     pendentes.length ? h("button", { type: "button", class: "app-aviso", onclick: () => responder(pendentes[0], recarregar) }, ic("chat"),
       h("span", {}, h("b", {}, pendentes.length === 1 ? "1 questionário para responder" : `${pendentes.length} questionários para responder`), h("small", {}, pendentes[0].titulo)), ic("setad")) : null,
     h("div", { class: "app-sec-t" }, h("h3", {}, "Plano de hoje"), plano ? h("a", { href: "#plano", class: "bt bt-ghost bt-xs" }, "Plano completo", ic("setad")) : null),
     listaRefs,
     metas ? checkinMetas(metas, recarregar) : null,
+    presc ? checkinSuplementos(presc, recarregar) : null,
     h("p", { class: "rot app-rodape" }, "Siga as orientações do seu profissional. Em caso de dúvida ou mal-estar, fale com a clínica."));
+}
+
+// painel do acompanhamento: última avaliação liberada, meta de energia do plano e adesão da semana
+function resumoAcompanhamento(itens, plano, diario) {
+  const av = itens.filter(i => i.tipo === "avaliacao").sort((a, b) => String(b.data).localeCompare(String(a.data)))[0];
+  const m = av?.conteudo?.medidas || {}, gord = C.n(m.bio_gordura) ?? C.n(av?.conteudo?.resultados?.gordura);
+  const kcal = plano && plano.conteudo?.kcalPaciente !== false ? metasDoPlano(plano.conteudo).kcal : null;
+  let ades = null;
+  if (plano) {
+    const n = refeicoesVisiveis(plano.conteudo).length;
+    const feitas = Array.from({ length: 7 }, (_, k) => somaDias(hoje(), k - 6)).reduce((t, dia) => t + statusRefeicoes(plano, diario, "23:59", dia).filter(x => x.status === "concluida").length, 0);
+    if (n) ades = [feitas, n * 7];
+  }
+  const kp = (rot, v, sub) => h("div", { class: "app-res-k" }, h("small", {}, rot), h("b", {}, v), sub ? h("span", {}, sub) : null);
+  const ks = [
+    av && C.n(m.peso) ? kp("Última avaliação", `${numBR(C.arred(C.n(m.peso), 1))} kg`, [gord != null ? `${numBR(C.arred(gord, 1))}% de gordura` : "", dataBR(av.data)].filter(Boolean).join(" · ")) : null,
+    kcal ? kp("Meta de energia", `${numBR(Math.round(kcal))} kcal`, "por dia, no seu plano") : null,
+    ades ? kp("Plano na semana", `${Math.round(ades[0] / ades[1] * 100)}%`, `${ades[0]} de ${ades[1]} refeições marcadas`) : null].filter(Boolean);
+  return ks.length ? h("section", { class: "card app-res" }, ks) : null;
+}
+// suplementos da prescrição liberada: check do dia, com os últimos 7 dias
+function checkinSuplementos(p, recarregar) {
+  const c = p.conteudo || {}, lista = (c.itens || []).map((x, i) => [x, i]).filter(([x]) => x.nome);
+  if (!lista.length) return null;
+  const dias = Array.from({ length: 7 }, (_, k) => somaDias(hoje(), k - 6));
+  const feitoEm = (dia, i) => Boolean(c.checkins?.[dia]?.[i]);
+  return h("section", { class: "card mb metas-hoje" }, h("div", { class: "card-t" }, ic("ok"), h("h3", {}, "Suplementos de hoje")),
+    h("p", { class: "rot mb" }, "Marque o que você já tomou hoje, como combinado com o seu profissional."),
+    h("ul", { class: "lista" }, lista.map(([x, i]) => h("li", { class: "item branco meta-ck" },
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: feitoEm(hoje(), i), onchange: async ev => {
+        const cb = ev.currentTarget; cb.disabled = true;
+        try { await api(`/paciente/plano/${p.id}/checkin`, { metodo: "POST", dados: { data: hoje(), indice: i, feito: cb.checked } }); toast(cb.checked ? "Anotado." : "Desmarcado."); recarregar(); }
+        catch (e) { cb.checked = !cb.checked; cb.disabled = false; toast(e.message, true); } } }), h("span", {}, h("b", {}, x.nome), [x.dose, x.posologia].filter(Boolean).length ? [h("br"), h("small", { class: "rot" }, [x.dose, x.posologia].filter(Boolean).join(" · "))] : null)),
+      h("div", { class: "semana", "aria-label": "Últimos 7 dias" }, dias.map(d => h("i", { class: feitoEm(d, i) ? "on" : "", title: dataBR(d) })))))));
 }
 
 function itemRefeicao(x, plano, recarregar, ctx) {

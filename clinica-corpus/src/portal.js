@@ -160,6 +160,7 @@ export class PortalDB extends DurableObject {
     const colsDiario = this.q("PRAGMA table_info(food_diary)").map(c => c.name);
     if (!colsDiario.includes("items")) this.sql.exec("ALTER TABLE food_diary ADD COLUMN items TEXT");
     if (!colsDiario.includes("steps")) this.sql.exec("ALTER TABLE food_diary ADD COLUMN steps INTEGER");
+    if (!colsDiario.includes("adherence")) this.sql.exec("ALTER TABLE food_diary ADD COLUMN adherence TEXT");
     // Senha provisória pedida pela clínica: aplicada uma vez, só a quem não tem senha, com troca obrigatória
     if (PROVISORIO && !this.um("SELECT 1 FROM settings WHERE key=?", "provisorio_" + PROVISORIO.versao)) {
       for (const [slug, hash] of Object.entries(PROVISORIO.hashes)) {

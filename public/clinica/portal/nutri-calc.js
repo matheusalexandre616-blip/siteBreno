@@ -79,11 +79,18 @@ export const EQUACOES = {
   harris: { nome: "Harris-Benedict (1919)", precisa: ["peso", "altura", "idade", "sexo"] },
   fao: { nome: "FAO/OMS (1985)", precisa: ["peso", "idade", "sexo"] },
   katch: { nome: "Katch-McArdle (massa magra)", precisa: ["massaMagra"] },
-  cunningham: { nome: "Cunningham (massa magra)", precisa: ["massaMagra"] }
+  cunningham: { nome: "Cunningham (massa magra)", precisa: ["massaMagra"] },
+  tinsley: { nome: "Tinsley (2019, peso, atletas)", precisa: ["peso"] },
+  tinsley_mm: { nome: "Tinsley (2019, massa magra, atletas)", precisa: ["massaMagra"] },
+  medida: { nome: "TMB medida na bioimpedância", precisa: ["tmbMedida"] }
 };
+export const OBJETIVOS = { "": ["Escolha", null], perda: ["Perda de peso (déficit de 500 kcal)", -500], perda_leve: ["Perda gradual (déficit de 300 kcal)", -300], manter: ["Manutenção", 0], ganho: ["Ganho de massa (superávit de 300 kcal)", 300] };
 export const ATIVIDADE = { "1.2": "Sedentário (1,2)", "1.375": "Levemente ativo (1,375)", "1.55": "Moderadamente ativo (1,55)", "1.725": "Muito ativo (1,725)", "1.9": "Extremamente ativo (1,9)" };
-export function tmb(eq, { peso, altura, idade, sexo, massaMagra }) {
+export function tmb(eq, { peso, altura, idade, sexo, massaMagra, tmbMedida }) {
   const M = sexo === "M";
+  if (eq === "tinsley") return peso ? 24.8 * peso + 10 : null;
+  if (eq === "tinsley_mm") return massaMagra ? 25.9 * massaMagra + 284 : null;
+  if (eq === "medida") return tmbMedida || null;
   if (eq === "mifflin") return peso && altura && idade != null && sexo ? 10 * peso + 6.25 * altura - 5 * idade + (M ? 5 : -161) : null;
   if (eq === "harris") return peso && altura && idade != null && sexo ? (M ? 66.47 + 13.75 * peso + 5.003 * altura - 6.755 * idade : 655.1 + 9.563 * peso + 1.85 * altura - 4.676 * idade) : null;
   if (eq === "fao") {
