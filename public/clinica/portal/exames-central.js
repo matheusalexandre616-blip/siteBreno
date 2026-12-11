@@ -5,7 +5,7 @@
 // Nada é interpretado automaticamente: quem lê o laudo e decide é o profissional.
 import { api, h, ic, dataBR, numBR, hoje, toast, msg, enviando, modal, campo, vazio, cabecalho, card, esqueleto } from "/clinica/portal/nucleo.js";
 import { verItem, imprimir } from "/clinica/portal/nutri-ver.js";
-import { verResumoExames } from "/clinica/portal/exames-paciente.js";
+import { verResumoExames, evolucaoExames } from "/clinica/portal/exames-paciente.js";
 import { imprimirPedidoPaciente, imprimirPedidoProf } from "/clinica/portal/pedido-pdf.js";
 
 export const ETAPAS = [["solicitado", "Solicitado"], ["agendado", "Coleta agendada"], ["coletado", "Coletado"], ["laudo", "Laudo enviado"], ["analise", "Em análise"], ["resultados", "Resultados lançados"], ["concluido", "Concluído"]];
@@ -67,6 +67,7 @@ export async function telaMeusExames(el, EU) {
       verResumoExames(d.resumos[0].conteudo, { profissional: d.resumos[0].profissional })) : null,
     abertos.length ? h("div", { class: "exc-lista" }, abertos.map(p => cartaoPaciente(p, EU, recarregar))) :
       card(null, null, vazio("auditoria", "Nenhum exame pendente", "Quando o profissional pedir exames, eles aparecem aqui com o preparo e o passo a passo.")),
+    evolucaoExames(d.resultados),
     fechados.length ? h("section", { class: "card mb" }, h("div", { class: "card-t" }, ic("hist"), h("h3", {}, "Exames anteriores")),
       h("ul", { class: "lista" }, fechados.map(p => h("li", { class: "item branco" }, h("div", { class: "corpo" }, h("b", {}, p.titulo), h("span", { class: "meta" }, h("span", {}, dataBR(p.data)), h("span", {}, p.profissional), p.fluxo.coleta ? h("span", {}, `coleta ${dataBR(p.fluxo.coleta)}`) : null)),
         etq(p.fluxo.rotulo, COR[p.fluxo.status]), p.laudos.length ? h("button", { class: "bt bt-lin bt-xs", onclick: () => abrirLaudo(p.laudos[p.laudos.length - 1].id) }, ic("baixar"), "Laudo") : null)))) : null,

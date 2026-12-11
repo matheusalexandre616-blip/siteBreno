@@ -1972,3 +1972,9 @@ body.exl-travado{overflow:hidden}
 .val-cab b{font:700 16px Montserrat,system-ui,sans-serif;letter-spacing:.06em;color:var(--esc)}
 .val-ex{margin:0;padding-left:22px;line-height:1.7}
 .val-nota{font-size:12.5px;color:#6B7A90;text-align:center;margin-top:16px}
+/* evolução dos exames do paciente */
+.evx-chips{margin:10px 0 12px;flex-wrap:wrap}
+.evx-topo{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.evx-val{display:block;font:800 26px Montserrat,system-ui,sans-serif;color:var(--esc)}
+.evx-tend{display:flex;align-items:center;gap:6px;margin:6px 0 4px;color:#4A5A7A;font-size:14px}
+.evx-tend svg{width:16px;height:16px;flex:none}
