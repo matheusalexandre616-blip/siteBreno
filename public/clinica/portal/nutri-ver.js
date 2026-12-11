@@ -96,6 +96,7 @@ export function verPlano(c, opts = {}) {
       r.texto ? h("p", { class: "nv-texto" }, r.texto) : null,
       r.subs ? h("div", { class: "nv-subs" }, h("small", {}, "Substituições"), h("p", {}, r.subs)) : null)),
     c.modo === "equivalentes" ? listaSubstituicao(c) : null,
+    !paciente && c.historico?.length ? h("section", {}, tit("Histórico de trocas por equivalente"), h("ul", { class: "nv-itens" }, [...c.historico].reverse().slice(0, 30).map(x => h("li", {}, h("span", {}, `${x.refeicao ? x.refeicao + ": " : ""}${x.de.nome} → ${x.para.nome}`), h("em", {}, `${numBR(x.de.g)} g → ${numBR(x.para.g)} g · ${x.de.kcal} → ${x.para.kcal} kcal`))))) : null,
     !qual && c.modo !== "equivalentes" && dia.kcal && !paciente ? analisePlano(c, dia) : null,
     c.orientacoes ? [tit("Orientações gerais"), texto(c.orientacoes)] : null,
     c.recomendacoes ? [tit("Produtos e marcas recomendados"), texto(c.recomendacoes)] : null,

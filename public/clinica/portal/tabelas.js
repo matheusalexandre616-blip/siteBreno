@@ -9,6 +9,8 @@
 import { api, h, ic, numBR, toast, msg, enviando, modal, confirmar, campo, vazio, cabecalho } from "/clinica/portal/nucleo.js";
 import * as C from "/clinica/portal/nutri-calc.js";
 import { ALIMENTOS, GRUPOS } from "/clinica/portal/alimentos.js";
+import { lerValor, CATEGORIAS, ESPECIAIS } from "/clinica/portal/motor-porcoes.js";
+export { CATEGORIAS };
 
 const nv = v => C.n(v);
 export const semAc = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -16,7 +18,14 @@ const arred5 = g => Math.max(5, Math.round(g / 5) * 5);
 const slug = s => semAc(s).replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 36) || "grupo";
 
 let TACO_MOD = null;
-export async function carregarTaco() { return TACO_MOD ||= await import("/clinica/portal/taco.js"); }
+export async function carregarTaco() {
+  if (!TACO_MOD) { const [t, x] = await Promise.all([import("/clinica/portal/taco.js"), import("/clinica/portal/taco-extra.js")]); TACO_MOD = { ...t, ...x }; }
+  return TACO_MOD;
+}
+// categoria de composição a partir da categoria da TACO (classificação automática; o resto é "natural")
+const CAT_TACO = { 8: "bebida", 10: "sobremesa", 12: "industrializado", 13: "preparacao" };
+// nutrientes extras guardados nos alimentos do profissional (além de kcal, cho, ptn, lip, fib)
+export const EXTRAS = [["kj", "Energia (kJ)"], ["sat", "Saturadas (g)"], ["trans", "Trans (g)"], ["col", "Colesterol (mg)"], ["na", "Sódio (mg)"]];
 let BIB = null;
 export async function bibliotecaTab(forcar = false) { if (!BIB || forcar) BIB = (await api("/prof/biblioteca")).itens; return BIB; }
 export const limparCache = () => { BIB = null; };
@@ -25,21 +34,48 @@ export const limparCache = () => { BIB = null; };
 // Cada alimento: { id, n, g, kcal, cho, ptn, lip, fib, fonte, medidas: [[texto, gramas]], m (1ª medida), mi? (micros TACO) }
 export async function baseAlimentos(bib) {
   bib ||= await bibliotecaTab().catch(() => []);
-  const { TACO } = await carregarTaco();
+  const { TACO, TACO_EXTRA } = await carregarTaco();
   const extra = {};
   for (const i of bib.filter(i => i.tipo === "medida")) (extra[i.conteudo.aid] ||= []).push(...(i.conteudo.medidas || []).filter(m => m?.[0] && nv(m[1])).map(m => [m[0], nv(m[1]), i.id]));
   const proprios = bib.filter(i => i.tipo === "alimento").map(i => {
     const c = i.conteudo;
     const med = Array.isArray(c.medidas) && c.medidas.length ? c.medidas.filter(m => m?.[0] && nv(m[1])).map(m => [m[0], nv(m[1])]) : c.medida ? [[c.medida, nv(c.medidaG) || 100]] : [];
+    const flags = c.flags && typeof c.flags === "object" ? c.flags : {};
+    const extra = Object.fromEntries(EXTRAS.map(([k]) => [k, nv(c[k])]));
     return { id: "p-" + i.id, bibId: i.id, n: i.titulo, g: c.grupo || "outros", kcal: nv(c.kcal) || 0, cho: nv(c.cho) || 0, ptn: nv(c.ptn) || 0, lip: nv(c.lip) || 0, fib: nv(c.fib) || 0,
+      ...extra, cat: CATEGORIAS[c.categoria] ? c.categoria : "natural", flags, baseOrig: nv(c.base) || 100,
       fonte: c.fonte || "Seu alimento", lote: c.lote || null, medidas: med, proprio: true };
   });
-  const corpus = ALIMENTOS.map(a => ({ ...a, fonte: "Corpus", medidas: a.m ? [a.m] : [] }));
-  const taco = TACO.map(a => ({ ...a, fonte: "TACO", medidas: [] }));
+  // valores cadastrados por porção (ex.: 30 g do rótulo) viram valores por 100 g, que é como o plano calcula
+  for (const a of proprios) if (a.baseOrig !== 100) { const f = 100 / a.baseOrig; for (const k of ["kcal", "cho", "ptn", "lip", "fib", ...EXTRAS.map(([x]) => x)]) if (a[k] != null) a[k] = C.arred(a[k] * f, 2); }
+  const corpus = ALIMENTOS.map(a => ({ ...a, fonte: "Corpus", cat: "natural", medidas: a.m ? [a.m] : [] }));
+  const taco = TACO.map(a => { const [ct, kj, sat, trans] = TACO_EXTRA[a.taco] || []; return { ...a, fonte: "TACO", cat: CAT_TACO[ct] || "natural", ctaco: ct, kj, sat, trans, col: a.mi.col ?? null, na: a.mi.na ?? null, medidas: [] }; });
   const todos = [...proprios, ...corpus, ...taco];
   for (const a of todos) { if (extra[a.id]) a.medidas = [...a.medidas, ...extra[a.id]]; a.m = a.medidas[0] ? [a.medidas[0][0], a.medidas[0][1]] : null; }
   return todos;
 }
+
+// ---------------------------------------------------------------- adaptadores para o motor (motor-porcoes.js)
+// Converte um alimento da base para o formato do motor. Ausente vira "NA" (indisponível), nunca NaN.
+export function paraMotor(a) {
+  if (!a) return null;
+  const nut = {};
+  const val = k => { const f = a.flags?.[k]; if (f === "Tr" || f === "NS" || f === "NA") return f; const v = k in a ? a[k] : a.mi?.[k]; return v == null ? "NA" : v; };
+  for (const k of ["kcal", "kj", "cho", "ptn", "lip", "sat", "trans", "col", "fib", "na"]) nut[k] = val(k);
+  for (const k of ["ca", "fe", "k", "mg", "zn", "vitc", "vita"]) nut[k] = a.mi?.[k] ?? a.flags?.[k] ?? "NA";
+  return { id: a.id, nome: a.n, categoria: a.cat || "natural", grupoEq: a.g, base: { gramas: a.base || 100 }, nut, medidas: (a.medidas || []).map(m => ({ nome: m[0], gramas: m[1] })) };
+}
+// grupos de equivalência no formato do motor; cada alimento da lista é ligado à base pelo nome
+export function gruposMotor(tab, base) {
+  const porNome = new Map(base.map(a => [semAc(a.n), a]));
+  return Object.entries(tab.grupos).map(([g, G]) => {
+    const itens = tab.lista.filter(x => x.g === g).map(x => ({ alimentoId: porNome.get(semAc(x.n))?.id || null, nome: x.n, medida: x.med || "", gramas: nv(x.gr) }));
+    return { id: g, nome: G.nome, kcal: nv(G.kcal), cho: nv(G.cho), ptn: nv(G.ptn), lip: nv(G.lip), referencia: itens.find(i => i.ref) || itens[0] || null, itens };
+  });
+}
+export const rotFlag = f => ESPECIAIS[f] || "";
+// valor para mostrar: número, "Tr", "NS" ou "–" (indisponível)
+export function mostraValor(a, k) { const f = a.flags?.[k]; if (f === "Tr" || f === "NS") return f; const v = k in a ? a[k] : a.mi?.[k]; return v == null ? "–" : numBR(v); }
 
 // ---------------------------------------------------------------- equivalentes
 // tabela: { origem, grupos: { chave: { nome, kcal, cho, ptn, lip } }, lista: [{ g, n, med, gr }] }
@@ -123,7 +159,9 @@ export function lerCSV(texto) {
   return linhas.map(l => l.map(c => c.trim())).filter(l => l.some(Boolean));
 }
 const COLS = {
-  nome: ["nome", "alimento", "descricao", "descricao do alimento"], grupo: ["grupo", "categoria"], kcal: ["kcal", "energia", "calorias", "energia kcal", "energia (kcal)"],
+  nome: ["nome", "alimento", "descricao", "descricao do alimento"], grupo: ["grupo", "grupo de equivalencia", "grupo equivalente"], categoria: ["categoria", "tipo", "categoria de composicao"],
+  kj: ["kj", "energia kj", "energia (kj)"], sat: ["saturada", "saturadas", "gordura saturada", "gorduras saturadas", "ag saturados", "saturados"], trans: ["trans", "gordura trans", "gorduras trans"],
+  col: ["colesterol", "colesterol (mg)"], na: ["sodio", "sodio (mg)"], base: ["valores por", "porcao (g)", "base (g)", "base"], ref: ["referencia", "alimento de referencia"], kcal: ["kcal", "energia", "calorias", "energia kcal", "energia (kcal)"],
   cho: ["carboidrato", "carboidratos", "cho", "carboidrato (g)", "carboidratos (g)"], ptn: ["proteina", "proteinas", "ptn", "proteina (g)", "proteinas (g)"],
   lip: ["lipidio", "lipidios", "gordura", "gorduras", "lip", "lipidios (g)", "gorduras totais"], fib: ["fibra", "fibras", "fibra alimentar", "fibra (g)"],
   medida: ["medida", "medida caseira", "porcao", "unidade"], gramas: ["gramas", "peso", "g", "peso (g)", "gramas da medida", "quantidade (g)"], fonte: ["fonte", "origem", "tabela"]
@@ -144,7 +182,11 @@ export function interpretarAlimentos(linhas, base) {
     const nome = l[m.nome]; if (!nome) return;
     const kcal = m.kcal != null ? nv(l[m.kcal]) : null, med = m.medida != null ? l[m.medida] : "", gr = m.gramas != null ? nv(l[m.gramas]) : null;
     if (kcal != null) {
-      const k = semAc(nome); const a = alimentos.get(k) || { titulo: nome.slice(0, 120), conteudo: { grupo: grupoDe(m.grupo != null ? l[m.grupo] : ""), kcal, cho: nv(l[m.cho]) ?? 0, ptn: nv(l[m.ptn]) ?? 0, lip: nv(l[m.lip]) ?? 0, fib: nv(l[m.fib]) ?? 0, medidas: [], fonte: (m.fonte != null && l[m.fonte]) || "" } };
+      const k = semAc(nome);
+      const flags = {}, vals = {};
+      for (const c of ["cho", "ptn", "lip", "fib", "kj", "sat", "trans", "col", "na"]) { if (m[c] == null) { vals[c] = null; continue; } const lv = lerValor(l[m[c]]); vals[c] = lv.n; if (lv.flag && String(l[m[c]] ?? "").trim()) flags[c] = lv.flag; }
+      const cat = m.categoria != null ? Object.keys(CATEGORIAS).find(c => semAc(CATEGORIAS[c]).includes(semAc(l[m.categoria])) || c === semAc(l[m.categoria])) : null;
+      const a = alimentos.get(k) || { titulo: nome.slice(0, 120), conteudo: { grupo: grupoDe(m.grupo != null ? l[m.grupo] : ""), categoria: cat || "natural", base: (m.base != null && nv(l[m.base])) || 100, kcal, ...vals, flags, medidas: [], fonte: (m.fonte != null && l[m.fonte]) || "" } };
       if (med && gr) a.conteudo.medidas.push([med.slice(0, 60), gr]);
       alimentos.set(k, a);
     } else if (med && gr) {
@@ -168,7 +210,7 @@ export function interpretarEquivalentes(linhas, base) {
     const gr = m.gramas != null ? nv(l[m.gramas]) : null;
     grupos[g] ||= { nome: gNome.slice(0, 60), kcal: null, cho: null, ptn: null, lip: null };
     for (const k of ["kcal", "cho", "ptn", "lip"]) if (m[k] != null && nv(l[m[k]]) != null && grupos[g][k] == null) grupos[g][k] = nv(l[m[k]]);
-    lista.push({ g, n: n.slice(0, 120), med: m.medida != null ? (l[m.medida] || "").slice(0, 60) : "", gr });
+    lista.push({ g, n: n.slice(0, 120), med: m.medida != null ? (l[m.medida] || "").slice(0, 60) : "", gr, ...(m.ref != null && /^(s|sim|x|1|ref)/i.test(l[m.ref] || "") ? { ref: true } : {}) });
     const al = porNome.get(semAc(n));
     if (al && gr) { const s = soma[g] ||= { n: 0, kcal: 0, cho: 0, ptn: 0, lip: 0 }; s.n++; for (const k of ["kcal", "cho", "ptn", "lip"]) s[k] += al[k] * gr / 100; }
     else if (!gr) erros.push(`Linha ${i + 2}: "${n}" sem gramas.`);
@@ -182,11 +224,11 @@ export function interpretarEquivalentes(linhas, base) {
   return { grupos, lista, erros };
 }
 const baixar = (nome, texto) => { const a = h("a", { href: URL.createObjectURL(new Blob(["﻿" + texto], { type: "text/csv;charset=utf-8" })), download: nome }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); };
-const MODELO_ALIM = "nome;grupo;kcal;carboidratos;proteinas;lipidios;fibras;medida;gramas;fonte\nPão caseiro da padaria X;cereais;280;52;8;4;2;fatia;30;rótulo\nPão caseiro da padaria X;cereais;280;52;8;4;2;unidade;50;rótulo\nArroz, tipo 1, cozido;;;;;;;colher de servir cheia;45;medida da clínica\n";
-const MODELO_EQ = "grupo;alimento;medida;gramas;kcal;carboidratos;proteinas;lipidios\nCereais;Arroz, tipo 1, cozido;4 colheres de sopa;80;;;;\nCereais;Pão francês;1 unidade;50;;;;\nFrutas;Banana, prata, crua;1 unidade média;70;;;;\n";
+const MODELO_ALIM = "nome;grupo;categoria;valores por;kcal;carboidratos;proteinas;lipidios;saturadas;trans;colesterol;fibras;sodio;medida;gramas;fonte\nPão caseiro da padaria X;cereais;industrializado;100;280;52;8;4;1,2;0;NA;2;450;fatia;30;rótulo\nPão caseiro da padaria X;cereais;industrializado;100;280;52;8;4;1,2;0;NA;2;450;unidade;50;rótulo\nArroz, tipo 1, cozido;;;;;;;;;;;;;colher de servir cheia;45;medida da clínica\n";
+const MODELO_EQ = "grupo;alimento;medida;gramas;referencia;kcal;carboidratos;proteinas;lipidios\nCereais;Arroz, tipo 1, cozido;2,5 colheres de servir;115;sim;;;;\nCereais;Pão, trigo, francês;1 unidade;50;;;;;\nFrutas;Banana, prata, crua;1 unidade média;70;sim;;;;\n";
 
 // ---------------------------------------------------------------- TELA (#alimentos)
-const FT = { q: "", fonte: "", g: "" };
+const FT = { q: "", fonte: "", g: "", cat: "" };
 export async function telaTabelas(el, args = []) {
   const aba = ["composicao", "equivalentes", "importar"].includes(args[0]) ? args[0] : "composicao";
   const bib = await bibliotecaTab(true).catch(() => []);
@@ -207,22 +249,24 @@ function composicao(area, base, recarregar) {
     .map(([k, r]) => h("button", { type: "button", class: "chip", "aria-pressed": String(FT.fonte === k), onclick: e => { FT.fonte = k; fontes.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", String(b === e.currentTarget))); pinta(); } }, r)));
   const grupoSel = h("select", { "aria-label": "Grupo" }, h("option", { value: "" }, "Todos os grupos"), Object.entries(GRUPOS).map(([k, r]) => h("option", { value: k, selected: FT.g === k }, r)));
   grupoSel.addEventListener("change", () => { FT.g = grupoSel.value; pinta(); });
+  const catSel = h("select", { "aria-label": "Categoria" }, h("option", { value: "" }, "Todas as categorias"), Object.entries(CATEGORIAS).map(([k, r]) => h("option", { value: k, selected: FT.cat === k }, r)));
+  catSel.addEventListener("change", () => { FT.cat = catSel.value; pinta(); });
   const lista = h("div");
   const pinta = () => {
     const t = semAc(FT.q).trim().split(/\s+/).filter(Boolean);
-    const l = base.filter(a => (!FT.fonte || (FT.fonte === "proprio" ? a.proprio : a.fonte === FT.fonte)) && (!FT.g || a.g === FT.g) && t.every(p => semAc(a.n).includes(p)));
+    const l = base.filter(a => (!FT.fonte || (FT.fonte === "proprio" ? a.proprio : a.fonte === FT.fonte)) && (!FT.g || a.g === FT.g) && (!FT.cat || a.cat === FT.cat) && t.every(p => semAc(a.n).includes(p)));
     lista.replaceChildren(l.length ? [h("div", { class: "tab-wrap" }, h("table", { class: "tabela al-tab" },
       h("thead", {}, h("tr", {}, ["Alimento (100 g)", "kcal", "Carb.", "Prot.", "Gord.", "Fibra", "Medidas caseiras"].map(x => h("th", {}, x)))),
       h("tbody", {}, l.slice(0, 150).map(a => h("tr", { class: "click", tabindex: "0", onclick: () => detalhe(a, recarregar), onkeydown: e => { if (e.key === "Enter") detalhe(a, recarregar); } },
-        h("td", {}, h("b", {}, a.n), h("small", { class: "al-g" }, `${a.fonte}${a.taco ? " nº " + a.taco : ""} · ${GRUPOS[a.g] || "Outros"}`)),
-        ...["kcal", "cho", "ptn", "lip", "fib"].map(k => h("td", { class: "num" }, a[k] == null ? "–" : numBR(a[k]))),
+        h("td", {}, h("b", {}, a.n), h("small", { class: "al-g" }, `${a.fonte}${a.taco ? " nº " + a.taco : ""} · ${CATEGORIAS[a.cat] || "Alimento natural"} · ${GRUPOS[a.g] || "Outros"}`)),
+        ...["kcal", "cho", "ptn", "lip", "fib"].map(k => h("td", { class: "num" }, mostraValor(a, k))),
         h("td", {}, a.medidas.length ? a.medidas.slice(0, 3).map(m => `${m[0]} (${numBR(m[1])} g)`).join(" · ") + (a.medidas.length > 3 ? ` +${a.medidas.length - 3}` : "") : h("span", { class: "rot" }, "Toque para cadastrar"))))))),
       l.length > 150 ? h("p", { class: "rot" }, `Mostrando 150 de ${l.length}. Refine a busca.`) : null]
       : vazio("lupa", "Nenhum alimento encontrado", "Tente outra palavra, ou cadastre o alimento com os valores do rótulo."));
   };
   let tb; busca.addEventListener("input", () => { clearTimeout(tb); tb = setTimeout(() => { FT.q = busca.value; pinta(); }, 180); });
-  area.replaceChildren(h("section", { class: "card" }, fontes, h("div", { class: "filtros" }, h("label", { class: "busca" }, ic("lupa"), busca), grupoSel), lista,
-    h("p", { class: "rot mt" }, "Fontes: TACO 4ª edição (NEPA/UNICAMP, 2011), valores por 100 g da parte comestível; banco Corpus com médias de tabelas de referência; e os alimentos que você cadastrou ou importou. \"–\" na TACO é nutriente não analisado. Industrializados variam: confira o rótulo.")));
+  area.replaceChildren(h("section", { class: "card" }, fontes, h("div", { class: "filtros" }, h("label", { class: "busca" }, ic("lupa"), busca), catSel, grupoSel), lista,
+    h("p", { class: "rot mt" }, "Fontes: TACO 4ª edição (NEPA/UNICAMP, 2011), valores por 100 g da parte comestível; banco Corpus com médias de tabelas de referência; e os alimentos que você cadastrou ou importou. \"–\" = dado indisponível na fonte (fica fora das somas e o total avisa); Tr = traço e NS = não significativo (contam como zero). A categoria dos itens da TACO é automática, pela categoria da própria tabela. Industrializados variam: confira o rótulo.")));
   pinta();
 }
 
@@ -249,8 +293,9 @@ function detalhe(a, recarregar) {
     } catch (err) { msg(aviso, err.message); }
   });
   const micros = a.mi ? Object.entries(MICRO_ROT).map(([k, [r, u]]) => [r, a.mi[k] != null ? `${numBR(a.mi[k])} ${u}` : "–"]) : [];
-  const mm = modal(a.n, `${a.fonte}${a.taco ? " · TACO nº " + a.taco : ""} · valores por 100 g`, h("div", {},
-    h("div", { class: "tot-grade al-kpis" }, [["Energia", `${numBR(a.kcal)} kcal`], ["Carboidratos", `${numBR(a.cho)} g`], ["Proteínas", `${numBR(a.ptn)} g`], ["Lipídios", `${numBR(a.lip)} g`], ["Fibra", a.fib == null ? "–" : `${numBR(a.fib)} g`]]
+  const mm = modal(a.n, `${a.fonte}${a.taco ? " · TACO nº " + a.taco : ""} · ${CATEGORIAS[a.cat] || "Alimento natural"} · valores por 100 g${a.baseOrig && a.baseOrig !== 100 ? ` (cadastrado por ${numBR(a.baseOrig)} g)` : ""}`, h("div", {},
+    h("div", { class: "tot-grade al-kpis" }, [["Energia", `${mostraValor(a, "kcal")} kcal`], ["Energia (kJ)", a.kj != null ? `${numBR(a.kj)} kJ` : `${numBR(Math.round((a.kcal || 0) * 4.184))} kJ (calculado)`], ["Carboidratos", `${mostraValor(a, "cho")} g`], ["Proteínas", `${mostraValor(a, "ptn")} g`], ["Lipídios totais", `${mostraValor(a, "lip")} g`],
+      ["Saturadas", `${mostraValor(a, "sat")} g`], ["Trans", `${mostraValor(a, "trans")} g`], ["Colesterol", `${mostraValor(a, "col")} mg`], ["Fibra", `${mostraValor(a, "fib")} g`], ["Sódio", `${mostraValor(a, "na")} mg`]]
       .map(([r, v]) => h("div", { class: "tot" }, h("small", {}, r), h("b", {}, v)))),
     micros.length ? h("details", { class: "al-micro" }, h("summary", {}, "Vitaminas e minerais (TACO)"), h("table", { class: "tabela" }, h("tbody", {}, micros.map(([r, v]) => h("tr", {}, h("td", {}, r), h("td", { class: "num" }, v)))))) : null,
     h("h4", { class: "mt" }, "Medidas caseiras"), lista, add,
@@ -268,14 +313,16 @@ async function removerMedida(itemId, texto) {
 export function formAlimento(item, depois) {
   const c = item?.conteudo || {};
   const aviso = h("div");
-  const numI = (k, v) => h("input", { name: k, type: "text", inputmode: "decimal", valor: v == null ? "" : String(v).replace(".", ",") });
+  const fl = c.flags || {};
+  const numI = (k, v) => h("input", { name: k, type: "text", inputmode: "decimal", valor: fl[k] || (v == null ? "" : String(v).replace(".", ",")), placeholder: k === "kcal" ? "" : "número, Tr, NS ou NA" });
   const meds = Array.isArray(c.medidas) ? c.medidas : c.medida ? [[c.medida, c.medidaG]] : [];
   const medTxt = h("textarea", { name: "medidas", rows: 3, maxlength: 2000, placeholder: "Uma por linha: medida; gramas\nEx.: fatia; 30\nunidade; 50" }, meds.map(m => `${m[0]}; ${numBR(m[1])}`).join("\n"));
   const f = h("form", {}, aviso, campo("Nome do alimento", h("input", { name: "titulo", required: true, maxlength: 120, valor: item?.titulo || "" })),
-    h("div", { class: "g2" }, campo("Grupo", h("select", { name: "grupo" }, Object.entries(GRUPOS).map(([k, r]) => h("option", { value: k, selected: (c.grupo || "outros") === k }, r)))),
+    h("div", { class: "g3" }, campo("Grupo de equivalência", h("select", { name: "grupo" }, Object.entries(GRUPOS).map(([k, r]) => h("option", { value: k, selected: (c.grupo || "outros") === k }, r)))),
+      campo("Categoria", h("select", { name: "categoria" }, Object.entries(CATEGORIAS).map(([k, r]) => h("option", { value: k, selected: (c.categoria || "natural") === k }, r)))),
       campo("Fonte dos valores", h("input", { name: "fonte", maxlength: 80, valor: c.fonte || "", placeholder: "Ex.: rótulo, tabela X" }))),
-    h("p", { class: "rot" }, "Valores por 100 g (ou 100 ml)."),
-    h("div", { class: "g3" }, [["kcal", "Energia (kcal)"], ["cho", "Carboidratos (g)"], ["ptn", "Proteínas (g)"], ["lip", "Gorduras (g)"], ["fib", "Fibras (g)"]].map(([k, r]) => campo(r, numI(k, c[k])))),
+    h("div", { class: "g2" }, campo("Valores por (g ou mL)", numI("base", c.base ?? 100)), h("p", { class: "rot" }, "Use 100 para tabelas por 100 g, ou o peso da porção do rótulo. Tr = traço, NS = não significativo, NA = não disponível.")),
+    h("div", { class: "g3" }, [["kcal", "Energia (kcal)"], ["cho", "Carboidratos (g)"], ["ptn", "Proteínas (g)"], ["lip", "Lipídios totais (g)"], ["fib", "Fibras (g)"], ...EXTRAS].map(([k, r]) => campo(r, numI(k, c[k])))),
     campo("Medidas caseiras", medTxt),
     h("div", { class: "modal-acoes" }, item ? h("button", { type: "button", class: "bt bt-perigo", onclick: async () => { if (!await confirmar("Remover alimento?", "Planos já salvos continuam com os valores usados.", "Remover", true)) return; await api(`/prof/nutri/item/${item.id}/remover`, { metodo: "POST", dados: {} }); limparCache(); m.fechar(); toast("Alimento removido."); depois(); } }, "Remover") : null,
       h("button", { class: "bt bt-pri", type: "submit" }, "Salvar alimento")));
@@ -283,8 +330,10 @@ export function formAlimento(item, depois) {
   f.addEventListener("submit", async e => {
     e.preventDefault(); const d = Object.fromEntries(new FormData(f));
     const medidas = String(d.medidas || "").split("\n").map(l => l.split(/[;\t]/)).map(([t, g]) => [String(t || "").trim().slice(0, 60), nv(String(g || "").trim())]).filter(([t, g]) => t && g);
-    const conteudo = { ...c, grupo: d.grupo, fonte: d.fonte, kcal: nv(d.kcal), cho: nv(d.cho), ptn: nv(d.ptn), lip: nv(d.lip), fib: nv(d.fib), medidas, medida: medidas[0]?.[0] || "", medidaG: medidas[0]?.[1] || null };
-    if (conteudo.kcal == null) return msg(aviso, "Informe ao menos a energia (kcal).");
+    const flags = {}, vals = {};
+    for (const k of ["kcal", "cho", "ptn", "lip", "fib", ...EXTRAS.map(([x]) => x)]) { const t = String(d[k] ?? "").trim(); if (!t) { vals[k] = null; continue; } const { n, flag } = lerValor(t); vals[k] = n; if (flag) flags[k] = flag; }
+    const conteudo = { ...c, grupo: d.grupo, categoria: d.categoria, fonte: d.fonte, base: nv(d.base) || 100, ...vals, flags, medidas, medida: medidas[0]?.[0] || "", medidaG: medidas[0]?.[1] || null };
+    if (conteudo.kcal == null) return msg(aviso, "Informe a energia (kcal) com um número.");
     try { await enviando(f.querySelector("[type=submit]"), () => item ? api(`/prof/nutri/item/${item.id}`, { metodo: "PUT", dados: { titulo: d.titulo, conteudo } }) : api("/prof/biblioteca", { metodo: "POST", dados: { tipo: "alimento", titulo: d.titulo, conteudo } }));
       limparCache(); m.fechar(); toast("Alimento salvo."); depois(); } catch (err) { msg(aviso, err.message); }
   });
