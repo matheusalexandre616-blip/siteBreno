@@ -25,7 +25,7 @@ import { ADMIN_SETUP } from "./portal-seed.js";
 import { PROVISORIO } from "./portal-provisorio.js";
 import { emailAtivo, enviarEmail } from "./portal-email.js";
 import { analisarFotoDiario, fotoIaAdmin } from "./foto-ia.js";
-import { SCHEMA_EXAMES, examesApi, laudoDoProfissional } from "./exames-fluxo.js";
+import { SCHEMA_EXAMES, examesApi, laudoDoProfissional, proximoLembreteExames, lembretesExames } from "./exames-fluxo.js";
 import { nutriProfissional, nutriPaciente, fotoDiario, salvarFotoDiario, icalAgenda } from "./portal-nutri.js";
 import { migrarAgenda, conflito, livres, duracao, nomeServico, criarConsulta, mudarSituacao, historico, processarFila, canaisPadrao,
   icsConsulta, linkGoogle, assinaturaConvite, ABERTAS, SITUACOES } from "./agenda-motor.js";
@@ -177,7 +177,8 @@ export class PortalDB extends DurableObject {
   // --------------------------------------------------------------- fila de tarefas (alarme do Durable Object)
   async garantirAlarme() {
     const tarefa = this.um("SELECT MIN(run_at) t FROM jobs WHERE status='pendente'")?.t, rotina = proximaRotina(this, this.env);
-    const prox = Math.min(tarefa || Infinity, rotina ?? Infinity);
+    const lembrete = proximoLembreteExames(this);
+    const prox = Math.min(tarefa || Infinity, rotina ?? Infinity, lembrete ?? Infinity);
     if (!Number.isFinite(prox)) return;
     const atual = await this.ctx.storage.getAlarm();
     if (!atual || atual > prox) await this.ctx.storage.setAlarm(Math.max(prox, Date.now() + 500));
@@ -187,6 +188,8 @@ export class PortalDB extends DurableObject {
     catch (e) { console.error("fila_erro", e?.name, String(e?.message || "").slice(0, 120)); }
     try { await rotinas(this, this.env); }
     catch (e) { console.error("rotina_erro", e?.name, String(e?.message || "").slice(0, 120)); }
+    try { lembretesExames(this); }
+    catch (e) { console.error("lembrete_exames_erro", e?.name, String(e?.message || "").slice(0, 120)); }
     await this.garantirAlarme();
   }
 

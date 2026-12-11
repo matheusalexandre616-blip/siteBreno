@@ -780,12 +780,32 @@ function edExames(c, ctx) {
   const pedidos = ctx.itens.filter(i => i.tipo === "pedido_exames").sort((a, b) => String(b.data).localeCompare(String(a.data)));
   if (st.pedidoId === undefined && pedidos[0] && !ctx.item) { const ped = sessionStorage.getItem("corpus_pedido"); sessionStorage.removeItem("corpus_pedido"); st.pedidoId = pedidos.some(p => p.id === ped) ? ped : pedidos[0].id; }
   const pedSel = pedidos.length ? h("select", { "aria-label": "Pedido relacionado" }, h("option", { value: "" }, "Nenhum"), pedidos.map(p => h("option", { value: p.id, selected: st.pedidoId === p.id }, `${p.titulo} · ${dataBR(p.data)}`))) : null;
-  pedSel?.addEventListener("change", () => { st.pedidoId = pedSel.value || null; });
+  // laudos que o paciente enviou para o pedido escolhido: lidos aqui mesmo, sem baixar e subir de novo
+  const laudosPac = h("div", { class: "laudos-pac" });
+  let FLUXO = null;
+  async function pintarLaudosPac() {
+    if (!ctx.pid || !pedidos.length) return;
+    try { FLUXO ||= (await api(`/prof/exames/paciente/${encodeURIComponent(ctx.pid)}`)).pedidos; } catch { return; }
+    const p = FLUXO.find(x => x.id === st.pedidoId);
+    if (p?.fluxo?.coleta && !ctx.item && !st._coletaDoPedido) { st._coletaDoPedido = true; st.coleta = p.fluxo.coleta; coleta.value = p.fluxo.coleta; if (p.fluxo.laboratorio && !lab.value) { st.laboratorio = p.fluxo.laboratorio; lab.value = p.fluxo.laboratorio; } }
+    laudosPac.replaceChildren(p?.laudos?.length ? h("div", { class: "msg msg-info laudos-pac-l" }, ic("doc"), h("span", {}, h("b", {}, `O paciente enviou ${p.laudos.length} arquivo${p.laudos.length === 1 ? "" : "s"} para este pedido. `), "Leia aqui para preencher os resultados."),
+      p.laudos.map(l => h("button", { type: "button", class: "bt bt-pri bt-sm", onclick: async ev => {
+        const bt = ev.currentTarget; bt.disabled = true;
+        try {
+          const { url } = await api(`/documentos/${l.id}/link`, { metodo: "POST", dados: {} });
+          const r = await fetch(url, { credentials: "same-origin" }); if (!r.ok) throw new Error("Não foi possível abrir o laudo.");
+          const blob = await r.blob();
+          await lerLaudo(new File([blob], `laudo.${l.tipo || "pdf"}`, { type: blob.type }), { st, pid: null, aplicar: aplicarLaudo });
+        } catch (e) { toast(e.message, true); } finally { bt.disabled = false; }
+      } }, ic("olho"), `Ler laudo ${l.tipo ? l.tipo.toUpperCase() : ""} de ${dataBR(l.data.slice(0, 10))}`))) : "");
+  }
+  pedSel?.addEventListener("change", () => { st.pedidoId = pedSel.value || null; pintarLaudosPac(); });
+  pintarLaudosPac();
   return { el: h("div", {}, fs("Coleta", h("div", { class: pedSel ? "g3" : "g2" }, campo("Data da coleta", coleta), campo("Laboratório", lab), pedSel ? campo("Responde ao pedido", pedSel) : null)),
     h("section", { class: "card" }, h("div", { class: "filtros" }, btLaudo, arqLaudo, add, todos, h("button", { type: "button", class: "bt bt-ghost bt-sm", onclick: () => { st.itens.push({ exame: "", valor: "", unidade: "", min: "", max: "" }); pintar(); } }, ic("mais"), "Outro exame")),
-      avisoLaudo, h("div", { class: "tab-wrap" }, h("table", { class: "tabela ex-tab" }, h("thead", {}, h("tr", {}, ["Exame", "Resultado", "Unidade", "Ref. mín.", "Ref. máx.", "", ""].map(x => h("th", {}, x)))), corpo)),
+      laudosPac, avisoLaudo, h("div", { class: "tab-wrap" }, h("table", { class: "tabela ex-tab" }, h("thead", {}, h("tr", {}, ["Exame", "Resultado", "Unidade", "Ref. mín.", "Ref. máx.", "", ""].map(x => h("th", {}, x)))), corpo)),
       h("p", { class: "rot" }, "As referências sugeridas são valores usuais para adultos. Use sempre a referência do laudo do laboratório. \"Acima\" e \"Abaixo\" só comparam o resultado com a referência informada, como apoio: não são diagnóstico.")),
-    fs("Interpretação", obs)), coletar: () => structuredClone(st) };
+    fs("Interpretação", obs)), coletar: () => { const o = structuredClone(st); delete o._coletaDoPedido; return o; } };
 }
 
 // ---------- leitura do laudo (PDF ou foto), feita no próprio aparelho

@@ -36,10 +36,11 @@ function fluxo(db, item) {
   if (f) return { status: f.status, coleta: f.collect_date || "", laboratorio: f.lab || "", eventos: JSON.parse(f.events || "[]"), em: f.updated_at };
   return { status: "solicitado", coleta: "", laboratorio: "", eventos: [], em: item.updated_at };
 }
-function gravar(db, itemId, f, evento) {
-  const ev = [...(f.eventos || []), { ...evento, em: agora() }].slice(-60);
+function gravar(db, itemId, f, evento, quando = agora()) {
+  db._fila = true; // agenda o alarme dos lembretes
+  const ev = [...(f.eventos || []), { ...evento, em: quando }].slice(-60);
   db.run("INSERT INTO exam_flow(item_id,status,collect_date,lab,events,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(item_id) DO UPDATE SET status=excluded.status, collect_date=excluded.collect_date, lab=excluded.lab, events=excluded.events, updated_at=excluded.updated_at",
-    itemId, f.status, f.coleta || null, f.laboratorio || null, JSON.stringify(ev), agora());
+    itemId, f.status, f.coleta || null, f.laboratorio || null, JSON.stringify(ev), quando);
 }
 function laudos(db, itemId) {
   return db.q("SELECT d.id, d.title, d.mime, d.size, d.created_at FROM exam_uploads e JOIN documents d ON d.id=e.document_id WHERE e.item_id=? AND d.removed_at IS NULL ORDER BY d.created_at", itemId)
@@ -67,6 +68,7 @@ export function resultadosDoPedido(db, u, pedidoId) {
 }
 
 export async function examesApi(db, u, rota, met, b, request, falha) {
+  db._fila = true; // garante o alarme dos lembretes diários
   // ------------------------------------------------------------ paciente
   if (u.role === "patient") {
     const id = u.id;
@@ -148,4 +150,36 @@ export async function examesApi(db, u, rota, met, b, request, falha) {
     return { ok: true };
   }
   return undefined;
+}
+
+// ------------------------------------------------------------ lembretes (uma vez por dia, pelo alarme)
+// Avisos dentro do portal, sem mensagem externa: exame parado há dias, coleta que passou, laudo pendente.
+const DIA = 864e5;
+const ABERTOS = "('solicitado','agendado','coletado','laudo')";
+export function proximoLembreteExames(db) {
+  if (!db.um(`SELECT 1 FROM nutrition_items n LEFT JOIN exam_flow f ON f.item_id=n.id WHERE n.kind='pedido_exames' AND n.released=1 AND n.removed_at IS NULL AND COALESCE(f.status,'solicitado') IN ${ABERTOS}`)) return null;
+  return Number(db.cfg("exames_lembrete_ultima", 0)) + DIA;
+}
+export function lembretesExames(db, agoraMs = Date.now()) {
+  const prox = proximoLembreteExames(db);
+  if (prox == null || prox > agoraMs) return 0;
+  db.run("INSERT OR REPLACE INTO settings VALUES('exames_lembrete_ultima', ?)", JSON.stringify(agoraMs));
+  let n = 0;
+  const hojeS = new Date(agoraMs - 3 * 3600e3).toISOString().slice(0, 10);
+  for (const r of db.q(`SELECT n.* FROM nutrition_items n LEFT JOIN exam_flow f ON f.item_id=n.id WHERE n.kind='pedido_exames' AND n.released=1 AND n.removed_at IS NULL AND COALESCE(f.status,'solicitado') IN ${ABERTOS}`)) {
+    const f = fluxo(db, r);
+    const reais = f.eventos.filter(e => e.acao !== "lembrete"), ultLemb = f.eventos.filter(e => e.acao === "lembrete").pop();
+    if (ultLemb && agoraMs - Date.parse(ultLemb.em) < 5 * DIA) continue;
+    const desde = Date.parse(reais.length ? reais[reais.length - 1].em : r.updated_at), dias = (agoraMs - desde) / DIA;
+    let aviso = null;
+    if (f.status === "solicitado" && dias >= 7) aviso = [r.patient_id, "Seus exames estão esperando", `${r.title}: veja o preparo e marque a data da coleta em Meus exames.`, "Lembrete ao paciente: exames ainda não marcados"];
+    else if (f.status === "agendado" && f.coleta && f.coleta < hojeS) aviso = [r.patient_id, "Já fez a coleta?", `${r.title}: marque a coleta em Meus exames e envie o laudo quando ficar pronto.`, "Lembrete ao paciente: data da coleta passou"];
+    else if (f.status === "coletado" && dias >= 4) aviso = [r.patient_id, "Envie o laudo dos seus exames", `${r.title}: quando o laboratório liberar, envie o PDF ou uma foto em Meus exames.`, "Lembrete ao paciente: laudo ainda não enviado"];
+    else if (f.status === "laudo" && dias >= 3) aviso = [r.professional_id, "Laudo aguardando análise", `${db.nomePaciente(r.patient_id) || "Paciente"} · ${r.title}`, "Lembrete a você: laudo aguardando análise"];
+    if (!aviso) continue;
+    db.notificar(aviso[0], aviso[1], aviso[2], "exames");
+    gravar(db, r.id, f, { quem: "sistema", acao: "lembrete", texto: aviso[3] }, new Date(agoraMs).toISOString());
+    n++;
+  }
+  return n;
 }

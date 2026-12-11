@@ -124,7 +124,8 @@ export function cartaoProf(p, recarregar, { ficha = false } = {}) {
     h("div", { class: "exc-acoes" },
       !p.liberado ? h("button", { class: "bt bt-sec bt-sm", onclick: async ev => { try { await enviando(ev.currentTarget, () => api(`/prof/nutri/item/${p.id}/liberar`, { metodo: "POST", dados: { liberar: true } })); toast("Pedido liberado. O paciente já vê o preparo e as etapas."); recarregar(); } catch (e) { toast(e.message, true); } } }, ic("olho"), "Liberar ao paciente") : null,
       f.status !== "analise" && IDX[f.status] < IDX.resultados ? h("button", { class: "bt bt-sec bt-sm", onclick: mudar("analise", "Pedido em análise.") }, ic("relogio"), "Marcar em análise") : null,
-      IDX[f.status] < IDX.concluido ? h("button", { class: "bt bt-pri bt-sm", onclick: lancar }, ic("editar"), "Lançar resultados") : null,
+      IDX[f.status] < IDX.resultados ? h("button", { class: "bt bt-pri bt-sm", onclick: lancar }, ic("editar"), "Lançar resultados") : null,
+      f.status === "resultados" ? h("a", { class: "bt bt-pri bt-sm", href: `#pacientes/${p.pacienteId || p.paciente_id}/exames`, onclick: () => sessionStorage.setItem("corpus_ir_resumo", "1") }, ic("coracao"), "Montar resumo ao paciente") : null,
       IDX[f.status] >= IDX.resultados && f.status !== "concluido" ? h("button", { class: "bt bt-sec bt-sm", onclick: mudar("concluido", "Pedido concluído. O paciente foi avisado.") }, ic("ok"), "Concluir") : null,
       f.status === "concluido" ? h("button", { class: "bt bt-ghost bt-sm", onclick: mudar("analise", "Pedido reaberto.") }, "Reabrir") : null,
       h("a", { class: "bt bt-ghost bt-sm", href: `#pacientes/${p.pacienteId || p.paciente_id}/ferramenta/pedido_exames/${p.id}` }, ic("doc"), "Ver pedido")));
