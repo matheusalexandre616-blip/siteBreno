@@ -87,6 +87,7 @@ export async function abaNutricao(area, pac) {
     lista.replaceChildren(...(grupos.length ? grupos.map(([k, l]) => h("div", { class: "ferr-grupo" }, h("h4", { class: "rot" }, TIPOS[k].nome),
       k === "avaliacao" ? painelBio(l, { aoLaudo: ord => imprimir({ titulo: "Laudo de bioimpedância", paciente: pac.nome, profissional: PROF?.nome, registro: PROF?.registro, data: ord[ord.length - 1].data, corpo: laudoBio(ord) }) }) : null,
       k === "avaliacao" && l.length > 1 ? evolucaoAvaliacoes(l) : null,
+      k === "avaliacao" && l.filter(i => Object.values(i.conteudo?.fotos || {}).some(Boolean)).length > 1 ? h("button", { type: "button", class: "bt bt-sec bt-sm mb", onclick: () => compararFotos(l) }, ic("olho"), "Comparar fotos lado a lado") : null,
       k === "exames" ? h("a", { class: "bt bt-sec bt-sm mb", href: `#pacientes/${pac.id}/exames` }, ic("grafico"), "Abrir a tabela comparativa de exames") : null,
       k === "exames" && l.length > 1 ? evolucaoExames(l) : null,
       h("ul", { class: "lista" }, l.map(i => linhaItem(i, pac, d, pinta)))))
@@ -116,7 +117,7 @@ function resumoItem(i) {
   if (i.tipo === "pedido_exames") return `${(c.exames || []).length} exame(s)`;
   if (i.tipo === "exames") { const fora = (c.itens || []).filter(x => ["alto", "baixo"].includes(foraFaixa(x))).length; return `${(c.itens || []).length} resultado(s)${fora ? ` · ${fora} fora da faixa` : ""}`; }
   if (i.tipo === "metas") { const ck = Object.values(c.checkins || {}).reduce((t, d) => t + Object.values(d || {}).filter(Boolean).length, 0); return `${(c.itens || []).filter(x => x.texto).length} meta(s)${ck ? ` · ${ck} check-in(s) do paciente` : ""}`; }
-  if (i.tipo === "questionario") { const Q = QUESTIONARIOS[c.qid]; if (!c.respondidoEm) return `${Q?.nome || ""} · aguardando resposta`; const pt = Q?.pontuar ? pontuacao(c.qid, c.respostas || {}) : null; return `Respondido em ${dataBR(c.respondidoEm.slice(0, 10))}${pt ? ` · ${pt.total} pontos` : ""}`; }
+  if (i.tipo === "questionario") { const Q = QUESTIONARIOS[c.qid]; if (!c.respondidoEm) return `${Q?.nome || ""} · aguardando resposta`; const pt = Q?.pontuar ? pontuacao(c.qid, c.respostas || {}) : null; return `Respondido em ${dataBR(c.respondidoEm.slice(0, 10))}${pt ? pt.rotulo ? ` · ${Math.round(pt.total)} ${pt.unidade}` : Q.semGrupos ? ` · ${pt.faixa.split(":")[0]}` : ` · ${pt.total} pontos` : ""}`; }
   if (i.tipo === "anamnese" || i.tipo === "modelo_anamnese") { const l = (c.secoes || []).flatMap(x => x.perguntas || []); return `${l.filter(q => q.r).length} de ${l.length} respondidas`; }
   if (i.tipo === "gestante") return [c.semana != null && `${c.semana} semanas`, c.resultados?.situacao].filter(Boolean).join(" · ");
   if (i.tipo === "infantil") return [c.idadeTxt, c.classeImc].filter(Boolean).join(" · ");
@@ -167,6 +168,23 @@ function avisoLiberado(tipoVis, perfil) {
     h("p", { class: "nv-texto aviso-txt" }, texto),
     h("div", { class: "modal-acoes" }, h("button", { type: "button", class: "bt bt-lin", onclick: () => m.fechar() }, "Fechar"),
       z ? h("a", { class: "bt bt-pri", href: z, target: "_blank", rel: "noopener", onclick: () => m.fechar() }, ic("zap"), "Informar pelo WhatsApp") : h("span", { class: "rot" }, "Paciente sem celular cadastrado."))));
+}
+// comparador de fotos da avaliação: duas datas lado a lado, por posição (frente, lado, costas)
+function compararFotos(l) {
+  const com = [...l].filter(i => Object.values(i.conteudo?.fotos || {}).some(Boolean)).sort((a, b) => String(a.data).localeCompare(String(b.data)));
+  const selData = ini => h("select", {}, com.map((a, i) => h("option", { value: i, selected: i === ini }, dataBR(a.data))));
+  const esq = selData(0), dir = selData(com.length - 1);
+  let pose = FOTOS_AV.find(([k]) => com[com.length - 1].conteudo.fotos?.[k])?.[0] || FOTOS_AV[0][0];
+  const poses = h("div", { class: "seg mb", role: "group" }), palco = h("div", { class: "cmp-fotos" });
+  const quadro = async (sel, el) => { const a = com[Number(sel.value)], id = a.conteudo.fotos?.[pose];
+    el.replaceChildren(h("small", { class: "rot" }, dataBR(a.data)), id ? h("div", { class: "cmp-img" }, h("div", { class: "giro" })) : h("div", { class: "cmp-img vazio-f" }, h("span", {}, "Sem foto nesta posição")));
+    if (id) try { const u = await urlFoto(id); el.querySelector(".cmp-img").replaceChildren(h("img", { src: u, alt: `${FOTOS_AV.find(([k]) => k === pose)[1]} em ${dataBR(a.data)}` })); } catch { el.querySelector(".cmp-img").replaceChildren(h("span", {}, "Foto indisponível")); } };
+  const a1 = h("figure"), a2 = h("figure");
+  const pintar = () => { poses.replaceChildren(...FOTOS_AV.map(([k, r]) => h("button", { type: "button", "aria-pressed": String(k === pose), onclick: () => { pose = k; pintar(); } }, r)));
+    palco.replaceChildren(a1, a2); quadro(esq, a1); quadro(dir, a2); };
+  esq.addEventListener("change", pintar); dir.addEventListener("change", pintar);
+  modal("Comparar fotos", "Escolha as datas e a posição. As fotos ficam só na ficha.", h("div", {}, h("div", { class: "g2 mb" }, campo("Antes", esq), campo("Depois", dir)), poses, palco), { largo: true });
+  pintar();
 }
 function evolucaoAvaliacoes(l) {
   const pts = [...l].sort((a, b) => a.data.localeCompare(b.data)).map(i => ({ data: i.data, peso: nv(i.conteudo.medidas?.peso), imc: C.arred(i.conteudo.resultados?.imc, 1), gordura: C.arred(i.conteudo.resultados?.gordura, 1), massaMagra: C.arred(i.conteudo.resultados?.massaMagra, 1), cintura: nv(i.conteudo.medidas?.cintura),
@@ -1022,8 +1040,9 @@ function pontosAtencao(d) {
   const ex = ultima(it, "exames");
   for (const x of ex?.conteudo?.itens || []) { const s = foraFaixa(x); if (s === "alto" || s === "baixo") P.push(["at", `${x.exame} ${s === "alto" ? "acima" : "abaixo"} da referência (${numBR(x.valor)} ${x.unidade || ""}) em ${dataBR(ex.conteudo.coleta || ex.data)}.`, "exames"]); }
   for (const q of it.filter(i => i.tipo === "questionario" && i.conteudo?.respondidoEm)) {
-    const Q = QUESTIONARIOS[q.conteudo.qid]; if (!Q?.pontuar) continue;
+    const Q = QUESTIONARIOS[q.conteudo.qid]; if (!Q?.pontuar || Q.semGrupos) continue;
     const pt = pontuacao(q.conteudo.qid, q.conteudo.respostas || {}); const top = [...pt.porGrupo].sort((a, b) => b[1] - a[1])[0];
+    if (Q.mg) { if (pt.total > 400) P.push(["at", `${Q.nome}: cerca de ${Math.round(pt.total)} mg de cafeína por dia.`, "questionario"]); continue; }
     if (pt.total >= (Q.faixas?.[1]?.[0] ?? 20)) P.push(["at", `${Q.nome}: ${pt.total} pontos${top?.[1] ? `, maior em ${top[0].toLowerCase()}` : ""}.`, "questionario"]);
   }
   const gest = ultima(it, "gestante")?.conteudo?.resultados;

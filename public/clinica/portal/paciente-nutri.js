@@ -102,7 +102,7 @@ export function responder(item, depois) {
   const aviso = h("div");
   const f = h("form", { class: "quest" }, aviso, h("p", { class: "rot" }, Q.desc),
     Q.grupos.map((g, gi) => h("fieldset", { class: "quest-g" }, h("legend", {}, h("b", {}, g.titulo)),
-      g.itens.map((it, ii) => campo(it, h("select", { name: chave(gi, ii) }, h("option", { value: "" }, "Escolha"), Q.opcoes.map(([v, r]) => h("option", { value: String(v) }, r))))))),
+      g.itens.map((it, ii) => campo(it, h("select", { name: chave(gi, ii) }, h("option", { value: "" }, "Escolha"), (g.opcoes || Q.opcoes).map(([v, r]) => h("option", { value: String(v) }, r))))))),
     (Q.texto || []).map(([k, p]) => campo(p, h("textarea", { name: k, rows: 2, maxlength: 1000 }))),
     h("p", { class: "rot" }, "As respostas vão apenas para o profissional que liberou o questionário. Elas ajudam no atendimento e não são um diagnóstico."),
     h("div", { class: "modal-acoes" }, h("button", { class: "bt bt-pri", type: "submit" }, "Enviar respostas")));

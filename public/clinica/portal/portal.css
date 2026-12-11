@@ -1997,3 +1997,9 @@ body.exl-travado{overflow:hidden}
 @media (max-width:640px){.bio-corpo{grid-template-columns:1fr 1fr;grid-template-areas:"bd be" "tr tr" "pd pe"}}
 @media print{.bio-corpo{max-width:none}.bio-laudo .nv-kpis{grid-template-columns:repeat(4,1fr)}}
 @media (max-width:640px){.bio-painel .nv-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.bio-comp td,.bio-comp th{white-space:nowrap}}
+/* comparador de fotos */
+.cmp-fotos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cmp-fotos figure{margin:0;display:grid;gap:6px;text-align:center}
+.cmp-img{aspect-ratio:3/4;border-radius:14px;background:#F3F6FB;display:grid;place-items:center;overflow:hidden;border:1px solid #E3E9F3}
+.cmp-img img{width:100%;height:100%;object-fit:cover}
+.cmp-img span{font-size:13px;color:#7887A3;padding:10px}

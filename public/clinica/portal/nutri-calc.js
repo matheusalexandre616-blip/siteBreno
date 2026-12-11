@@ -38,6 +38,7 @@ export const PROTOCOLOS = {
   pollock3: { nome: "Pollock 3 dobras", dobras: { M: ["peitoral", "abdominal", "coxa"], F: ["tricipital", "suprailiaca", "coxa"] } },
   pollock7: { nome: "Pollock 7 dobras", dobras: { M: ["peitoral", "axilar", "tricipital", "subescapular", "abdominal", "suprailiaca", "coxa"], F: ["peitoral", "axilar", "tricipital", "subescapular", "abdominal", "suprailiaca", "coxa"] } },
   durnin: { nome: "Durnin & Womersley (4 dobras)", dobras: { M: ["bicipital", "tricipital", "subescapular", "suprailiaca"], F: ["bicipital", "tricipital", "subescapular", "suprailiaca"] } },
+  guedes: { nome: "Guedes (3 dobras)", dobras: { M: ["tricipital", "suprailiaca", "abdominal"], F: ["coxa", "suprailiaca", "subescapular"] } },
   faulkner: { nome: "Faulkner (4 dobras)", dobras: { M: ["tricipital", "subescapular", "suprailiaca", "abdominal"], F: ["tricipital", "subescapular", "suprailiaca", "abdominal"] } }
 };
 export const siri = d => d ? (4.95 / d - 4.5) * 100 : null;
@@ -51,6 +52,8 @@ export function percentualGordura(protocolo, sexo, idade, dobras) {
   const S = lista.reduce((a, b) => a + b, 0);
   let D = null;
   if (protocolo === "faulkner") return { gordura: 0.153 * S + 5.783, densidade: null, soma: S };
+  // Guedes (1985), população brasileira, densidade por log10 da soma de 3 dobras
+  if (protocolo === "guedes") { D = sexo === "M" ? 1.17136 - 0.06706 * Math.log10(S) : 1.16650 - 0.07063 * Math.log10(S); return { gordura: siri(D), densidade: D, soma: S }; }
   if (idade == null) return null;
   if (protocolo === "pollock3") D = sexo === "M" ? 1.10938 - 0.0008267 * S + 0.0000016 * S * S - 0.0002574 * idade : 1.0994921 - 0.0009929 * S + 0.0000023 * S * S - 0.0001392 * idade;
   if (protocolo === "pollock7") D = sexo === "M" ? 1.112 - 0.00043499 * S + 0.00000055 * S * S - 0.00028826 * idade : 1.097 - 0.00046971 * S + 0.00000056 * S * S - 0.00012828 * idade;
