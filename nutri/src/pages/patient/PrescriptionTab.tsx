@@ -12,7 +12,7 @@ import { MealCard } from './MealCard';
 import type { Macros, Patient } from '../../types';
 
 const METRICS: { key: keyof Macros; label: string; short: string; unit: string; color: string; bar: string }[] = [
-  { key: 'kcal', label: 'Energia', short: 'Kcal', unit: 'kcal', color: 'text-slate-900', bar: 'bg-brand' },
+  { key: 'kcal', label: 'Energia', short: 'Kcal', unit: 'kcal', color: 'text-slate-900', bar: 'bg-corpus-esc' },
   { key: 'protein', label: 'Proteína', short: 'Prot.', unit: 'g', color: 'text-prot', bar: 'bg-prot' },
   { key: 'carb', label: 'Carboidrato', short: 'Carb.', unit: 'g', color: 'text-carb', bar: 'bg-carb' },
   { key: 'fat', label: 'Gordura', short: 'Gord.', unit: 'g', color: 'text-fat', bar: 'bg-fat' },

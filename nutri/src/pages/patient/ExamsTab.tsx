@@ -81,7 +81,7 @@ function MarkerChart({ m, patient }: { m: MarkerDef; patient: Patient }) {
           <ReferenceArea y1={l.min ?? domain[0]} y2={l.max ?? domain[1]} fill="#F59E0B" fillOpacity={0.07} />
           <ReferenceArea y1={f.min ?? domain[0]} y2={f.max ?? domain[1]} fill="#10B981" fillOpacity={0.14} />
           <Tooltip contentStyle={{ borderRadius: 8, border: '1px solid #E2E8F0', fontSize: 12 }} formatter={(v) => [`${fmtV(Number(v), m.decimals)} ${m.unit}`, m.name]} />
-          <Line dataKey="value" stroke="#0D9488" strokeWidth={2.5} dot={{ r: 4 }} isAnimationActive={false} />
+          <Line dataKey="value" stroke="#1F5FD6" strokeWidth={2.5} dot={{ r: 4 }} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>
     </div>

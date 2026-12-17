@@ -15,7 +15,7 @@ const PROTOCOLS: SkinfoldProtocol[] = ['pollock3', 'pollock7', 'faulkner', 'petr
 const CIRCS = [
   ['cintura', 'Cintura'], ['quadril', 'Quadril'], ['braco', 'Braço'], ['coxa', 'Coxa'], ['panturrilha', 'Panturrilha'],
 ] as const;
-const CIRC_COLORS = ['#0D9488', '#8B5CF6', '#3B82F6', '#F59E0B', '#64748B'];
+const CIRC_COLORS = ['#1F5FD6', '#8B5CF6', '#3B82F6', '#F59E0B', '#64748B'];
 const tooltipStyle = { borderRadius: 8, border: '1px solid #E2E8F0', fontSize: 12 };
 const axis = { tick: { fontSize: 11, fill: '#64748B' }, axisLine: false, tickLine: false } as const;
 
@@ -227,7 +227,7 @@ export function AssessmentTab({ patient: p }: { patient: Patient }) {
                 <YAxis yAxisId="pct" orientation="right" {...axis} unit="%" width={40} domain={['auto', 'auto']} />
                 <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [n === '% Gordura' ? `${fmt1(Number(v))}%` : `${fmt1(Number(v))} kg`, n]} />
                 <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
-                <Line yAxisId="kg" name="Massa magra" dataKey="massaMagra" stroke="#0D9488" strokeWidth={2.5} dot={{ r: 3 }} isAnimationActive={false} />
+                <Line yAxisId="kg" name="Massa magra" dataKey="massaMagra" stroke="#1F5FD6" strokeWidth={2.5} dot={{ r: 3 }} isAnimationActive={false} />
                 <Line yAxisId="kg" name="Massa gorda" dataKey="massaGorda" stroke="#A78BFA" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
                 <Line yAxisId="pct" name="% Gordura" dataKey="gordura" stroke="#8B5CF6" strokeDasharray="5 4" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
               </LineChart>

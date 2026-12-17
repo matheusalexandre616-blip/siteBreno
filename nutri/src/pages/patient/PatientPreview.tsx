@@ -58,7 +58,7 @@ export function PatientPreview({ id }: { id: string }) {
           <a href={href.patient(p.id, 'prescricao')} className="btn-ghost -ml-2"><ArrowLeft className="h-4 w-4" /> Voltar à prescrição</a>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-1.5 text-xs text-slate-600">
-              <input type="checkbox" checked={showKcal} onChange={(e) => setShowKcal(e.target.checked)} className="accent-[#0D9488]" />
+              <input type="checkbox" checked={showKcal} onChange={(e) => setShowKcal(e.target.checked)} className="accent-[#1F5FD6]" />
               Mostrar calorias
             </label>
             <select value={days} onChange={(e) => setDays(Number(e.target.value))} className="input h-8 w-auto text-xs" aria-label="Período da lista de compras">

@@ -28,6 +28,7 @@ const ITENS_BASE = [
   { id: "mensagens", rotulo: "Mensagens WhatsApp", curto: "Mensagens", icone: "zap" },
   { id: "artes", rotulo: "Artes para redes", curto: "Artes", icone: "coracao" },
   { titulo: "Nutrição clínica", nutri: true },
+  { id: "nutrios", rotulo: "NutriOS · Consultório", curto: "NutriOS", icone: "estetoscopio", href: "/nutri/", novo: "Novo", nutri: true },
   { id: "exames", rotulo: "Central de exames", curto: "Exames", icone: "auditoria", nutri: true },
   { id: "calculadoras", rotulo: "Calculadoras", icone: "balanca", nutri: true },
   { id: "alimentos", rotulo: "Tabelas de alimentos", curto: "Alimentos", icone: "lupa", nutri: true },
@@ -80,6 +81,7 @@ async function escolherPacienteChat() {
 
 async function abrir(id, el, args) {
   sujo = false; salvarEditorAtual = null; NUTRI.sujo = false; NUTRI.salvar = null;
+  if (id === "nutrios") { location.href = "/nutri/"; return; }
   if (id === "pacientes" && args[0] && args[1] === "ferramenta" && args[2]) return editorFerramenta(el, args[0], args[2], args[3] || "novo");
   if (id === "pacientes" && args[0]) return ficha(el, args[0], args[1]);
   if (id === "atendimentos" && args[0]) return editor(el, args[0]);
