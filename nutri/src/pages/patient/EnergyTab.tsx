@@ -99,7 +99,7 @@ export function EnergyTab({ patient: p }: { patient: Patient }) {
           </div>
           <div className="mt-4 flex items-center gap-3">
             <input type="range" min={1} max={2.4} step={0.025} value={e.activityFactor}
-              onChange={(ev) => set({ activityFactor: Number(ev.target.value) })} className="flex-1 accent-[#0D9488]" aria-label="Fator de atividade" />
+              onChange={(ev) => set({ activityFactor: Number(ev.target.value) })} className="flex-1 accent-[#1F5FD6]" aria-label="Fator de atividade" />
             <NumberField label="FA" value={e.activityFactor} step={0.025} onChange={(v) => v && v >= 1 && v <= 2.5 && set({ activityFactor: v })} className="w-24" />
           </div>
         </Card>

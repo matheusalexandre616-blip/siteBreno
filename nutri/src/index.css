@@ -4,7 +4,8 @@
 
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
-  body { @apply bg-slate-50 text-slate-900 antialiased; font-feature-settings: 'cv11', 'ss01'; }
+  body { @apply bg-corpus-fundo text-slate-900 antialiased; font-feature-settings: 'cv11', 'ss01'; }
+  h1, h2, h3 { @apply font-display tracking-tight; }
   :focus-visible { @apply outline-none ring-2 ring-brand/40 ring-offset-1; }
   input[type='number']::-webkit-inner-spin-button { opacity: .4; }
 }
@@ -12,13 +13,14 @@
 @layer components {
   .num { font-variant-numeric: tabular-nums; }
   .card { @apply rounded-xl border border-slate-200 bg-white shadow-card; }
-  .input { @apply h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-brand focus:ring-2 focus:ring-brand/15 focus:outline-none; }
-  .btn { @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3.5 text-sm font-medium transition disabled:opacity-50; }
-  .btn-primary { @apply btn bg-brand text-white hover:bg-brand-hover; }
+  .input { @apply h-9 w-full rounded-[10px] border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-brand focus:ring-2 focus:ring-brand/15 focus:outline-none; }
+  .btn { @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-[11px] px-3.5 text-sm font-semibold transition active:scale-[.98] disabled:opacity-50; }
+  .btn-primary { @apply btn bg-gradient-to-b from-teal-500 to-teal-600 text-white shadow-[0_8px_20px_-10px_rgba(31,95,214,.85)] hover:from-teal-600 hover:to-teal-600; }
   .btn-ghost { @apply btn text-slate-600 hover:bg-slate-100 hover:text-slate-900; }
   .btn-outline { @apply btn border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50; }
   .icon-btn { @apply inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30 disabled:hover:bg-transparent; }
   .label { @apply text-[11px] font-semibold uppercase tracking-wider text-slate-500; }
+  .tag-bege { @apply text-[10.5px] font-bold uppercase tracking-[.14em] text-corpus-bege; }
 }
 
 /* Impressão / PDF: só o documento do paciente */

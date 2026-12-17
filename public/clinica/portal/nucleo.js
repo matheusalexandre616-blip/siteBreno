@@ -217,7 +217,7 @@ export function montarShell({ ambiente, portal, eu, itens, celular, tag, aoNaveg
   const nav = h("nav", { class: "nav", "aria-label": "Menu principal" });
   for (const it of itens) {
     if (it.titulo) { nav.append(h("div", { class: "nav-t" }, it.titulo)); continue; }
-    nav.append(h("a", { href: "#" + it.id, dados: { sec: it.id } }, ic(it.icone), h("span", {}, it.rotulo), h("span", { class: "cont", hidden: true })));
+    nav.append(h("a", { href: it.href || "#" + it.id, dados: { sec: it.id } }, ic(it.icone), h("span", {}, it.rotulo), it.novo ? h("span", { class: "etq sem-ponto nav-novo" }, it.novo) : null, h("span", { class: "cont", hidden: true })));
   }
   const lado = h("aside", { class: "lado" },
     h("a", { class: "marca", href: "#inicio" }, h("img", { src: ambiente === "pac" ? "/clinica/img/logo-corpus.svg" : "/clinica/img/logo-corpus-branca.svg", alt: "Clínica Corpus" })),
@@ -236,7 +236,7 @@ export function montarShell({ ambiente, portal, eu, itens, celular, tag, aoNaveg
     const folha = h("div", { class: "folha-mais", role: "dialog", "aria-modal": "true", "aria-label": "Todas as seções", onmousedown: e => { if (e.target === folha) fechar(); } },
       h("div", { class: "folha-c" }, h("div", { class: "folha-puxa", "aria-hidden": "true" }),
         h("div", { class: "folha-eu" }, euAvatar(), h("div", {}, h("b", {}, p ? p.nome : eu.nome), h("small", {}, tag))),
-        h("div", { class: "folha-grade" }, itens.filter(x => x.id).map(it => h("a", { href: "#" + it.id, dados: { sec: it.id }, onclick: fechar, "aria-current": it.id === atual ? "page" : "false" }, ic(it.icone), h("span", {}, it.rotulo)))),
+        h("div", { class: "folha-grade" }, itens.filter(x => x.id).map(it => h("a", { href: it.href || "#" + it.id, dados: { sec: it.id }, onclick: fechar, "aria-current": it.id === atual ? "page" : "false" }, ic(it.icone), h("span", {}, it.rotulo)))),
         h("button", { class: "bt bt-lin bt-bloco", onclick: () => sair(portal) }, ic("sair"), "Sair da conta")));
     document.body.append(folha); btMais.setAttribute("aria-expanded", "true"); document.addEventListener("keydown", tecla);
     folha.querySelector("a")?.focus();

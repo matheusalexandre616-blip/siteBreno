@@ -109,13 +109,14 @@ export function Dashboard() {
               return (
                 <li key={a.id} className="flex flex-wrap items-center gap-3 py-3 sm:flex-nowrap">
                   <div className="num w-12 shrink-0 text-sm font-semibold text-slate-900">{a.time}</div>
-                  <a href={href.patient(p.id, 'resumo')} className="flex min-w-0 flex-1 items-center gap-3">
+                  <a href={href.patient(p.id, 'resumo')} className="flex min-w-0 flex-1 basis-[calc(100%-4.5rem)] items-center gap-3 sm:basis-auto">
                     <Avatar name={p.name} photo={p.photo} size={34} />
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium text-slate-900 hover:text-brand">{p.name}</span>
                       <span className="block truncate text-xs text-slate-500">{a.kind} · {p.goal}</span>
                     </span>
                   </a>
+                  <div className="ml-[3.75rem] flex flex-wrap items-center gap-2 sm:ml-0 sm:flex-nowrap">
                   <Badge tone={st.tone}>{st.label}</Badge>
                   {a.status === 'concluido' ? (
                     <a href={href.patient(p.id, 'resumo')} className="btn-ghost h-8 text-xs">Ver prontuário</a>
@@ -134,6 +135,7 @@ export function Dashboard() {
                       </button>
                     </div>
                   )}
+                  </div>
                 </li>
               );
             })}
@@ -173,14 +175,14 @@ export function Dashboard() {
               <AreaChart data={adherenceSeries} margin={{ top: 5, right: 8, left: -18, bottom: 0 }}>
                 <defs>
                   <linearGradient id="adh" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#0D9488" stopOpacity={0.25} />
-                    <stop offset="100%" stopColor="#0D9488" stopOpacity={0} />
+                    <stop offset="0%" stopColor="#1F5FD6" stopOpacity={0.25} />
+                    <stop offset="100%" stopColor="#1F5FD6" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <XAxis dataKey="week" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
                 <YAxis domain={[50, 100]} tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} unit="%" />
                 <Tooltip formatter={(v) => [`${v}%`, 'Adesão']} contentStyle={{ borderRadius: 8, border: '1px solid #E2E8F0', fontSize: 12 }} />
-                <Area type="monotone" dataKey="pct" stroke="#0D9488" strokeWidth={2} fill="url(#adh)" />
+                <Area type="monotone" dataKey="pct" stroke="#1F5FD6" strokeWidth={2} fill="url(#adh)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>

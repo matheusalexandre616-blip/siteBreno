@@ -91,7 +91,7 @@ export function SummaryTab({ patient: p }: { patient: Patient }) {
                   <YAxis yAxisId="f" orientation="right" domain={['dataMin - 2', 'dataMax + 2']} {...axis} unit="%" width={40} />
                   <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [n === 'Peso' ? `${fmt1(Number(v))} kg` : `${fmt1(Number(v))}%`, n]} />
                   <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
-                  <Line yAxisId="w" name="Peso" dataKey="peso" stroke="#0D9488" strokeWidth={2.5} dot={{ r: 3 }} />
+                  <Line yAxisId="w" name="Peso" dataKey="peso" stroke="#1F5FD6" strokeWidth={2.5} dot={{ r: 3 }} />
                   <Line yAxisId="f" name="% Gordura" dataKey="gordura" stroke="#8B5CF6" strokeWidth={2} dot={{ r: 3 }} strokeDasharray="5 4" />
                 </LineChart>
               ) : (
@@ -101,7 +101,7 @@ export function SummaryTab({ patient: p }: { patient: Patient }) {
                   <YAxis {...axis} unit=" kg" width={60} />
                   <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [`${fmt1(Number(v))} kg`, n]} />
                   <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
-                  <Bar name="Massa magra" dataKey="massaMagra" stackId="c" fill="#0D9488" radius={[0, 0, 0, 0]} />
+                  <Bar name="Massa magra" dataKey="massaMagra" stackId="c" fill="#1F5FD6" radius={[0, 0, 0, 0]} />
                   <Bar name="Massa gorda" dataKey="massaGorda" stackId="c" fill="#C4B5FD" radius={[4, 4, 0, 0]} />
                 </BarChart>
               )}
@@ -119,7 +119,7 @@ export function SummaryTab({ patient: p }: { patient: Patient }) {
                   <XAxis dataKey="label" {...axis} />
                   <YAxis domain={[0, 100]} {...axis} unit="%" />
                   <Tooltip contentStyle={tooltipStyle} formatter={(v) => [`${v}%`, 'Adesão']} />
-                  <Bar dataKey="pct" fill="#0D9488" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                  <Bar dataKey="pct" fill="#1F5FD6" radius={[4, 4, 0, 0]} maxBarSize={28} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

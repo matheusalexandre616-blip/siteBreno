@@ -2009,3 +2009,6 @@ body.exl-travado{overflow:hidden}
 .app-res-k small{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#6B7A90;font-weight:700}
 .app-res-k b{font:800 20px Montserrat,system-ui,sans-serif;color:var(--esc)}
 .app-res-k span{font-size:12.5px;color:#4A5A7A}
+
+/* atalho do NutriOS no menu do profissional */
+.nav a .nav-novo{margin-left:auto;font-size:10.5px;padding:2px 8px;background:var(--bege);color:var(--esc)}
