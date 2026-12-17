@@ -97,6 +97,7 @@ export interface Assessment {
 
 export interface Supplement {
   id: string;
+  kind: 'suplemento' | 'manipulado';
   substance: string;
   dose: number;
   unit: string;

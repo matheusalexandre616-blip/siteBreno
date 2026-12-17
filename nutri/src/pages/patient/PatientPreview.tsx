@@ -175,7 +175,7 @@ export function PatientPreview({ id }: { id: string }) {
                 <tbody className="divide-y divide-slate-100">
                   {p.supplements.map((s) => (
                     <tr key={s.id} className="align-top [&>td]:px-4 [&>td]:py-2.5">
-                      <td><div className="font-medium text-slate-900">{s.substance}</div>{s.notes && <div className="text-xs text-slate-500">{s.notes}</div>}</td>
+                      <td><div className="font-medium text-slate-900">{s.substance}{s.kind === 'manipulado' && <span className="ml-1.5 rounded bg-violet-50 px-1 text-[10px] font-semibold text-violet-700">manipulado</span>}</div>{s.notes && <div className="text-xs text-slate-500">{s.notes}</div>}</td>
                       <td className="num whitespace-nowrap">{fmtQty(s.dose)} {s.unit}</td>
                       <td className="text-slate-700">{s.schedule}<div className="text-xs text-slate-500 sm:hidden">{s.duration}</div></td>
                       <td className="hidden text-slate-700 sm:table-cell">{s.duration}</td>

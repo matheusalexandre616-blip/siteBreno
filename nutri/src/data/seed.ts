@@ -1,12 +1,13 @@
 import type {
-  ActivityEvent, Anamnesis, Appointment, AppState, Assessment, EnergySettings, Meal, MealItem, Patient,
+  ActivityEvent, Anamnesis, Appointment, AppState, Assessment, EnergySettings, ExamResult, Meal, MealItem, Patient, Sex, SkinfoldProtocol,
 } from '../types';
-import { addDays, todayISO, uid } from '../lib/format';
+import { addDays, ageFrom, todayISO, uid } from '../lib/format';
+import { protocolSites, solveSum, type SkinfoldSite } from '../lib/anthropometry';
 
 // Dados de demonstração. As datas são relativas ao dia em que o app é aberto
 // pela primeira vez, para a agenda de "hoje" e os alertas fazerem sentido.
 
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 
 const item = (foodId: string, quantity: number, unit = 'g', substitutes: string[] = []): MealItem => ({
   id: uid(), foodId, quantity, unit, substitutes,
@@ -24,6 +25,28 @@ function series(today: string, weights: number[], fats: number[], height: number
     bodyFatPct: fats[i],
     ...extra(i),
   }));
+}
+
+// Peso relativo de cada dobra na soma (para gerar valores plausíveis por local)
+const SITE_WEIGHT: Record<SkinfoldSite, number> = {
+  triceps: 1.1, subescapular: 1.2, peitoral: 0.8, axilarMedia: 1, suprailiaca: 1.2, abdominal: 1.6, coxa: 1.4, panturrilha: 0.8, biceps: 0.5,
+};
+
+/** Gera dobras cutâneas coerentes com o % de gordura de cada avaliação. */
+function withFolds(list: Assessment[], protocol: SkinfoldProtocol, sex: Sex, birth: string): Assessment[] {
+  const sites = protocolSites(protocol, sex);
+  const totalW = sites.reduce((a, x) => a + SITE_WEIGHT[x], 0);
+  return list.map((a) => {
+    const age = ageFrom(birth, new Date(a.date + 'T12:00:00'));
+    const sum = solveSum(protocol, sex, age, a.bodyFatPct);
+    const skinfolds: Partial<Record<string, number>> = {};
+    sites.forEach((x) => { skinfolds[x] = Math.round(((sum * SITE_WEIGHT[x]) / totalW) * 10) / 10; });
+    return { ...a, protocol, skinfolds };
+  });
+}
+
+function exams(date: string, values: Record<string, number>): ExamResult[] {
+  return Object.entries(values).map(([markerId, value]) => ({ id: uid(), date, markerId, value }));
 }
 
 function adherence(today: string, values: number[]) {
@@ -55,10 +78,10 @@ export function buildSeed(): AppState {
     createdAt: addDays(t, -150),
     lastCheckin: addDays(t, -1),
     adherence: adherence(t, [72, 78, 81, 76, 84, 88, 85, 90]),
-    assessments: series(t, [84.6, 82.9, 81.1, 79.6, 78.4], [36.1, 35.0, 34.1, 33.2, 32.5], 165, (i) => ({
-      protocol: 'pollock7',
-      circumferences: { cintura: [92, 90, 88.5, 86.5, 85][i], quadril: [112, 111, 109.5, 108, 107][i], braco: [33, 32.5, 32, 31.5, 31][i] },
-    })),
+    assessments: withFolds(series(t, [84.6, 82.9, 81.1, 79.6, 78.4], [36.1, 35.0, 34.1, 33.2, 32.5], 165, (i) => ({
+      circumferences: { cintura: [92, 90, 88.5, 86.5, 85][i], quadril: [112, 111, 109.5, 108, 107][i], braco: [33, 32.5, 32, 31.5, 31][i], coxa: [62, 61.5, 60.5, 60, 59.2][i], panturrilha: [39, 38.8, 38.5, 38.2, 38][i] },
+      bioimpedance: i === 4 ? { visceralFat: 8, waterPct: 47.5, measuredBmr: 1468, metabolicAge: 39 } : undefined,
+    })), 'pollock7', 'F', '1992-05-14'),
     energy: {
       formula: 'mifflin', activityFactor: 1.375, goal: 'deficit', adjustMode: 'kcal', adjustValue: 500,
       macroPct: { protein: 35, carb: 40, fat: 25 },
@@ -106,10 +129,14 @@ export function buildSeed(): AppState {
       ],
     },
     supplements: [
-      { id: uid(), substance: 'Vitamina D3', dose: 2000, unit: 'UI', schedule: '1x ao dia, no almoço', duration: '90 dias', notes: 'Tomar junto da refeição com gordura.' },
-      { id: uid(), substance: 'Ômega-3 (EPA+DHA)', dose: 1, unit: 'g', schedule: '1 cápsula no jantar', duration: 'Contínuo', notes: '' },
+      { id: uid(), kind: 'suplemento', substance: 'Vitamina D3', dose: 2000, unit: 'UI', schedule: '1x ao dia, no almoço', duration: '90 dias', notes: 'Tomar junto da refeição com gordura.' },
+      { id: uid(), kind: 'suplemento', substance: 'Ômega-3 (EPA+DHA)', dose: 1, unit: 'g', schedule: '1 cápsula no jantar', duration: 'Contínuo', notes: '' },
+      { id: uid(), kind: 'manipulado', substance: 'Magnésio dimalato 300 mg + Glicina 3 g', dose: 1, unit: 'sachê', schedule: '30 min antes de dormir', duration: '60 dias', notes: 'Fórmula para qualidade do sono. Diluir em 100 ml de água.' },
     ],
-    exams: [],
+    exams: [
+      ...exams(addDays(t, -95), { vitd: 18, b12: 310, ferritina: 22, hb: 12.4, glicose: 98, hba1c: 5.6, insulina: 14.2, tsh: 4.1, t4l: 1.0, ldl: 138, hdl: 48, tg: 160, pcr: 3.4 }),
+      ...exams(addDays(t, -6), { vitd: 29, b12: 420, ferritina: 35, hb: 13.4, glicose: 86, hba1c: 5.2, insulina: 9.8, tsh: 3.2, t4l: 1.2, ldl: 134, hdl: 52, tg: 98, pcr: 2.1 }),
+    ],
     anamnesis: {
       ...emptyAnamnesis,
       clinical: 'Hipotireoidismo subclínico em acompanhamento. Sem cirurgias.',
@@ -119,6 +146,7 @@ export function buildSeed(): AppState {
       bowel: 'Evacua 1x ao dia, sem esforço.',
       eatingHabits: 'Belisca à tarde; maior fome à noite.',
       medications: 'Levotiroxina 25 mcg em jejum.',
+      recall24h: '07h: café com pão de forma e margarina\n10h: bolacha de água e sal\n13h: arroz, feijão, bife acebolado, salada\n16h: café com açúcar e biscoito\n20h30: sanduíche natural\n22h: chocolate (2 quadrados)',
     },
   };
 
@@ -135,10 +163,10 @@ export function buildSeed(): AppState {
     createdAt: addDays(t, -140),
     lastCheckin: addDays(t, -2),
     adherence: adherence(t, [88, 92, 90, 85, 93, 95, 91, 94]),
-    assessments: series(t, [72.0, 73.1, 74.4, 75.3, 76.2], [13.2, 13.6, 14.0, 14.4, 14.8], 180, (i) => ({
-      protocol: 'pollock3',
-      circumferences: { cintura: [78, 78.5, 79, 79.5, 80][i], braco: [34, 34.8, 35.5, 36.2, 36.8][i], coxa: [55, 56, 56.8, 57.5, 58.3][i] },
-    })),
+    assessments: withFolds(series(t, [72.0, 73.1, 74.4, 75.3, 76.2], [13.2, 13.6, 14.0, 14.4, 14.8], 180, (i) => ({
+      circumferences: { cintura: [78, 78.5, 79, 79.5, 80][i], quadril: [94, 94.5, 95, 95.6, 96][i], braco: [34, 34.8, 35.5, 36.2, 36.8][i], coxa: [55, 56, 56.8, 57.5, 58.3][i], panturrilha: [37, 37.3, 37.6, 38, 38.2][i] },
+      bioimpedance: i === 4 ? { visceralFat: 4, waterPct: 61.2, measuredBmr: 1795, metabolicAge: 22 } : undefined,
+    })), 'pollock3', 'M', '1999-03-02'),
     energy: {
       formula: 'katch', activityFactor: 1.725, goal: 'superavit', adjustMode: 'kcal', adjustValue: 350,
       macroPct: { protein: 25, carb: 50, fat: 25 },
@@ -189,10 +217,13 @@ export function buildSeed(): AppState {
       ],
     },
     supplements: [
-      { id: uid(), substance: 'Creatina monoidratada', dose: 5, unit: 'g', schedule: '1x ao dia, qualquer horário', duration: 'Contínuo', notes: 'Diluir em água ou no shake.' },
-      { id: uid(), substance: 'Cafeína anidra', dose: 200, unit: 'mg', schedule: '30 min antes do treino', duration: 'Dias de treino', notes: 'Evitar após as 18h.' },
+      { id: uid(), kind: 'suplemento', substance: 'Creatina monoidratada', dose: 5, unit: 'g', schedule: '1x ao dia, qualquer horário', duration: 'Contínuo', notes: 'Diluir em água ou no shake.' },
+      { id: uid(), kind: 'suplemento', substance: 'Cafeína anidra', dose: 200, unit: 'mg', schedule: '30 min antes do treino', duration: 'Dias de treino', notes: 'Evitar após as 18h.' },
     ],
-    exams: [],
+    exams: [
+      ...exams(addDays(t, -120), { vitd: 27, b12: 480, ferritina: 140, hb: 15.0, glicose: 88, hba1c: 5.1, insulina: 6.0, tsh: 1.9, t4l: 1.25, ldl: 104, hdl: 50, tg: 82, pcr: 0.9 }),
+      ...exams(addDays(t, -12), { vitd: 41, b12: 560, ferritina: 162, hb: 15.4, glicose: 85, hba1c: 5.0, insulina: 5.1, tsh: 1.6, t4l: 1.31, ldl: 92, hdl: 55, tg: 70, pcr: 0.6 }),
+    ],
     anamnesis: {
       ...emptyAnamnesis,
       clinical: 'Sem doenças diagnosticadas.',

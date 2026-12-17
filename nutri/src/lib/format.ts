@@ -75,3 +75,6 @@ export function measureWithQty(qty: number, label: string) {
   if (last > 0 && PLURAL_ADJ.has(words[last])) words[last] = pluralWord(words[last]);
   return `${fmtQty(qty)} ${words.join(' ')}${paren ? ` (${paren}` : ''}`;
 }
+
+/** Fator de atividade com até 3 casas (ex.: 1,375). */
+export const fmtFA = (n: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 }).format(n);
