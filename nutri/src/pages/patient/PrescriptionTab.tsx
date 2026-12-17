@@ -4,7 +4,7 @@ import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
 import { Badge, Card, EmptyState, SectionTitle, cx } from '../../components/ui';
 import { useStore, usePlanActions } from '../../store/store';
 import { href } from '../../store/router';
-import { fmt0, fmt1, fmtQty } from '../../lib/format';
+import { fmt0, fmt1, fmtQty, fmtFA } from '../../lib/format';
 import { FORMULA_LABEL, computeEnergy, waterGoalMl } from '../../lib/energy';
 import { conflicts, mealMacros, planMacros } from '../../lib/nutrition';
 import { ALLERGEN_LABEL } from '../../data/foods';
@@ -245,9 +245,9 @@ export function PrescriptionTab({ patient: p }: { patient: Patient }) {
             <div className="flex items-start gap-3">
               <Flame className="mt-0.5 h-4 w-4 text-carb" />
               <div>
-                <div className="font-medium text-slate-900">Meta de {fmt0(energy.vet)} kcal</div>
+                <a href={href.patient(p.id, 'energia')} className="font-medium text-slate-900 hover:text-brand">Meta de {fmt0(energy.vet)} kcal ›</a>
                 <div className="text-xs text-slate-500">
-                  {FORMULA_LABEL[p.energy.formula]} · TMB {fmt0(energy.bmr)} · FA {fmtQty(p.energy.activityFactor)} · {energy.adjustKcal === 0 ? 'manutenção' : `${energy.adjustKcal > 0 ? '+' : ''}${fmt0(energy.adjustKcal)} kcal`}
+                  {FORMULA_LABEL[p.energy.formula]} · TMB {fmt0(energy.bmr)} · FA {fmtFA(p.energy.activityFactor)} · {energy.adjustKcal === 0 ? 'manutenção' : `${energy.adjustKcal > 0 ? '+' : ''}${fmt0(energy.adjustKcal)} kcal`}
                 </div>
               </div>
             </div>

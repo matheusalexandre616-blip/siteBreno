@@ -37,7 +37,7 @@ export function PatientShell({ id, tab }: { id: string; tab: string }) {
             const to = t.component ? href.patient(patient.id, t.key) : href.preview(patient.id);
             return (
               <a key={t.key} href={to}
-                className={cx('relative flex h-11 shrink-0 items-center gap-2 px-3 text-sm font-medium transition',
+                className={cx('relative flex h-11 shrink-0 items-center gap-1.5 px-2.5 text-sm font-medium transition',
                   active ? 'text-brand-hover' : 'text-slate-500 hover:text-slate-900')}>
                 <t.icon className="h-4 w-4" />
                 {t.label}

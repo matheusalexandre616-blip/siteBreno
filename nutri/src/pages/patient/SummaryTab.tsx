@@ -4,7 +4,7 @@ import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContai
 import { Card, SectionTitle, cx } from '../../components/ui';
 import { useStore } from '../../store/store';
 import { href } from '../../store/router';
-import { fmt0, fmt1, fmtDate, fmtQty } from '../../lib/format';
+import { fmt0, fmt1, fmtDate, fmtQty, fmtFA } from '../../lib/format';
 import { FORMULA_LABEL, computeEnergy } from '../../lib/energy';
 import { planMacros } from '../../lib/nutrition';
 import type { Patient } from '../../types';
@@ -131,7 +131,7 @@ export function SummaryTab({ patient: p }: { patient: Patient }) {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
-          <SectionTitle title="Necessidade energética" hint={`${FORMULA_LABEL[p.energy.formula]} · FA ${fmtQty(p.energy.activityFactor)}`}
+          <SectionTitle title="Necessidade energética" hint={`${FORMULA_LABEL[p.energy.formula]} · FA ${fmtFA(p.energy.activityFactor)}`}
             action={<Flame className="h-4 w-4 text-carb" />} />
           <dl className="num grid grid-cols-3 gap-4 text-sm">
             <div><dt className="label">TMB</dt><dd className="mt-0.5 text-lg font-semibold">{fmt0(energy.bmr)} <span className="text-xs font-normal text-slate-500">kcal</span></dd></div>
@@ -140,7 +140,8 @@ export function SummaryTab({ patient: p }: { patient: Patient }) {
           </dl>
           <p className="mt-3 text-sm text-slate-600">
             Prescrito hoje: <strong className="num">{fmt0(prescribed.kcal)} kcal</strong> em {p.plan.meals.length} refeições.{' '}
-            <a href={href.patient(p.id, 'prescricao')} className="font-medium text-brand hover:underline">Abrir prescrição</a>
+            <a href={href.patient(p.id, 'prescricao')} className="font-medium text-brand hover:underline">Abrir prescrição</a>{' · '}
+            <a href={href.patient(p.id, 'energia')} className="font-medium text-brand hover:underline">Ajustar cálculo</a>
           </p>
         </Card>
         <Card className="p-5">

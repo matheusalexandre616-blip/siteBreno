@@ -13,11 +13,34 @@ function load(): AppState {
     if (raw) {
       const parsed = JSON.parse(raw) as AppState;
       if (parsed.version === STATE_VERSION && Array.isArray(parsed.patients)) return parsed;
+      if (parsed.version === 1 && Array.isArray(parsed.patients)) return migrateV1(parsed);
     }
   } catch {
     // dado corrompido: recomeça com a demonstração
   }
   return buildSeed();
+}
+
+/** v1 -> v2: suplementos ganham tipo; pacientes de demonstração recebem dobras, bioimpedância e exames. */
+function migrateV1(old: AppState): AppState {
+  const seed = buildSeed();
+  const seedById = new Map(seed.patients.map((p) => [p.id, p]));
+  return {
+    ...old,
+    version: STATE_VERSION,
+    patients: old.patients.map((p) => {
+      const demo = seedById.get(p.id);
+      const supplements = p.supplements.map((s) => ({ ...s, kind: s.kind ?? 'suplemento' }));
+      if (!demo) return { ...p, supplements };
+      return {
+        ...p,
+        supplements: demo.supplements.length > supplements.length ? demo.supplements : supplements,
+        assessments: p.assessments.some((a) => a.skinfolds) ? p.assessments : demo.assessments,
+        exams: p.exams.length ? p.exams : demo.exams,
+        anamnesis: { ...demo.anamnesis, ...Object.fromEntries(Object.entries(p.anamnesis).filter(([, v]) => v)) },
+      };
+    }),
+  };
 }
 
 type Updater<T> = (prev: T) => T;
