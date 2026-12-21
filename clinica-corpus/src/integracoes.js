@@ -18,7 +18,7 @@
 import { CLINICA } from "../../public/clinica/js/clinica.js";
 import { instante } from "../../public/clinica/js/slots.js";
 import { conversaRecebida, registrarSaida, assistenteResponder, conversasApi } from "./assistente.js";
-import { ABERTAS, SITUACOES, nomeServico, mudarSituacao, historico, enfileirar, logIntegracao, canaisPadrao, toMin, fromMin } from "./agenda-motor.js";
+import { ABERTAS, SITUACOES, nomeServico, mudarSituacao, historico, enfileirar, logIntegracao, canaisPadrao, ehOnline, toMin, fromMin } from "./agenda-motor.js";
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const agora = () => new Date().toISOString();
@@ -136,7 +136,7 @@ function corpoEvento(db, a) {
     id: idEvento(a),
     summary: `${nomeServico(db, a.service)} · ${primeiroNome(db, a)}`,
     description: `Consulta da Clínica Corpus (${SITUACOES[a.status]}). Detalhes no Corpus Connect. A agenda oficial é a do sistema da clínica.`,
-    location: endereco,
+    location: ehOnline(db, a) ? "Online" : endereco,
     start: { dateTime: `${a.date}T${a.time}:00`, timeZone: CLINICA.tz },
     end: { dateTime: `${a.date}T${fim}:00`, timeZone: CLINICA.tz },
     status: a.status === "confirmada" ? "confirmed" : "tentative",
@@ -274,7 +274,13 @@ export const AUTOMACOES = {
   cancelamento: { nome: "Aviso de cancelamento", quando: "Ao cancelar", vars: ["nome", "servico", "data", "hora"], botoes: false,
     sugestao: "Olá, {{1}}. Sua consulta de {{2}} de {{3}} às {{4}} foi cancelada. Para marcar um novo horário, responda esta mensagem." },
   pos_consulta: { nome: "Mensagem pós-consulta", quando: "Depois do atendimento (só com autorização própria)", vars: ["nome", "profissional"], botoes: false,
-    sugestao: "Olá, {{1}}! Obrigado pela visita à Clínica Corpus. Se surgir alguma dúvida sobre as orientações de {{2}}, fale com a gente por aqui." }
+    sugestao: "Olá, {{1}}! Obrigado pela visita à Clínica Corpus. Se surgir alguma dúvida sobre as orientações de {{2}}, fale com a gente por aqui." },
+  cuidado_retorno: { nome: "Lembrete de retorno", quando: "Sem retorno marcado depois do prazo definido pelo profissional", vars: ["nome", "profissional"], botoes: false,
+    sugestao: "Olá, {{1}}! Está na hora do seu retorno com {{2}} na Clínica Corpus. Para marcar, responda esta mensagem. Se não quiser receber lembretes, responda SAIR." },
+  cuidado_agua: { nome: "Lembrete de água", quando: "Água abaixo da meta no dia anterior (quando o profissional liga)", vars: ["nome", "profissional"], botoes: false,
+    sugestao: "Olá, {{1}}! Lembrete de {{2}}: registre a água de hoje no seu diário da Clínica Corpus. Se não quiser receber lembretes, responda SAIR." },
+  cuidado_metas: { nome: "Lembrete de metas", quando: "3 dias sem marcar metas (quando o profissional liga)", vars: ["nome", "profissional"], botoes: false,
+    sugestao: "Olá, {{1}}! Como estão as metas combinadas com {{2}}? Marque o que já fez na sua área da Clínica Corpus. Se não quiser receber lembretes, responda SAIR." }
 };
 export function waCfg(db) {
   const salvo = db.cfg("whatsapp_cfg", {}), out = {};
@@ -314,7 +320,7 @@ export function contatoWhatsApp(db, a, modelo) {
 
 function parametros(db, a, modelo, nome) {
   const p = db.prof(a.professional_id);
-  const valores = { nome, servico: nomeServico(db, a.service), profissional: p?.nome || "", data: dBR(a.date), hora: a.time, endereco };
+  const valores = { nome, servico: nomeServico(db, a.service), profissional: p?.nome || "", data: dBR(a.date), hora: a.time, endereco: ehOnline(db, a) ? "online, pela sua área do paciente" : endereco };
   return AUTOMACOES[modelo].vars.map(v => ({ type: "text", text: String(valores[v] || "-").slice(0, 200) }));
 }
 
@@ -357,6 +363,30 @@ export async function waEnviarModelo(db, env, a, modelo, job) {
   }
   // com botões Confirmar/Remarcar, a consulta passa a aguardar a resposta do paciente
   if (cfg.botoes && a.status === "agendada") { try { mudarSituacao(db, null, a, "aguardando_confirmacao"); } catch {} }
+  return { enviado: "WhatsApp" };
+}
+
+// lembrete de cuidado (retorno, água, metas): não pertence a uma consulta. Exige autorização no portal.
+export async function waEnviarCuidado(db, env, job) {
+  const { modelo, profissional } = JSON.parse(job.payload || "{}"), cfg = modelo && AUTOMACOES[modelo] ? waCfg(db)[modelo] : null;
+  if (!cfg) return { ignorado: "automação desconhecida" };
+  if (!cfg.ativo) return { ignorado: "automação desligada nas configurações" };
+  if (!waAtivo(env)) return { ignorado: "WhatsApp Business não configurado" };
+  if (!cfg.template) return { ignorado: "modelo aprovado pela Meta ainda não cadastrado" };
+  // o paciente pode ter silenciado, ou o profissional desligado, depois que a tarefa entrou na fila
+  const campo = { cuidado_retorno: "visit", cuidado_agua: "water", cuidado_metas: "goals" }[modelo];
+  if (!db.um(`SELECT 1 FROM care_reminders WHERE patient_id=? AND professional_id=? AND muted=0 AND ${campo}=1`, job.ref_id, profissional)) return { ignorado: "lembrete desligado" };
+  const c = contatoWhatsApp(db, { patient_id: job.ref_id }, modelo);
+  if (!c.telefone) return { ignorado: c.motivo };
+  const ja = db.um("SELECT * FROM wa_messages WHERE job_id=?", job.id);
+  if (ja && ja.status !== "falhou" && ja.status !== "enviando") return { enviado: "WhatsApp" };
+  const id = ja?.id || uid(), t = agora(), p = db.prof(profissional);
+  if (!ja) db.run("INSERT INTO wa_messages(id,direction,job_id,user_id,phone,kind,template,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)", id, "out", job.id, job.ref_id, c.telefone, modelo, cfg.template, "enviando", t, t);
+  try {
+    const wamid = await waPost(env, { to: c.telefone, type: "template", template: { name: cfg.template, language: { code: cfg.idioma || "pt_BR" },
+      components: [{ type: "body", parameters: [c.nome, p?.nome || "sua equipe"].map(text => ({ type: "text", text })) }] } });
+    db.run("UPDATE wa_messages SET status='enviada', wamid=?, error=NULL, updated_at=? WHERE id=?", wamid, agora(), id);
+  } catch (e) { db.run("UPDATE wa_messages SET status='falhou', error=?, updated_at=? WHERE id=?", String(e.message).slice(0, 300), agora(), id); throw e; }
   return { enviado: "WhatsApp" };
 }
 
@@ -489,6 +519,7 @@ export function canais(env) {
     ...base,
     mensagem: (db, a, modelo, job) => waEnviarModelo(db, env, a, modelo, job),
     texto: (db, job) => waEnviarTexto(db, env, job),
+    cuidado: (db, job) => waEnviarCuidado(db, env, job),
     agendaExterna: (db, a) => googleSincronizar(db, env, a),
     assistente: (db, job) => assistenteResponder(db, env, job)
   };

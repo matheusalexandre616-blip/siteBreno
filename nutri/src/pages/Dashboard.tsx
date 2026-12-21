@@ -7,6 +7,7 @@ import { PageHeader } from '../components/Layout';
 import { Avatar, Badge, Card, SectionTitle, cx, type Tone } from '../components/ui';
 import { useStore } from '../store/store';
 import { href, navigate } from '../store/router';
+import { MARKER_INDEX, examStatus } from '../lib/exams';
 import { daysBetween, fmtDate, relativeTime, todayISO } from '../lib/format';
 import type { ActivityEvent, AppointmentStatus } from '../types';
 
@@ -68,6 +69,16 @@ export function Dashboard() {
       .slice(-8)
       .map(([week, vals]) => ({ week: fmtDate(week), pct: Math.round(vals.reduce((x, y) => x + y, 0) / vals.length) }));
   }, [state.patients]);
+
+  // último resultado de cada marcador fora da faixa do laboratório, com o valor anterior
+  const examAlerts = useMemo(() => state.patients.flatMap((p) => {
+    const out = [...MARKER_INDEX.values()].flatMap((m) => {
+      const [last, prev] = p.exams.filter((e) => e.markerId === m.id).sort((a, b) => b.date.localeCompare(a.date));
+      return last && examStatus(m, p.sex, last.value) === 'critico' ? [{ m, last, prev }] : [];
+    });
+    return out.length ? [{ p, out }] : [];
+  }).sort((a, b) => b.out.length - a.out.length), [state.patients]);
+  const num = (v: number) => v.toLocaleString('pt-BR');
 
   const setStatus = (id: string, status: AppointmentStatus) =>
     setState((s) => ({ ...s, appointments: s.appointments.map((a) => (a.id === id ? { ...a, status } : a)) }));
@@ -201,6 +212,28 @@ export function Dashboard() {
                     {p.name}
                   </a>
                   <Badge tone="red" icon={<Activity className="h-3 w-3" />}>{days} dias</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card className="p-5 lg:col-span-3">
+          <SectionTitle title="Exames fora da faixa" hint="Último resultado de cada marcador, pela referência usual de laboratório. Não é diagnóstico." />
+          {examAlerts.length === 0 ? (
+            <p className="text-sm text-slate-500">Nenhum exame registrado está fora da faixa.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {examAlerts.map(({ p, out }) => (
+                <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                  <a href={href.patient(p.id, 'exames')} className="flex min-w-[12rem] items-center gap-3 text-sm font-medium text-slate-900 hover:text-brand">
+                    <Avatar name={p.name} photo={p.photo} size={30} /> {p.name}
+                  </a>
+                  <div className="flex flex-1 flex-wrap gap-2">
+                    {out.map(({ m, last, prev }) => (
+                      <Badge key={m.id} tone="red">{m.name}: {num(last.value)} {m.unit}{prev ? ` (antes ${num(prev.value)})` : ''}</Badge>
+                    ))}
+                  </div>
                 </li>
               ))}
             </ul>

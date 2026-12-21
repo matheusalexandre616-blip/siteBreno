@@ -260,7 +260,7 @@ export function imprimir({ titulo, paciente, profissional, registro, data, corpo
 }
 
 // ---------- diário alimentar (item usado nas duas áreas)
-export function itemDiario(x, { prof = false, aoComentar, remover, analisar } = {}) {
+export function itemDiario(x, { prof = false, aoComentar, aoConferir, remover, analisar } = {}) {
   const kcal = (x.itens || []).reduce((t, i) => t + (Number(i.kcal) || 0), 0);
   const fotoUrl = `/clinica/api/portal/${prof ? "prof" : "paciente"}/diario/${x.id}/foto`;
   return h("li", { class: "item branco diario-it" },
@@ -272,9 +272,11 @@ export function itemDiario(x, { prof = false, aoComentar, remover, analisar } = 
       h("span", { class: "meta" }, x.itens?.some(i => i.kcal != null) ? h("span", {}, `${numBR(Math.round(kcal))} kcal`) : null, x.agua ? h("span", {}, `Água: ${x.agua} ml`) : null, x.passos != null ? h("span", {}, `Passos: ${numBR(x.passos)}`) : null, x.sensacao ? h("span", {}, `Como se sentiu: ${x.sensacao}`) : null),
       x.planoRef ? h("span", { class: "etq etq-verde sem-ponto" }, "Refeição do plano concluída") : null,
       x.adesao ? h("span", { class: "etq sem-ponto " + ({ total: "etq-verde", parcial: "etq-amar", fora: "etq-alerta" })[x.adesao] }, ({ total: "Seguiu o plano 100%", parcial: "Seguiu em parte", fora: "Fora do plano" })[x.adesao]) : null,
+      x.conferido ? h("div", { class: "adendo nx-conferido" }, h("small", {}, `Porções conferidas por ${x.conferido.por || "profissional"}`), h("div", {}, x.conferido.itens.map(i => `${i.nome} (${numBR(i.g)} g)`).join(" · "), x.conferido.itens.some(i => i.kcal != null) ? ` · ${Math.round(x.conferido.itens.reduce((t, i) => t + (Number(i.kcal) || 0), 0))} kcal` : "")) : null,
       x.comentario ? h("div", { class: "adendo" }, h("small", {}, `Retorno de ${x.comentadoPor || "profissional"}`), h("div", {}, x.comentario)) : null),
     h("div", { class: "dir" },
       prof ? h("button", { class: "bt bt-lin bt-xs", onclick: aoComentar }, ic("chat"), x.comentario ? "Editar retorno" : "Comentar") : null,
+      aoConferir ? h("button", { class: "bt bt-lin bt-xs", onclick: aoConferir }, ic("ok"), x.conferido ? "Editar conferência" : "Conferir porções") : null,
       analisar ? h("button", { class: "bt bt-lin bt-xs", onclick: analisar }, ic("camera"), "Identificar pela foto") : null,
       remover ? h("button", { class: "bt bt-ghost bt-xs", "aria-label": "Apagar registro", onclick: remover }, ic("x")) : null));
 }

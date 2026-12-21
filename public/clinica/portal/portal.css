@@ -2012,3 +2012,95 @@ body.exl-travado{overflow:hidden}
 
 /* atalho do NutriOS no menu do profissional */
 .nav a .nav-novo{margin-left:auto;font-size:10.5px;padding:2px 8px;background:var(--bege);color:var(--esc)}
+
+/* ---------- IA de apoio, interações, painel clínico, lembretes e evolução ---------- */
+.nx-inter{margin:14px 0}
+.nx-inter .rot{margin-top:10px}
+.nx-alertas{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.nx-alertas li{display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border-radius:12px;background:var(--amar-cl);color:var(--amar);font-size:14px;line-height:1.45}
+.nx-alertas li.alta{background:var(--alerta-cl);color:var(--alerta)}
+.nx-alertas li>div{display:grid;gap:2px;min-width:0}
+.nx-alertas li span{color:var(--tx)}
+.nx-inter .msg{margin-top:10px}
+.nx-conf{margin-bottom:16px;display:grid;gap:8px}
+.nx-espera{display:grid;place-items:center;gap:14px;padding:48px 16px;text-align:center;color:var(--tx2)}
+.nx-checks{display:flex;flex-wrap:wrap;gap:4px 18px}
+.nx-checks .check{margin:4px 0}
+.nx-just{color:var(--tx2);font-size:14px;line-height:1.5;margin:0 0 14px}
+ul.nx-just{padding-left:18px}
+.nx-ref{border:1px solid var(--borda);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.nx-ref h4{font-size:15px;margin-bottom:6px}
+.nx-ref h4 small{font-weight:500;color:var(--tx3)}
+.nx-ref ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.nx-ref li{display:flex;justify-content:space-between;gap:12px;font-size:14px}
+.nx-ref li small{color:var(--tx2);text-align:right;flex:none;max-width:50%}
+.nx-campo{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--borda);border-radius:14px;padding:12px 14px;margin-bottom:10px;cursor:pointer}
+.nx-campo>input{width:20px;height:20px;accent-color:var(--azul);flex:none;margin-top:1px}
+.nx-campo p{white-space:pre-wrap;font-size:14px;color:var(--tx2);margin-top:3px}
+.nx-campo small{color:var(--amar);font-size:12.5px}
+.nx-gravando{background:var(--alerta-cl);color:var(--alerta);border-color:transparent}
+.nx-n{display:inline-block;margin-left:6px;min-width:20px;padding:0 6px;border-radius:10px;background:var(--azul-cl2);color:var(--esc);font-size:12px;line-height:20px}
+.nx-lista{display:grid;gap:14px}
+.nx-ex{list-style:none;margin:0;padding:0}
+.nx-ex li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(150px,auto);gap:6px 18px;align-items:center;padding:10px 0;border-top:1px solid var(--borda)}
+.nx-ex li:first-child{border-top:0;padding-top:0}
+.nx-ex small{display:block;color:var(--tx2);font-size:12.5px}
+.nx-val{text-align:right;white-space:nowrap}
+.nx-val b{font:700 18px Montserrat,system-ui,sans-serif;color:var(--amar)}
+.nx-val.fora b{color:var(--alerta)}
+.nx-sent{text-align:right;display:grid;gap:3px;justify-items:end}
+.nx-ad .dir{flex-wrap:wrap;justify-content:flex-end}
+.nx-ind td small{display:block;color:var(--tx3);font-size:12px}
+.nx-ind .nx-pac{color:var(--azul);font-weight:700}
+.nx-barras{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.nx-barras li{display:grid;grid-template-columns:minmax(110px,1fr) 2fr 130px;gap:12px;align-items:center;font-size:14px}
+.nx-barras div{height:10px;border-radius:6px;background:var(--azul-cl);overflow:hidden}
+.nx-barras i{display:block;height:100%;border-radius:6px;background:var(--azul)}
+.nx-barras small{color:var(--tx2)}
+.nx-lemb .check{margin-bottom:8px}
+.nx-prazo{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--tx2);margin:0 0 12px 30px}
+.nx-lemb .rot{margin-top:8px}
+.nx-lista>.rot,.nx-lemb .rot,.nx-inter .rot{font-weight:400}
+.diario-dia:first-of-type,.diario-dia{margin-top:16px}
+.nx-porcoes{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px}
+.nx-porcoes li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:14px}
+.nx-porcoes small{display:block;color:var(--tx3);font-size:12px}
+.nx-porcoes input{width:78px;padding:8px 10px;border-radius:10px;border:1px solid var(--borda2);text-align:right}
+.nx-foto{max-height:300px;object-fit:contain;background:var(--fundo)}
+.nx-total{font-weight:600;font-size:14px;margin:12px 0}
+.nx-conferido{border-left-color:var(--verde)}
+.nx-previa{border:1px solid var(--borda);border-radius:14px;padding:14px;max-height:380px;overflow:auto;margin-bottom:14px}
+.nx-comp{width:100%}
+.nx-comp .nx-gr th{background:var(--azul-cl);color:var(--esc);text-align:left}
+.nx-pares{display:grid;gap:12px}
+.nx-pares .cmp-fotos{max-width:380px}
+@media (max-width:640px){
+  .nx-ex li{grid-template-columns:minmax(0,1fr) auto}
+  .nx-sent{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-start;gap:8px}
+  .nx-barras li{grid-template-columns:1fr auto}.nx-barras div{grid-column:1/-1;grid-row:2}
+  .nx-ad{flex-wrap:wrap}.nx-ad .corpo{flex:1 1 100%}.nx-ad .dir{margin-left:0;justify-content:flex-start}
+}
+@media print{.nx-comp tr,.nx-pares>div{page-break-inside:avoid}.nx-comp .nx-gr{page-break-after:avoid}.folha-impressao .nx-evol .nv-hist{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ---------- sala de teleconsulta ---------- */
+.sv{position:fixed;inset:0;z-index:85;background:var(--esc3);color:#fff;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}
+.sv header{display:flex;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 18px 12px}
+.sv-tempo{color:var(--azul3);font-variant-numeric:tabular-nums;font-size:14px}
+.sv-palco{position:relative;overflow:hidden;background:#030B1E}
+.sv-remoto{width:100%;height:100%;object-fit:contain;display:block}
+.sv-local{position:absolute;right:16px;bottom:16px;width:min(26vw,220px);aspect-ratio:4/3;object-fit:cover;border-radius:14px;background:var(--esc2);border:2px solid rgba(255,255,255,.3);transform:scaleX(-1)}
+.sv-est{position:absolute;inset:auto 16px 50% 16px;text-align:center;font-size:16px;font-weight:600;text-shadow:0 1px 6px rgba(0,0,0,.7);transform:translateY(50%)}
+.sv-aviso:not(:empty){padding:10px 16px 0}.sv-aviso .msg{margin:0}
+.sv footer{display:flex;justify-content:center;align-items:center;gap:14px;padding:14px 16px calc(14px + env(safe-area-inset-bottom))}
+.sv-bt{width:52px;height:52px;border-radius:50%;border:0;display:grid;place-items:center;background:rgba(255,255,255,.16);color:#fff;cursor:pointer;flex:none}
+.sv-bt.off{background:#fff;color:var(--alerta)}
+.sv-bt.sair{background:var(--alerta)}
+.sv-bt:focus-visible{outline-color:var(--azul3)}
+.cx-painel~.modal{z-index:130}
+.sv.mini{z-index:70;inset:auto 16px 16px auto;width:320px;height:300px;border-radius:18px;overflow:hidden;box-shadow:var(--sombra-g)}
+.sv.mini header{padding:8px 14px;font-size:14px}
+.sv.mini .sv-bt{width:40px;height:40px}.sv.mini footer{padding:8px;gap:10px}
+@media (max-width:640px){.sv-local{width:32vw;aspect-ratio:3/4}.sv.mini{width:210px;height:270px;bottom:calc(76px + env(safe-area-inset-bottom))}.sv.mini .sv-bt{width:34px;height:34px}}
+.sv.mini .sv-local{width:30%;right:8px;bottom:8px;border-radius:8px}
+.app-prox.com-video{flex-wrap:wrap}.app-prox.com-video .app-prox-tx{flex:1 1 60%}.app-prox.com-video .bt{flex:1}
+.nx-evol .grafico{height:auto;display:block}

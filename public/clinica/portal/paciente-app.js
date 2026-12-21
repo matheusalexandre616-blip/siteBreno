@@ -2,6 +2,7 @@
 // Tudo vem do que os profissionais liberaram (plano, metas, avaliações, exames, materiais) e do que o próprio
 // paciente registra (diário, água, check das refeições, lista de compras). Nada é inventado: sem dado liberado,
 // a tela mostra o estado vazio e explica o que vai aparecer.
+import { entradaTele } from "/clinica/portal/teleconsulta.js";
 import { api, h, ic, dataBR, dataExtenso, numBR, hoje, somaDias, toast, msg, enviando, modal, confirmar, campo, vazio, grafico, etqStatus, primeiro } from "/clinica/portal/nucleo.js";
 import { REFEICOES, totaisPlano, foraFaixa } from "/clinica/portal/nutri-ver.js";
 import * as C from "/clinica/portal/nutri-calc.js";
@@ -82,9 +83,10 @@ export async function telaHoje(el, ctx) {
       meta ? null : h("p", { class: "rot" }, "Sem meta de água definida. Ela aparece aqui quando o profissional combinar com você.")));
 
   // ---- próxima consulta e pré-consulta
-  const proxEl = prox ? h("section", { class: "card app-prox" },
+  const proxEl = prox ? h("section", { class: "card app-prox" + (prox.tele && !prox.tele.encerrada ? " com-video" : "") },
     h("div", { class: "app-prox-d" }, h("small", {}, new Date(prox.data + "T12:00:00").toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")), h("b", {}, prox.data.slice(8))),
     h("div", { class: "app-prox-tx" }, h("b", {}, `${prox.servico} · ${prox.hora}`), h("span", { class: "meta" }, `${prox.profissional} · ${prox.data === hoje() ? "hoje" : dataExtenso(prox.data)}`)),
+    entradaTele(prox, "bt-sm"),
     prox.preConsulta ? h("span", { class: "etq etq-verde sem-ponto" }, "Pré-consulta enviada")
       : h("button", { type: "button", class: "bt bt-pri bt-sm", onclick: () => preConsultaFluxo(prox, recarregar) }, ic("clipboard"), "Pré-consulta")) : null;
 

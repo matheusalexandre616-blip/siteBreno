@@ -9,6 +9,7 @@ import {
   criarConsulta, remarcar, mudarSituacao, icsConsulta, linkGoogle, linkConvite, reprocessar, rotuloTarefa
 } from "./agenda-motor.js";
 import { instante } from "../../public/clinica/js/slots.js";
+import { telePub } from "./teleconsulta.js";
 import { preConsultaPub, preConsultaFeita } from "./pre-consulta.js";
 
 const dataOk = d => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d + "T12:00:00Z"));
@@ -46,7 +47,7 @@ export async function agendaApi(db, u, rota, met, b, url, origem, falha) {
       paciente_id: a.patient_id, convidado: !a.patient_id, telefone: tel || "", email: a.patient_id ? "" : (a.guest_email || ""), profissional_id: a.professional_id, profissional: p?.nome || "",
       especialidade: p?.especialidade || "", disciplina: DISC[p?.disciplina] || "", notas: a.notes || "", versao: a.version, motivoCancelamento: a.cancel_reason || "",
       remarcadaDe: a.rescheduled_from || "", pacienteFoto: a.patient_id ? db.temFoto(a.patient_id) : null,
-      atendimento: admin ? null : db.um("SELECT id, status FROM encounters WHERE appointment_id=?", a.id), preConsultaFeita: preConsultaFeita(db, a.id) };
+      atendimento: admin ? null : db.um("SELECT id, status FROM encounters WHERE appointment_id=?", a.id), preConsultaFeita: preConsultaFeita(db, a.id), tele: telePub(db, a) };
   };
   const profPub = p => ({ id: p.id, nome: p.nome, especialidade: p.especialidade, disciplina: DISC[p.disciplina] || "", foto: p.foto, status: p.status,
     servicos: p.servicos.filter(s => db.um("SELECT active FROM services WHERE id=?", s)?.active).map(s => ({ id: s, nome: nomeServico(db, s), min: duracao(db, s), intervalo: intervalo(db, s) })) });

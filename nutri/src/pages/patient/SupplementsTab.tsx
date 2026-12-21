@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { FlaskConical, Info, Pill, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { FlaskConical, Info, Pill, Plus, ShieldAlert, ShieldCheck, Sparkles, Trash2, X } from 'lucide-react';
 import { Card, EmptyState, SectionTitle, cx } from '../../components/ui';
 import { NumberField } from '../../components/NumberField';
 import { useStore } from '../../store/store';
-import { uid } from '../../lib/format';
+import { ageFrom, uid } from '../../lib/format';
+import { analisar } from '../../../../public/clinica/portal/interacoes.js';
 import { latestAssessment } from '../../lib/energy';
 import type { Patient, Supplement } from '../../types';
 
@@ -62,6 +63,38 @@ const PROTOCOLS: Protocol[] = [
 
 const UNITS = ['mg', 'g', 'mcg', 'UI', 'ml', 'cápsula', 'sachê', 'gotas', 'scoop'];
 const blank: Draft = { kind: 'suplemento', substance: '', dose: 0, unit: 'mg', schedule: '', duration: '', notes: '' };
+
+// mesma checagem usada na prescrição do portal: lembra de conferir, não bloqueia nem substitui a bula
+function InteractionCheck({ patient: p }: { patient: Patient }) {
+  const alerts = analisar({
+    itens: p.supplements.map((s) => ({ nome: s.substance, dose: s.dose ? `${s.dose} ${s.unit}` : '', posologia: s.schedule })),
+    medicamentos: p.anamnesis.medications,
+    alergias: p.allergies.join(', '),
+    condicoes: p.anamnesis.clinical,
+    idade: ageFrom(p.birthDate),
+  });
+  return (
+    <Card className="p-5">
+      <SectionTitle title="Checagem de interações" hint="Compara com medicamentos, alergias e histórico da anamnese e com o limite diário de adultos (DRI)." />
+      {alerts.length === 0 ? (
+        <p className="flex items-center gap-2 text-sm text-slate-600"><ShieldCheck className="h-4 w-4 text-brand" /> Nenhum alerta na lista do sistema para estes itens.</p>
+      ) : (
+        <ul className="space-y-2" aria-live="polite">
+          {alerts.map((a) => (
+            <li key={a.titulo + a.texto} className={cx('flex gap-2.5 rounded-xl px-3.5 py-2.5 text-sm', a.nivel === 'alta' ? 'bg-red-50' : 'bg-amber-50')}>
+              <ShieldAlert className={cx('mt-0.5 h-4 w-4 shrink-0', a.nivel === 'alta' ? 'text-red-600' : 'text-amber-600')} />
+              <div><p className="font-semibold text-slate-900">{a.titulo}</p><p className="text-slate-600">{a.texto}</p></div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!p.anamnesis.medications.trim() && (
+        <p className="mt-3 text-xs font-medium text-amber-700">Preencha os medicamentos em uso na Anamnese: a checagem depende disso.</p>
+      )}
+      <p className="mt-3 text-xs text-slate-500">Lista curta de interações conhecidas. Não substitui a consulta à bula e à literatura: a decisão é do profissional.</p>
+    </Card>
+  );
+}
 
 export function SupplementsTab({ patient: p }: { patient: Patient }) {
   const { updatePatient } = useStore();
@@ -154,6 +187,8 @@ export function SupplementsTab({ patient: p }: { patient: Patient }) {
           </Card>
         );
       })}
+
+      {p.supplements.some((s) => s.substance.trim()) && <InteractionCheck patient={p} />}
 
       <p className="flex items-start gap-1.5 text-xs text-slate-500">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Protocolos são pontos de partida com doses usuais. A prescrição de suplementos e manipulados segue a Resolução CFN 656/2020 e é responsabilidade do nutricionista.
