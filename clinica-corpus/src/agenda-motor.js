@@ -24,7 +24,7 @@ export const SITUACOES = {
   agendada: "Agendada", aguardando_confirmacao: "Aguardando confirmação", confirmada: "Confirmada", chegou: "Paciente chegou",
   em_atendimento: "Em atendimento", realizada: "Realizada", reagendamento_solicitado: "Reagendamento", cancelada: "Cancelada", falta: "Falta"
 };
-export const CANAIS = { site: "Site", paciente: "Portal do paciente", profissional: "Profissional", admin: "Recepção", whatsapp: "WhatsApp", assistente: "Corpus Assistente" };
+export const CANAIS = { site: "Site", paciente: "Portal do paciente", profissional: "Profissional", admin: "Recepção", whatsapp: "WhatsApp", assistente: "Corpus Assistente", cuidado: "Lembrete de cuidado" };
 // a realizar (ainda podem ser confirmadas, remarcadas ou canceladas)
 export const ABERTAS = ["agendada", "aguardando_confirmacao", "confirmada", "reagendamento_solicitado"];
 export const TRANSICOES = {
@@ -252,13 +252,15 @@ export function recuperarPresas(db) {
 // ---------------------------------------------------------------- convite: arquivo ICS e link do Google Agenda
 const icsEsc = t => String(t || "").replace(/[\\;,]/g, m => "\\" + m).replace(/\r?\n/g, "\\n");
 const utc = (d, h, min = 0) => new Date(instante(d, h).getTime() + min * 60e3).toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+// teleconsulta: o endereço da clínica não entra nos avisos nem no convite
+export const ehOnline = (db, a) => Boolean(db.um("SELECT 1 FROM tele_rooms WHERE appointment_id=?", a.id));
 const local = `${CLINICA.nome}, ${CLINICA.endereco.replace(" · ", ", ")}, ${CLINICA.cidade.replace(" · ", " - ")}`;
 export function icsConsulta(db, a) {
   const p = db.prof(a.professional_id), s = nomeServico(db, a.service);
   const linhas = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Clinica Corpus//Corpus Intelligence//PT", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
     "BEGIN:VEVENT", `UID:${a.id}@clinicacorpus`, `SEQUENCE:${a.version || 1}`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
     `DTSTART:${utc(a.date, a.time)}`, `DTEND:${utc(a.date, a.time, a.duration_min)}`,
-    `SUMMARY:${icsEsc(`${s} · ${CLINICA.nome}`)}`, `LOCATION:${icsEsc(local)}`,
+    `SUMMARY:${icsEsc(`${s} · ${CLINICA.nome}`)}`, `LOCATION:${icsEsc(ehOnline(db, a) ? "Online, pela Área do Paciente" : local)}`,
     `DESCRIPTION:${icsEsc(`Profissional: ${p?.nome || ""}\nDúvidas ou remarcação: WhatsApp ${CLINICA.whatsappExibicao}`)}`,
     `STATUS:${a.status === "cancelada" ? "CANCELLED" : a.status === "confirmada" ? "CONFIRMED" : "TENTATIVE"}`];
   if (a.status !== "cancelada") linhas.push("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Lembrete da consulta", "TRIGGER:-PT2H", "END:VALARM");
@@ -311,7 +313,7 @@ export const EXECUTORES = {
   },
   async lembrete_dia(db, job, canais) {
     const a = ATUAL(db, job); if (!a || !ABERTAS.includes(a.status)) return { ignorado: "consulta mudou" };
-    if (a.patient_id) db.notificar(a.patient_id, "Sua consulta é hoje", `${nomeServico(db, a.service)} às ${a.time} · ${CLINICA.endereco}`, "consultas");
+    if (a.patient_id) db.notificar(a.patient_id, "Sua consulta é hoje", `${nomeServico(db, a.service)} às ${a.time} · ${ehOnline(db, a) ? "online, pela sua área" : CLINICA.endereco}`, "consultas");
     return canais.mensagem(db, a, "lembrete_dia", job);
   },
   async cancelamento(db, job, canais) { const a = ATUAL(db, job); if (!a || a.status !== "cancelada") return { ignorado: "consulta mudou" }; return canais.mensagem(db, a, "cancelamento", job); },
@@ -320,6 +322,8 @@ export const EXECUTORES = {
   // resposta livre no WhatsApp (só dentro da janela de 24 h aberta pelo próprio paciente)
   async assistente(db, job, canais) { return canais.assistente ? canais.assistente(db, job) : { ignorado: "Corpus Assistente indisponível" }; },
   async wa_texto(db, job, canais) { return canais.texto ? canais.texto(db, job) : { ignorado: "WhatsApp Business não configurado" }; },
+  // lembrete de cuidado (retorno, água, metas): o aviso no portal já saiu, aqui vai só o WhatsApp
+  async cuidado(db, job, canais) { return canais.cuidado ? canais.cuidado(db, job) : { ignorado: "WhatsApp Business não configurado" }; },
   async google_sync(db, job, canais) { const a = db.um("SELECT * FROM appointments WHERE id=?", job.ref_id); if (!a) return { ignorado: "consulta removida" }; return canais.agendaExterna(db, a); }
 };
 

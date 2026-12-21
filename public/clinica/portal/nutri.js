@@ -12,6 +12,11 @@ import { baseAlimentos, tabelaEquivalentes, gradeEquivalentes, macrosPorcoes, sn
 import * as MP from "/clinica/portal/motor-porcoes.js";
 import { metasDoPlano, painelDia, painelSemana } from "/clinica/portal/diario-resumo.js";
 import { botaoBalanca } from "/clinica/portal/balanca.js";
+import { botaoPlanoIA, botaoMaterialIA } from "/clinica/portal/nutri-ia-ui.js";
+import { painelInteracoes } from "/clinica/portal/interacoes-ui.js";
+import { conferirDiario } from "/clinica/portal/diario-conferir.js";
+import { botaoEvolucaoPDF } from "/clinica/portal/evolucao-pdf.js";
+import { cardLembretesCuidado } from "/clinica/portal/cuidado-ui.js";
 import { painelBio, laudoBio, linhasBio, campoSegmentos, lerSegmentos, importarBio } from "/clinica/portal/bio.js";
 
 export const estado = { sujo: false, salvar: null };
@@ -87,6 +92,7 @@ export async function abaNutricao(area, pac) {
     lista.replaceChildren(...(grupos.length ? grupos.map(([k, l]) => h("div", { class: "ferr-grupo" }, h("h4", { class: "rot" }, TIPOS[k].nome),
       k === "avaliacao" ? painelBio(l, { aoLaudo: ord => imprimir({ titulo: "Laudo de bioimpedância", paciente: pac.nome, profissional: PROF?.nome, registro: PROF?.registro, data: ord[ord.length - 1].data, corpo: laudoBio(ord) }) }) : null,
       k === "avaliacao" && l.length > 1 ? evolucaoAvaliacoes(l) : null,
+      k === "avaliacao" && l.length > 1 ? botaoEvolucaoPDF(l, { paciente: pac.nome, prof: PROF, urlFoto }) : null,
       k === "avaliacao" && l.filter(i => Object.values(i.conteudo?.fotos || {}).some(Boolean)).length > 1 ? h("button", { type: "button", class: "bt bt-sec bt-sm mb", onclick: () => compararFotos(l) }, ic("olho"), "Comparar fotos lado a lado") : null,
       k === "exames" ? h("a", { class: "bt bt-sec bt-sm mb", href: `#pacientes/${pac.id}/exames` }, ic("grafico"), "Abrir a tabela comparativa de exames") : null,
       k === "exames" && l.length > 1 ? evolucaoExames(l) : null,
@@ -233,11 +239,14 @@ export async function abaDiario(area, pac) {
   const agua = dia => d.diario.filter(x => x.data === dia).reduce((t, x) => t + (x.agua || 0), 0);
   const planos = d.itens.filter(i => i.tipo === "plano").sort((a, b) => (b.liberado ? 1 : 0) - (a.liberado ? 1 : 0) || String(b.data).localeCompare(String(a.data)));
   const metas = metasDoPlano(planos[0]?.conteudo);
+  const lembretes = d.perfil.vinculado ? await cardLembretesCuidado(pac.id).catch(() => null) : null;
+  const refazer = () => abaDiario(area, pac);
   area.replaceChildren(h("p", { class: "rot mb" }, "Registros que o paciente faz na área dele (últimos 60 dias): refeições, alimentos, fotos, água e passos. Você pode deixar um retorno em cada registro."),
     d.diario.length ? h("div", { class: "grade g-2" }, painelDia(d.diario, metas, hoje(), { titulo: "Hoje" }), painelSemana(d.diario, metas, { paciente: false })) : null,
     adesaoSemana(d.diario, planos.find(p => p.liberado)),
+    lembretes,
     dias.length ? dias.map(dia => h("div", { class: "diario-dia" }, h("h4", { class: "rot" }, `${dataBR(dia)}${agua(dia) ? ` · água ${numBR(C.arred(agua(dia) / 1000, 1))} L` : ""}`),
-      h("ul", { class: "lista" }, d.diario.filter(x => x.data === dia).map(x => itemDiario(x, { prof: true, aoComentar: () => comentar(x, () => abaDiario(area, pac)) })))))
+      h("ul", { class: "lista" }, d.diario.filter(x => x.data === dia).map(x => itemDiario(x, { prof: true, aoComentar: () => comentar(x, refazer), aoConferir: d.perfil.vinculado && (x.foto || x.itens?.length || x.texto) ? () => conferirDiario(x, { alimentos: todosAlimentos, aoSalvar: refazer }) : null })))))
       : vazio("hist", "Nenhum registro no diário", "Quando o paciente registrar refeições na área dele, elas aparecem aqui."));
 }
 function comentar(x, recarregar) {
@@ -298,12 +307,16 @@ export async function editorFerramenta(el, pid, tipo, id, { biblioteca: bib = fa
     try { await enviando(ev.currentTarget, () => api("/prof/biblioteca", { metodo: "POST", dados: { tipo: MODELO_DE[tipoVis], titulo: titulo.value, data: hoje(), conteudo: ed.coletar() } })); BIB = null; toast("Salvo como modelo na sua biblioteca."); } catch (e) { sair401(e); toast(e.message, true); }
   } }, ic("docs"), "Salvar como modelo") : null;
   const btCarregar = (pid || bib) && ed.aplicar && (MODELO_DE[tipoVis] || tipoVis === "orientacao") ? h("button", { type: "button", class: "bt bt-ghost", onclick: () => carregarModelo(tipoVis, ed) }, ic("subir"), tipoVis === "orientacao" ? "Usar material" : "Usar modelo") : null;
+  // rascunhos com IA: entram na tela para revisão e só valem depois de salvar
+  const usarIA = fn => (conteudo, t) => { fn(conteudo); if (t && !item) titulo.value = t; estado.sujo = true; status.replaceChildren(ic("editar"), "Alterações não salvas"); };
+  const btIA = tipoVis === "plano" && pid ? botaoPlanoIA({ pid, lerPlano: ed.coletar, alimentos: todosAlimentos, aplicar: usarIA(ed.aplicar) })
+    : tipoVis === "orientacao" && (pid || bib) ? botaoMaterialIA({ pid, temTexto: () => Boolean(ed.coletar().texto.trim()), aplicar: usarIA(ed.definir) }) : null;
   const cab = h("div", { class: "ed-cab" },
     h("a", { class: "bt bt-ghost bt-sm", href: voltarHref, onclick: async e => { e.preventDefault(); if (estado.sujo && !await confirmar("Sair sem salvar?", "As alterações desta ferramenta ainda não foram salvas.", "Sair sem salvar", true)) return; estado.sujo = false; location.hash = voltarHref; } }, ic("seta"), pid ? perfil?.nome || "Paciente" : bib ? "Biblioteca" : "Calculadoras"),
     h("div", { class: "ed-tit" }, h("span", { class: "ferr-ic c-" + T.cor }, ic(T.icone)), h("div", {}, h("small", {}, bib ? NOME_BIB[tipo] : T.nome), ctx.avulso ? h("h2", {}, T.nome) : titulo)),
     ctx.avulso ? null : h("div", { class: "ed-meta" }, bib ? null : h("label", { class: "ed-data" }, h("span", {}, tipoVis === "exames" ? "Data do registro" : "Data"), data),
       podeLiberar ? h("label", { class: "check ed-libera" }, libera, h("span", {}, "Liberar ao paciente")) : null));
-  const acoes = h("div", { class: "ed-acoes" }, ctx.avulso ? null : [btSalvar, status], btImp, btCarregar, btModelo);
+  const acoes = h("div", { class: "ed-acoes" }, ctx.avulso ? null : [btSalvar, status], btIA, btImp, btCarregar, btModelo);
   const raiz = h("div", { class: "editor-ferr" }, cab, aviso, ctx.avulso ? h("p", { class: "msg msg-info" }, ic("info"), h("span", {}, "Calculadora rápida: nada é salvo. Para guardar na ficha, abra o paciente e use a aba Nutrição.")) : null, ed.el, acoes);
   el.replaceChildren(raiz);
   raiz.addEventListener("input", () => { if (!ctx.avulso) { estado.sujo = true; status.replaceChildren(ic("editar"), "Alterações não salvas"); } });
@@ -694,8 +707,10 @@ function edPrescricao(c, ctx) {
   const lista = h("div", { class: "presc" });
   const orient = h("textarea", { rows: 3, maxlength: 3000, placeholder: "Ex.: tomar com água, junto a uma refeição. Suspender e avisar em caso de desconforto." });
   orient.value = st.orientacoes || ""; orient.addEventListener("input", () => { st.orientacoes = orient.value; });
-  const inp = (it, k, ph, max = 200) => { const i = h("input", { maxlength: max, valor: it[k] || "", placeholder: ph }); i.addEventListener("input", () => { it[k] = i.value; }); return i; };
+  const inp = (it, k, ph, max = 200) => { const i = h("input", { maxlength: max, valor: it[k] || "", placeholder: ph }); i.addEventListener("input", () => { it[k] = i.value; inter.atualizar(); }); return i; };
+  const inter = painelInteracoes(() => st.itens, ctx.pid ? ctx.perfil : null);
   function pintar() {
+    inter.atualizar();
     lista.replaceChildren(...st.itens.map((it, i) => h("section", { class: "card presc-it" }, h("div", { class: "presc-n" }, String(i + 1)),
       h("div", { class: "presc-campos" }, campo("Suplemento ou fórmula", inp(it, "nome", "Nome e composição", 300)),
         h("div", { class: "g3" }, campo("Dose", inp(it, "dose", "Ex.: 1 cápsula / 30 g")), campo("Como usar", inp(it, "posologia", "Ex.: após o almoço")), campo("Duração", inp(it, "duracao", "Ex.: 60 dias"))),
@@ -704,22 +719,24 @@ function edPrescricao(c, ctx) {
       h("button", { type: "button", class: "bt bt-sec", onclick: () => { st.itens.push({ nome: "", dose: "", posologia: "", duracao: "", obs: "" }); pintar(); lista.querySelectorAll(".presc-it input")[(st.itens.length - 1) * 5]?.focus(); } }, ic("mais"), "Adicionar item"));
   }
   pintar();
-  return { el: h("div", {}, h("p", { class: "msg msg-info" }, ic("info"), h("span", {}, "A prescrição sai impressa com seu nome e registro profissional. Prescreva conforme as normas do seu conselho.")), lista, fs("Orientações", orient)),
+  return { el: h("div", {}, h("p", { class: "msg msg-info" }, ic("info"), h("span", {}, "A prescrição sai impressa com seu nome e registro profissional. Prescreva conforme as normas do seu conselho.")), lista, inter.el, fs("Orientações", orient)),
     coletar: () => structuredClone(st), aplicar: conteudo => { Object.assign(st, { itens: [], orientacoes: "" }, structuredClone(conteudo || {})); orient.value = st.orientacoes || ""; pintar(); } };
 }
 
 // ================================================================= PRESCRIÇÃO DE MANIPULADOS
 // O profissional escreve ativos e doses; o sistema não sugere doses (decisão do profissional, conforme o conselho).
 const FORMAS = ["Cápsulas", "Sachês", "Pó (pote)", "Solução oral", "Gotas", "Goma/chocolate funcional", "Creme/gel", "Outra"];
-function edManipulado(c) {
+function edManipulado(c, ctx) {
   const nova = () => ({ nome: "", forma: "Cápsulas", quantidade: "", ativos: [{ ativo: "", dose: "" }], excipiente: "", posologia: "", duracao: "" });
   const st = c ? structuredClone(c) : { formulas: [nova()], orientacoes: "" };
   st.formulas ||= [];
   const lista = h("div", { class: "presc" });
   const orient = h("textarea", { rows: 3, maxlength: 3000, placeholder: "Ex.: manipular em farmácia de confiança. Tomar com água após a refeição." });
   orient.value = st.orientacoes || ""; orient.addEventListener("input", () => { st.orientacoes = orient.value; });
-  const inp = (o, k, ph, max = 200) => { const i = h("input", { maxlength: max, valor: o[k] || "", placeholder: ph }); i.addEventListener("input", () => { o[k] = i.value; estado.sujo = true; }); return i; };
+  const inp = (o, k, ph, max = 200) => { const i = h("input", { maxlength: max, valor: o[k] || "", placeholder: ph }); i.addEventListener("input", () => { o[k] = i.value; estado.sujo = true; inter.atualizar(); }); return i; };
+  const inter = painelInteracoes(() => st.formulas.flatMap(f => (f.ativos || []).map(a => ({ nome: a.ativo, dose: a.dose, posologia: f.posologia }))), ctx.pid ? ctx.perfil : null);
   function pintar() {
+    inter.atualizar();
     lista.replaceChildren(...st.formulas.map((f, fi) => {
       const forma = h("select", {}, FORMAS.map(x => h("option", { selected: f.forma === x }, x))); forma.addEventListener("change", () => { f.forma = forma.value; });
       const ativos = h("div", { class: "manip-ativos" }, (f.ativos ||= []).map((a, ai) => h("div", { class: "manip-at" }, inp(a, "ativo", "Ativo", 160), inp(a, "dose", "Dose (ex.: 200 mg)", 60),
@@ -732,7 +749,7 @@ function edManipulado(c) {
     }), h("button", { type: "button", class: "bt bt-sec", onclick: () => { st.formulas.push(nova()); pintar(); } }, ic("mais"), "Adicionar fórmula"));
   }
   pintar();
-  return { el: h("div", {}, h("p", { class: "msg msg-info" }, ic("info"), h("span", {}, "Sai impressa com seu nome e registro profissional, pronta para a farmácia de manipulação. Prescreva dentro das normas do seu conselho.")), lista, fs("Orientações", orient)),
+  return { el: h("div", {}, h("p", { class: "msg msg-info" }, ic("info"), h("span", {}, "Sai impressa com seu nome e registro profissional, pronta para a farmácia de manipulação. Prescreva dentro das normas do seu conselho.")), lista, inter.el, fs("Orientações", orient)),
     coletar: () => structuredClone(st), aplicar: conteudo => { Object.assign(st, { formulas: [], orientacoes: "" }, structuredClone(conteudo || {})); orient.value = st.orientacoes || ""; pintar(); } };
 }
 
@@ -938,7 +955,7 @@ function edMetas(c) {
 function edOrientacao(c) {
   const t = h("textarea", { rows: 14, maxlength: 6000, placeholder: "Escreva as orientações ao paciente ou use um material educativo pronto." });
   t.value = c?.texto || "";
-  return { el: fs("Texto ao paciente", t), coletar: () => ({ texto: t.value }), aplicar: (conteudo) => { t.value = (t.value.trim() ? t.value.trim() + "\n\n" : "") + (conteudo?.texto || ""); } };
+  return { el: fs("Texto ao paciente", t), coletar: () => ({ texto: t.value }), definir: conteudo => { t.value = conteudo?.texto || ""; }, aplicar: (conteudo) => { t.value = (t.value.trim() ? t.value.trim() + "\n\n" : "") + (conteudo?.texto || ""); } };
 }
 
 // ================================================================= ANAMNESE (com modelos editáveis)

@@ -162,6 +162,19 @@ export async function nutriProfissional(db, u, rota, met, b, url, falha) {
     db.audit(u, "diario_comentado", { tipo: "food_diary", id: d.id, paciente: d.patient_id });
     return { ok: true };
   }
+  // diário alimentar: o profissional confere os alimentos (o registro do paciente fica como ele fez)
+  const mc = rota.match(/^\/prof\/diario\/([^/]+)\/conferir$/);
+  if (mc && met === "POST") {
+    const d = isId(mc[1]) ? db.um("SELECT id, patient_id FROM food_diary WHERE id=?", mc[1]) : null;
+    if (!d) falha("nao_encontrado", 404);
+    db.acessoPaciente(u, d.patient_id);
+    if (!db.vinculado(u.id, d.patient_id)) falha("proibido", 403);
+    const desfazer = b.desfazer === true, itens = desfazer ? [] : limparItensDiario(b.itens, falha);
+    if (!desfazer && !itens.length) falha("dados_invalidos", 400, "Inclua pelo menos um alimento.");
+    db.run("UPDATE food_diary SET review=? WHERE id=?", desfazer ? null : JSON.stringify({ por: u.id, em: agora(), itens }), d.id);
+    db.audit(u, desfazer ? "diario_conferencia_desfeita" : "diario_conferido", { tipo: "food_diary", id: d.id, paciente: d.patient_id });
+    return { ok: true };
+  }
   // financeiro do consultório (só do próprio profissional; valores em centavos, uso interno)
   if (rota === "/prof/financeiro" && met === "GET") {
     const de = url.searchParams.get("de"), ate = url.searchParams.get("ate");
@@ -267,8 +280,9 @@ export async function icalAgenda(db, tok) {
 }
 
 function perfilClinico(db, u, pac) {
-  const p = db.um("SELECT full_name, birth_date, sex, phone FROM patient_profiles WHERE user_id=?", pac);
-  return { id: pac, nome: p?.full_name || "", nascimento: p?.birth_date || "", sexo: p?.sex || "", telefone: p?.phone || "", vinculado: db.vinculado(u.id, pac) || db.temAgendamento(u.id, pac) };
+  const p = db.um("SELECT full_name, birth_date, sex, phone FROM patient_profiles WHERE user_id=?", pac), s = db.um("SELECT * FROM patient_health WHERE user_id=?", pac) || {};
+  return { id: pac, nome: p?.full_name || "", nascimento: p?.birth_date || "", sexo: p?.sex || "", telefone: p?.phone || "", vinculado: db.vinculado(u.id, pac) || db.temAgendamento(u.id, pac),
+    objetivo: s.objective || "", alergias: s.allergies || "", medicamentos: s.medications || "", condicoes: s.conditions || "" };
 }
 function avisarPaciente(db, u, pac, kind, titulo) {
   const u2 = db.um("SELECT status FROM users WHERE id=?", pac);
@@ -276,13 +290,14 @@ function avisarPaciente(db, u, pac, kind, titulo) {
   db.notificar(pac, `Novo: ${TIPOS_PACIENTE[kind] || "material"}`, `${titulo} · ${db.prof(u.id)?.nome || ""}`, "plano");
 }
 function diarioDoPaciente(db, pac, dias) {
-  return db.q("SELECT id, date, time, meal, text, water_ml, feeling, adherence, photo_mime, items, steps, comment, comment_by, commented_at, created_at, plan_ref FROM food_diary WHERE patient_id=? AND date>=? ORDER BY date DESC, time DESC, created_at DESC LIMIT 300", pac, hojeBR(-dias))
+  return db.q("SELECT id, date, time, meal, text, water_ml, feeling, adherence, photo_mime, items, steps, comment, comment_by, commented_at, created_at, plan_ref, review FROM food_diary WHERE patient_id=? AND date>=? ORDER BY date DESC, time DESC, created_at DESC LIMIT 300", pac, hojeBR(-dias))
     .map(d => ({ id: d.id, data: d.date, hora: d.time, refeicao: d.meal, texto: d.text || "", agua: d.water_ml, sensacao: d.feeling || "", adesao: d.adherence || "", foto: Boolean(d.photo_mime), itens: lerItensDiario(d.items), passos: d.steps ?? null,
-      comentario: d.comment || "", comentadoPor: d.comment_by ? db.prof(d.comment_by)?.nome || "" : "", comentadoEm: d.commented_at, em: d.created_at, planoRef: d.plan_ref || null }));
+      comentario: d.comment || "", comentadoPor: d.comment_by ? db.prof(d.comment_by)?.nome || "" : "", comentadoEm: d.commented_at, em: d.created_at, planoRef: d.plan_ref || null, conferido: lerConferencia(db, d.review) }));
 }
 
 // alimentos do diário (vindos da tabela, do plano ou da foto analisada): só números e textos curtos
 const NUTRI_DIARIO = ["kcal", "cho", "ptn", "lip", "fib"];
+function lerConferencia(db, j) { if (!j) return null; try { const r = JSON.parse(j); return { por: db.prof(r.por)?.nome || "Profissional", em: r.em, itens: Array.isArray(r.itens) ? r.itens : [] }; } catch { return null; } }
 function lerItensDiario(j) { try { const l = JSON.parse(j || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } }
 export function limparItensDiario(lista, falha) {
   if (lista == null) return [];
@@ -401,7 +416,7 @@ export function nutriPaciente(db, u, rota, met, b, falha) {
     if (!d) falha("nao_encontrado", 404);
     db.limite("diario:" + id, 80, 24 * 3600e3);
     const itens = limparItensDiario(b.itens, falha);
-    db.run("UPDATE food_diary SET items=? WHERE id=?", itens.length ? JSON.stringify(itens) : null, d.id);
+    db.run("UPDATE food_diary SET items=?, review=NULL WHERE id=?", itens.length ? JSON.stringify(itens) : null, d.id);
     db.audit(u, "diario_itens", { tipo: "food_diary", id: d.id, paciente: id });
     return { ok: true };
   }

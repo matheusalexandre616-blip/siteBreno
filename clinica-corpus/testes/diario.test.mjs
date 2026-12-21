@@ -23,7 +23,7 @@ async function call(quem, caminho, { metodo = "GET", dados, corpo, tipo } = {}) 
 }
 const ctx = {};
 
-// simulador da API da Anthropic: confere o pedido e devolve a ferramenta registrar_alimentos
+// simulador da API da Anthropic: confere o pedido e devolve o JSON estruturado
 const ia = [];
 const servidor = http.createServer(async (req, res) => {
   let corpo = ""; for await (const c of req) corpo += c;
@@ -31,8 +31,8 @@ const servidor = http.createServer(async (req, res) => {
   if (req.url !== "/api.anthropic.com/v1/messages") return j({ error: "rota" }, 404);
   const b = JSON.parse(corpo); ia.push({ headers: req.headers, b });
   if (req.headers["x-api-key"] !== "ak-teste") return j({ type: "error", error: { type: "authentication_error", message: "x" } }, 401);
-  j({ id: "msg_1", type: "message", role: "assistant", model: b.model, stop_reason: "tool_use",
-    content: [{ type: "tool_use", id: "tu_1", name: "registrar_alimentos", input: { itens: [{ nome: "Arroz branco cozido", gramas: 120, medida: "3 colheres de sopa", confianca: "alta" }, { nome: "Feijão carioca cozido", gramas: 80.4, confianca: "media" }, { nome: "", gramas: 10 }], observacao: "Prato de almoço." } }] });
+  j({ id: "msg_1", type: "message", role: "assistant", model: b.model, stop_reason: "end_turn",
+    content: [{ type: "text", text: JSON.stringify({ itens: [{ nome: "Arroz branco cozido", gramas: 120, medida: "3 colheres de sopa", confianca: "alta" }, { nome: "Feijão carioca cozido", gramas: 80.4, confianca: "media" }, { nome: "", gramas: 10 }], observacao: "Prato de almoço." }) }] });
 });
 await new Promise(r => servidor.listen(8799, "127.0.0.1", r));
 after(() => servidor.close());
@@ -99,7 +99,8 @@ test("D03 · foto com IA: desligada por padrão, exige base legal, lista para co
   assert.equal(r.body.itens.length, 2); // o item sem nome é descartado
   assert.equal(r.body.itens[0].gramas, 120); assert.equal(r.body.itens[1].gramas, 80);
   const pedido = ia[ia.length - 1];
-  assert.equal(pedido.b.tool_choice.name, "registrar_alimentos");
+  assert.equal(pedido.b.tool_choice, undefined); // o modelo recusa ferramenta forçada
+  assert.equal(pedido.b.output_config.format.type, "json_schema");
   assert.equal(pedido.b.messages[0].content[0].type, "image");
   assert.equal(pedido.b.messages[0].content[0].source.media_type, "image/jpeg");
   // a análise não grava nada sozinha

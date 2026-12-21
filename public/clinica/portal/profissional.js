@@ -11,6 +11,8 @@ import { telaChat } from "/clinica/portal/chat-ui.js";
 import { telaTabelas } from "/clinica/portal/tabelas.js";
 import { abaExames } from "/clinica/portal/exames-lab.js";
 import { telaCentralExames } from "/clinica/portal/exames-central.js";
+import { telaPainelClinico } from "/clinica/portal/painel-clinico.js";
+import { cardResumoIA } from "/clinica/portal/nutri-ia-ui.js";
 import { INSTRUMENTOS, instrumentosDe } from "/clinica/portal/instrumentos.js";
 import { configurar as configurarNutri, estado as NUTRI, abaNutricao, abaDiario, editorFerramenta, telaCalculadoras, telaAlimentos, telaBiblioteca, telaRelatorios, zap } from "/clinica/portal/nutri.js";
 
@@ -29,6 +31,7 @@ const ITENS_BASE = [
   { id: "artes", rotulo: "Artes para redes", curto: "Artes", icone: "coracao" },
   { titulo: "Nutrição clínica", nutri: true },
   { id: "nutrios", rotulo: "NutriOS · Consultório", curto: "NutriOS", icone: "estetoscopio", href: "/nutri/", novo: "Novo", nutri: true },
+  { id: "painel", rotulo: "Painel clínico", curto: "Painel", icone: "grafico", nutri: true },
   { id: "exames", rotulo: "Central de exames", curto: "Exames", icone: "auditoria", nutri: true },
   { id: "calculadoras", rotulo: "Calculadoras", icone: "balanca", nutri: true },
   { id: "alimentos", rotulo: "Tabelas de alimentos", curto: "Alimentos", icone: "lupa", nutri: true },
@@ -90,6 +93,7 @@ async function abrir(id, el, args) {
   if (id === "calculadoras") return telaCalculadoras(el, args);
   if (id === "chat") return telaChat(el, args, { papel: "prof", contadores: n => shell.contadores("chat", n), novaConversa: escolherPacienteChat });
   if (id === "alimentos") return telaTabelas(el, args);
+  if (id === "painel") return telaPainelClinico(el, { zap, nomeProf: PROF.nome });
   if (id === "exames") return telaCentralExames(el);
   if (id === "exames-exemplo") return abaExames(el, { id: "exemplo", nome: "Paciente Exemplo" }, { demo: true, prof: PROF });
   await ({ inicio, agenda, pacientes, atendimentos, prontuarios, documentos, perfil, relatorios: telaRelatorios, alimentos: telaAlimentos, biblioteca: telaBiblioteca, financeiro: telaFinanceiro, mensagens: telaMensagens, artes: telaArtes })[id](el);
@@ -572,6 +576,7 @@ async function editor(el, id) {
   });
   el.replaceChildren(...[voltar, titulo, conf].filter(Boolean), passos, h("div", { class: "editor" }, h("div", {}, form, rodape),
     h("div", { class: "lateral" },
+      M.confidencial || a.modelo !== "nutricao" ? null : cardResumoIA({ atendimentoId: a.id, campos: M.secoes.flatMap(x => x.campos), form, resumo, aoAplicar: () => mostrar(2) }),
       card("Rascunho", "clipboard", h("div", {},
         h("ul", { class: "lista mb" }, h("li", { class: "item" }, avPaciente(pac || { nome: a.paciente }), h("div", { class: "corpo" }, h("b", {}, a.paciente), h("span", { class: "meta" }, `${dataBR(a.data)} · ${a.servicoNome}`)))),
         status, h("p", { class: "rot" }, "Salvamento automático a cada alteração."),

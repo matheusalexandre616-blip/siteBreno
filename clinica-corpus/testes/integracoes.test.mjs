@@ -110,7 +110,7 @@ test("I02 · webhook: verificação da Meta e assinatura obrigatória", async ()
 
 test("I03 · automações: modelos da Meta configuráveis, nomes validados", async () => {
   let r = await call("admin", "/integracoes/whatsapp");
-  assert.equal(r.body.automacoes.length, 6);
+  assert.equal(r.body.automacoes.length, 9);
   assert.ok(r.body.automacoes.every(a => a.sugestao && a.variaveis.length));
   r = await call("admin", "/integracoes/whatsapp", { metodo: "PUT", dados: { automacoes: { confirmacao: { template: "Modelo Com Espaço" } } } });
   assert.equal(r.status, 400);

@@ -25,6 +25,10 @@ import { ADMIN_SETUP } from "./portal-seed.js";
 import { PROVISORIO } from "./portal-provisorio.js";
 import { emailAtivo, enviarEmail } from "./portal-email.js";
 import { analisarFotoDiario, fotoIaAdmin } from "./foto-ia.js";
+import { nutriIaApi, nutriIaAdmin } from "./nutri-ia.js";
+import { painelNutriApi } from "./painel-nutri.js";
+import { SCHEMA_CUIDADO, lembretesCuidadoApi, proximoCuidado, lembretesCuidado } from "./lembretes-cuidado.js";
+import { SCHEMA_TELE, teleconsultaApi, telePub } from "./teleconsulta.js";
 import { SCHEMA_EMISSAO, validarCodigo, assinaturaApi } from "./documento-emitido.js";
 import { SCHEMA_EXAMES, examesApi, laudoDoProfissional, proximoLembreteExames, lembretesExames } from "./exames-fluxo.js";
 import { nutriProfissional, nutriPaciente, fotoDiario, salvarFotoDiario, icalAgenda } from "./portal-nutri.js";
@@ -138,6 +142,7 @@ export class PortalDB extends DurableObject {
     for (const st of SCHEMA.split(";").map(s => s.trim()).filter(Boolean)) this.sql.exec(st);
     for (const st of SCHEMA_EXAMES.split(";").map(s => s.trim()).filter(Boolean)) this.sql.exec(st);
     for (const st of SCHEMA_EMISSAO.split(";").map(s => s.trim()).filter(Boolean)) this.sql.exec(st);
+    for (const st of [SCHEMA_CUIDADO, SCHEMA_TELE].flatMap(x => x.split(";")).map(s => s.trim()).filter(Boolean)) this.sql.exec(st);
     for (const [role, r] of Object.entries(ROLES))
       this.sql.exec("INSERT OR REPLACE INTO access_roles VALUES(?,?,?)", role, r.description, JSON.stringify(r.permissions));
     // Perfis iniciais dos profissionais (sem senha: o acesso nasce de um convite da administração)
@@ -160,6 +165,7 @@ export class PortalDB extends DurableObject {
     const colsDiario = this.q("PRAGMA table_info(food_diary)").map(c => c.name);
     if (!colsDiario.includes("items")) this.sql.exec("ALTER TABLE food_diary ADD COLUMN items TEXT");
     if (!colsDiario.includes("steps")) this.sql.exec("ALTER TABLE food_diary ADD COLUMN steps INTEGER");
+    if (!colsDiario.includes("review")) this.sql.exec("ALTER TABLE food_diary ADD COLUMN review TEXT"); // conferência do profissional (gramas ajustados)
     if (!colsDiario.includes("adherence")) this.sql.exec("ALTER TABLE food_diary ADD COLUMN adherence TEXT");
     // Senha provisória pedida pela clínica: aplicada uma vez, só a quem não tem senha, com troca obrigatória
     if (PROVISORIO && !this.um("SELECT 1 FROM settings WHERE key=?", "provisorio_" + PROVISORIO.versao)) {
@@ -183,8 +189,8 @@ export class PortalDB extends DurableObject {
   // --------------------------------------------------------------- fila de tarefas (alarme do Durable Object)
   async garantirAlarme() {
     const tarefa = this.um("SELECT MIN(run_at) t FROM jobs WHERE status='pendente'")?.t, rotina = proximaRotina(this, this.env);
-    const lembrete = proximoLembreteExames(this);
-    const prox = Math.min(tarefa || Infinity, rotina ?? Infinity, lembrete ?? Infinity);
+    const lembrete = proximoLembreteExames(this), cuidado = proximoCuidado(this);
+    const prox = Math.min(tarefa || Infinity, rotina ?? Infinity, lembrete ?? Infinity, cuidado ?? Infinity);
     if (!Number.isFinite(prox)) return;
     const atual = await this.ctx.storage.getAlarm();
     if (!atual || atual > prox) await this.ctx.storage.setAlarm(Math.max(prox, Date.now() + 500));
@@ -196,6 +202,8 @@ export class PortalDB extends DurableObject {
     catch (e) { console.error("rotina_erro", e?.name, String(e?.message || "").slice(0, 120)); }
     try { lembretesExames(this); }
     catch (e) { console.error("lembrete_exames_erro", e?.name, String(e?.message || "").slice(0, 120)); }
+    try { lembretesCuidado(this); }
+    catch (e) { console.error("lembrete_cuidado_erro", e?.name, String(e?.message || "").slice(0, 120)); }
     await this.garantirAlarme();
   }
 
@@ -434,6 +442,15 @@ export class PortalDB extends DurableObject {
     }
     if (rota === "/prof/assinatura") { if (u.role !== "professional") return this.negado(u, rota); const r = await assinaturaApi(this, u, met, request, falha); return r instanceof Response ? r : json(r); }
     if (rota === "/integracoes/foto-ia") { if (u.role !== "admin") return this.negado(u, rota); return json(fotoIaAdmin(this, this.env, u, met, b, falha)); }
+    if (rota === "/integracoes/nutri-ia") { if (u.role !== "admin") return this.negado(u, rota); return json(nutriIaAdmin(this, this.env, u, met, b, falha)); }
+    if (/^\/(prof|paciente)\/teleconsulta\//.test(rota)) {
+      if (u.role !== (rota.startsWith("/prof/") ? "professional" : "patient")) return this.negado(u, rota);
+      const r = await teleconsultaApi(this, this.env, u, rota, met, b, falha); if (r !== undefined) return json(r); falha("nao_encontrado", 404);
+    }
+    if (rota === "/paciente/lembretes-cuidado" || rota.startsWith("/prof/lembretes-cuidado/")) {
+      if (u.role !== (rota.startsWith("/prof/") ? "professional" : "patient")) return this.negado(u, rota);
+      const r = lembretesCuidadoApi(this, u, rota, met, b, falha); if (r !== undefined) return json(r); falha("nao_encontrado", 404);
+    }
     const mPacIcs = rota.match(/^\/paciente\/consultas\/([^/]+)\/ics$/);
     if (mPacIcs && met === "GET" && u.role === "patient") {
       const a = this.um("SELECT * FROM appointments WHERE id=? AND patient_id=?", mPacIcs[1], u.id); if (!a) falha("nao_encontrado", 404);
@@ -720,7 +737,7 @@ export class PortalDB extends DurableObject {
       const ult = this.um("SELECT * FROM encounters WHERE patient_id=? AND status='finalizado' ORDER BY date DESC, time DESC LIMIT 1", id);
       const docs = this.um("SELECT COUNT(*) n FROM documents WHERE patient_id=? AND visibility='paciente' AND removed_at IS NULL", id).n;
       const resp = ult ? this.prof(ult.professional_id) : (prox ? this.prof(prox.professional_id) : null);
-      return { perfil: perfil(), proxima: prox ? consultaPub(prox) : null,
+      return { perfil: perfil(), proxima: prox ? { ...consultaPub(prox), tele: telePub(this, prox) } : null,
         ultimo: ult ? { data: ult.date, servico: SERVICOS[ult.service]?.nome || ult.service, profissional: this.prof(ult.professional_id)?.nome } : null,
         responsavel: resp ? { nome: resp.nome, especialidade: resp.especialidade, foto: resp.foto, registro: resp.registro } : null,
         documentos: docs, naoLidas: this.um("SELECT COUNT(*) n FROM notifications WHERE user_id=? AND read_at IS NULL", id).n,
@@ -747,7 +764,7 @@ export class PortalDB extends DurableObject {
       return { ok: true, perfil: perfil() };
     }
     if (rota === "/paciente/consultas" && met === "GET")
-      return { consultas: this.q("SELECT * FROM appointments WHERE patient_id=? ORDER BY date DESC, time DESC LIMIT 200", id).map(a => ({ ...consultaPub(a), preConsulta: preConsultaFeita(this, a.id) })) };
+      return { consultas: this.q("SELECT * FROM appointments WHERE patient_id=? ORDER BY date DESC, time DESC LIMIT 200", id).map(a => ({ ...consultaPub(a), preConsulta: preConsultaFeita(this, a.id), tele: telePub(this, a) })) };
     if (rota === "/paciente/horarios" && met === "GET") {
       const p = this.profPorSlug(url.searchParams.get("profissional")), s = url.searchParams.get("servico"), data = url.searchParams.get("data") || "";
       if (!p || !p.agendaOnline || !p.servicos.includes(s) || !dataOk(data) || p.status === "suspended") falha("dados_invalidos");
@@ -862,6 +879,8 @@ export class PortalDB extends DurableObject {
     const eu = this.prof(u.id);
     if (rota.startsWith("/prof/instrumentos/")) return instrumentosApi(this, u, rota, met, b, falha);
     if (rota.startsWith("/prof/chat")) { const r = appProfissional(this, u, rota, met, b, falha); if (r !== undefined) return r; falha("nao_encontrado", 404); }
+    if (/^\/prof\/ia(\/|$)/.test(rota)) { const r = await nutriIaApi(this, this.env, u, rota, met, b, falha); if (r !== undefined) return r; falha("nao_encontrado", 404); }
+    if (rota.startsWith("/prof/painel-clinico")) { const r = painelNutriApi(this, u, rota, met, url, falha); if (r !== undefined) return r; falha("nao_encontrado", 404); }
     if (/^\/prof\/(nutri|biblioteca|diario|relatorios|financeiro|agenda\/ical)(\/|$)/.test(rota)) {
       const r = await nutriProfissional(this, u, rota, met, b, url, falha);
       if (r !== undefined) return r;

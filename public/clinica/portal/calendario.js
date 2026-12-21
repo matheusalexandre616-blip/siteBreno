@@ -6,6 +6,7 @@
 // Toda regra (conflito, disponibilidade, permissão) é conferida no servidor.
 // ============================================================================
 import { api, h, ic, foto, iniciais, primeiro, dataBR, dataHoraBR, telBR, hoje, somaDias, toast, msg, enviando, modal, confirmar, campo, valores, soDigitos, mascaraTel, vazio } from "/clinica/portal/nucleo.js";
+import { blocoTele } from "/clinica/portal/teleconsulta.js";
 
 const ABERTAS = ["agendada", "aguardando_confirmacao", "confirmada", "reagendamento_solicitado"];
 const ACAO = {
@@ -348,7 +349,7 @@ export async function abrirConsulta(id) {
     acoes.append(h("button", { class: "bt bt-perigo bt-sm", onclick: () => cancelarForm(c, fechar) }, ic("x"), "Cancelar"));
   }
   const tel = c.telefone;
-  const lembrete = ABERTAS.includes(c.status) ? zapLink(tel, `Olá, ${primeiro(c.paciente)}! Aqui é da Clínica Corpus. Lembrando da sua ${c.servicoNome.toLowerCase()} com ${c.profissional} ${c.data === hoje() ? "hoje" : "no dia " + dataBR(c.data)} às ${c.hora}, na Rua Doutor Chassim, 395. Pode confirmar a sua presença?`) : null;
+  const lembrete = ABERTAS.includes(c.status) ? zapLink(tel, `Olá, ${primeiro(c.paciente)}! Aqui é da Clínica Corpus. Lembrando da sua ${c.servicoNome.toLowerCase()} com ${c.profissional} ${c.data === hoje() ? "hoje" : "no dia " + dataBR(c.data)} às ${c.hora}, ${c.tele ? c.tele.link ? `online, neste link: ${c.tele.link}` : `online, pela sua área do paciente: ${location.origin}/clinica/paciente/` : "na Rua Doutor Chassim, 395"}. Pode confirmar a sua presença?`) : null;
   const linha = (rot, val) => val ? h("div", { class: "cx-info" }, h("small", {}, rot), h("span", {}, val)) : null;
   const ROT_TAREFA = { pendente: "Programada", executando: "Executando", concluido: "Concluída", falhou: "Falhou", cancelado: "Cancelada", ignorado: "Não enviada" };
   const tarefas = det.tarefas.filter(t => t.status !== "cancelado" && !(t.tipo === "google_sync" && t.status === "ignorado" && det.tarefas.filter(x => x.tipo === "google_sync").indexOf(t) > 0));
@@ -377,6 +378,7 @@ export async function abrirConsulta(id) {
         h("p", { class: "cx-nota" }, `${det.preConsulta.preenchidaPor} · ${dataHoraBR(det.preConsulta.em)}. Informado pelo paciente, sem conferência.`))
         : c.preConsultaFeita ? h("p", { class: "cx-nota" }, "Pré-consulta preenchida. O conteúdo fica visível só para o profissional da consulta.") : null,
       acoes.childNodes.length || primeiraAcao.childNodes.length ? h("div", { class: "cx-bloco" }, h("h4", {}, "Ações"), primeiraAcao.childNodes.length ? primeiraAcao : null, acoes) : null,
+      CTX.admin ? null : blocoTele(c, { aberta: [...ABERTAS, "chegou", "em_atendimento"].includes(c.status), aoMudar: () => { fechar(); recarregar(); abrirConsulta(c.id); } }),
       h("div", { class: "cx-bloco" }, h("h4", {}, "Agenda do paciente"),
         h("p", { class: "cx-nota" }, "A consulta só entra na agenda pessoal do paciente se ele aceitar. Envie um destes links:"),
         h("div", { class: "cx-acoes" },

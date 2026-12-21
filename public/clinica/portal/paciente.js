@@ -4,6 +4,8 @@ import { telaPlano, telaDiario } from "/clinica/portal/paciente-nutri.js";
 import { telaMeusExames } from "/clinica/portal/exames-central.js";
 import { cardPrefsPaciente } from "/clinica/portal/integracoes-ui.js";
 import { telaHoje, telaDiarioCompras, telaEvolucao, preConsultaFluxo } from "/clinica/portal/paciente-app.js";
+import { cardSilenciarCuidado } from "/clinica/portal/cuidado-ui.js";
+import { entradaTele, localConsulta } from "/clinica/portal/teleconsulta.js";
 import { telaChat } from "/clinica/portal/chat-ui.js";
 import { API, api, h, ic, foto, iniciais, primeiro, dataBR, dataHoraBR, dataExtenso, mesCurto, telBR, hoje, somaDias, tamanho, numBR, etqStatus, toast, msg, enviando, modal, confirmar,
   campo, senhaInput, valores, soDigitos, mascaraTel, mascaraCpf, cpfValido, vazio, grafico, exigirSessao, montarShell, cabecalho, card, abrirDocumento, protegido, trocarSenha } from "/clinica/portal/nucleo.js";
@@ -73,7 +75,7 @@ async function inicio(el) {
         h("div", { class: "pc-data" }, h("small", {}, mesCurto(prox.data)), h("b", {}, prox.data.slice(8)), h("span", {}, prox.hora)),
         h("div", { class: "pc-prof" }, prox.foto ? h("img", { src: foto(prox.foto), alt: "" }) : null,
           h("div", {}, h("b", {}, prox.profissional), h("span", {}, prox.especialidade), h("span", { class: "meta" }, `${prox.servico} · ${dataExtenso(prox.data)}`)))),
-      h("div", { class: "acoes" }, h("button", { class: "bt bt-pri", onclick: () => verConsulta(prox) }, ic("olho"), "Visualizar consulta"),
+      h("div", { class: "acoes" }, h("button", { class: "bt bt-pri", onclick: () => verConsulta(prox) }, ic("olho"), "Visualizar consulta"), entradaTele(prox),
         h("a", { class: "bt bt-lin", href: ZAP, target: "_blank", rel: "noopener" }, ic("zap"), "Falar com a clínica")))
     : h("section", { class: "card prox-consulta vazia" }, h("span", { class: "rot" }, "Sua próxima consulta"),
       vazio("cal", "Nenhuma consulta marcada", "Escolha o profissional, o dia e o horário em poucos toques.", h("button", { class: "bt bt-pri", onclick: () => agendar() }, ic("mais"), "Agendar consulta")));
@@ -123,9 +125,10 @@ function verConsulta(c) {
   const m = modal(c.servico, `${dataExtenso(c.data)}, às ${c.hora} · ${c.duracao} minutos`, h("div", {},
     h("div", { class: "item mb" }, c.foto ? h("img", { class: "ft", src: foto(c.foto), alt: "" }) : null, h("div", { class: "corpo" }, h("b", {}, c.profissional), h("span", { class: "meta" }, c.especialidade)), etqStatus(c.status)),
     h("dl", { class: "reg-campos" },
-      h("div", {}, h("dt", {}, "Local"), h("dd", {}, "Clínica Corpus · Rua Doutor Chassim, 395, Centro, Sete Lagoas/MG")),
+      h("div", {}, h("dt", {}, "Local"), h("dd", {}, localConsulta(c))),
       h("div", {}, h("dt", {}, "Pagamento"), h("dd", {}, "Dinheiro, Pix, cartão de crédito ou débito. Plano de saúde tem 50% de desconto.")),
       c.notas ? h("div", {}, h("dt", {}, "Observações"), h("dd", {}, c.notas)) : null),
+    ativa ? entradaTele(c, "bt-bloco mb") : null,
     ativa ? h("div", { class: "cx-bloco" }, h("h4", {}, "Adicionar à minha agenda"),
       h("p", { class: "cx-nota" }, "Escolha o aplicativo do seu celular. A consulta só entra na sua agenda se você confirmar lá."),
       h("div", { class: "cx-acoes mb" },
@@ -340,7 +343,7 @@ async function notificacoes(el) {
 // ------------------------------------------------------------------ privacidade
 async function privacidade(el) {
   const [{ perfil: p }, { consentimentos }] = await Promise.all([api("/paciente/perfil"), api("/paciente/consentimentos")]);
-  const avisosWa = await cardPrefsPaciente();
+  const [avisosWa, lembretes] = await Promise.all([cardPrefsPaciente(), cardSilenciarCuidado()]);
   const NOMES = { termo_privacidade_e_uso: "Política de Privacidade e Termos de Uso", autorizacao_responsavel_legal: "Autorização do responsável legal", cadastro_presencial: "Cadastro autorizado na clínica" };
   el.replaceChildren(cabecalho("Privacidade e segurança", "Seus direitos pela LGPD, sempre ao alcance."),
     h("div", { class: "grade g-2" },
@@ -353,7 +356,7 @@ async function privacidade(el) {
         h("button", { class: "bt bt-lin", onclick: P(acessos) }, ic("olho"), "Ver quem acessou meus dados"),
         p.exclusao_solicitada_em ? h("p", { class: "msg msg-info" }, ic("info"), h("span", {}, `Pedido de exclusão registrado em ${dataHoraBR(p.exclusao_solicitada_em)}. A clínica vai entrar em contato.`))
           : h("button", { class: "bt bt-perigo", onclick: P(excluir) }, "Pedir exclusão dos meus dados"))),
-      avisosWa,
+      avisosWa, lembretes,
       card("Consentimentos", "clipboard", h("ul", { class: "lista" }, consentimentos.map(c => h("li", { class: "item" }, h("div", { class: "corpo" }, h("b", {}, NOMES[c.tipo] || c.tipo), h("span", { class: "meta" }, `Versão ${c.versao} · aceito em ${dataHoraBR(c.em)}`)), c.revogado ? h("span", { class: "etq etq-cinza" }, "Revogado") : h("span", { class: "etq etq-verde" }, "Ativo"))))),
       card("Documentos legais", "doc", h("div", { class: "lista" }, h("a", { class: "bt bt-ghost", href: "/clinica/portal/privacidade/", target: "_blank" }, "Política de Privacidade"), h("a", { class: "bt bt-ghost", href: "/clinica/portal/termos/", target: "_blank" }, "Termos de Uso")))));
 }

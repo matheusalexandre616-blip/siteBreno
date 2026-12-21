@@ -69,6 +69,22 @@ async function cardFotoIA(redesenhar) {
     h("label", { class: "check" }, liga, h("span", {}, "Ligar a análise de foto no diário")),
     h("p", { class: "rot" }, `Modelo: ${a.modelo}. A IA só lista alimentos e gramas estimados; o paciente confere e corrige antes de salvar. Não calcula dieta, não dá conselho e não diagnostica. Limite de 15 análises por paciente por dia.`)));
 }
+// IA de apoio ao profissional: rascunho de plano, resumo de consulta e materiais (nada é salvo sem revisão)
+async function cardNutriIA(redesenhar) {
+  const a = await api("/integracoes/nutri-ia"), aviso = h("div");
+  const liga = h("input", { type: "checkbox", checked: a.ativo }), base = h("input", { type: "checkbox", checked: a.baseLegal });
+  const salvar = async () => {
+    try { await api("/integracoes/nutri-ia", { metodo: "PUT", dados: { ativo: liga.checked, baseLegal: base.checked } }); toast(liga.checked ? "IA do profissional ligada." : "Configuração salva."); redesenhar(); }
+    catch (e) { liga.checked = false; msg(aviso, e.message); }
+  };
+  liga.addEventListener("change", salvar); base.addEventListener("change", () => { if (!base.checked) liga.checked = false; salvar(); });
+  return card("IA do profissional (plano, consulta e materiais)", "ia", h("div", { class: "ig-est" }, aviso,
+    a.ativo && !a.faltando.length ? etq("Ligada para os profissionais", "etq-verde") : etq("Desligada", "etq-cinza"),
+    faltam(a.faltando),
+    h("label", { class: "check" }, base, h("span", {}, "A clínica avaliou a base legal (LGPD) e o contrato com o provedor de IA (Anthropic) para enviar dados de saúde dos pacientes, sem nome nem contato.")),
+    h("label", { class: "check" }, liga, h("span", {}, "Ligar a IA de apoio ao profissional")),
+    h("p", { class: "rot" }, `Modelo: ${a.modelo}. A IA só sugere: o profissional revisa e salva. Não usa registros de psicanálise. Limite de 60 pedidos por profissional por dia.`)));
+}
 async function abaConversas(redesenhar) {
   const d = await api("/integracoes/conversas" + (EST.conv ? "?estado=" + EST.conv : ""));
   const a = d.assistente, aviso = h("div");
@@ -92,8 +108,8 @@ async function abaConversas(redesenhar) {
       h("span", { class: "meta" }, c.ultima ? `${c.ultima.direcao === "in" ? "" : "Você: "}${c.ultima.texto}` : "", c.ultima ? h("span", {}, dataHoraBR(c.ultima.em)) : null)),
     h("div", { class: "ig-conv-dir" }, etq(...ESTADO_CONV[c.estado]), c.naoLidas ? h("span", { class: "ig-badge", "aria-label": `${c.naoLidas} não lidas` }, String(c.naoLidas)) : null)))))
     : vazio("chat", "Nenhuma conversa por aqui", "As mensagens que os pacientes mandam para o WhatsApp da clínica aparecem nesta lista.");
-  const fotoIA = await cardFotoIA(redesenhar).catch(() => null);
-  return h("div", { class: "ig-pilha" }, assistente, fotoIA,
+  const [fotoIA, nutriIA] = await Promise.all([cardFotoIA(redesenhar).catch(() => null), cardNutriIA(redesenhar).catch(() => null)]);
+  return h("div", { class: "ig-pilha" }, assistente, nutriIA, fotoIA,
     h("section", { class: "card" }, h("div", { class: "card-t" }, ic("chat"), h("h3", {}, "Conversas do WhatsApp"),
       h("div", { class: "acao" }, h("small", { class: "rot" }, `${d.contagem.naoLidas} não lida(s)${d.tempoMedioMin != null ? ` · resposta média em ${String(d.tempoMedioMin).replace(".", ",")} min` : ""}`))), filtros, lista));
 }
